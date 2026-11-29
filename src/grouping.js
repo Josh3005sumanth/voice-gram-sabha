@@ -70,6 +70,18 @@ function voteCounts(store, agendaId) {
   return { yes: votes.filter((v) => v.vote === 'yes').length, no: votes.filter((v) => v.vote === 'no').length };
 }
 
+/** Count items per day for the last `days` days (oldest first) — feeds sparklines. */
+function dailyCounts(dates, days = 14) {
+  const out = new Array(days).fill(0);
+  const today = new Date();
+  today.setHours(23, 59, 59, 999);
+  for (const d of dates) {
+    const age = Math.floor((today - new Date(d)) / 864e5);
+    if (age >= 0 && age < days) out[days - 1 - age] += 1;
+  }
+  return out;
+}
+
 /** Ranked issue list for the dashboard: score = people × urgency weight. */
 function rankGroups(store, { ward, topic } = {}) {
   const now = Date.now();
@@ -88,6 +100,7 @@ function rankGroups(store, { ward, topic } = {}) {
         isNew: now - new Date(latest).getTime() < 10 * 60 * 1000,
         latestAt: latest,
         languages: [...new Set(members.map((m) => m.lang))],
+        trend: dailyCounts(members.map((m) => m.createdAt)),
         samples: members.slice(0, 4).map((m) => ({
           id: m.id, lang: m.lang, transcript: m.transcript, translation: m.translation,
           audioUrl: m.audioUrl || null, source: m.source, createdAt: m.createdAt,
@@ -98,4 +111,4 @@ function rankGroups(store, { ward, topic } = {}) {
     .sort((a, b) => b.score - a.score || b.latestAt.localeCompare(a.latestAt));
 }
 
-module.exports = { assignGroup, rankGroups, voteCounts, jaccard, URGENCY_WEIGHT };
+module.exports = { assignGroup, rankGroups, voteCounts, jaccard, dailyCounts, URGENCY_WEIGHT };

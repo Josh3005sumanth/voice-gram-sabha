@@ -28,13 +28,18 @@ function envKey(name) {
   return v && !/^your-|^<|changeme/i.test(v) ? v : '';
 }
 
-function llmConfig() {
+const FREE_OPENROUTER_MODEL = 'google/gemma-4-31b-it:free';
+const OLLAMA_DEFAULT_MODEL = 'qwen3:8b';
+
+/** Hosted LLM (OpenRouter free model or OpenAI), chosen only when a key is set. */
+function hostedLlm() {
   if (envKey('OPENROUTER_API_KEY')) {
     return {
       key: envKey('OPENROUTER_API_KEY'),
       baseUrl: process.env.LLM_BASE_URL || 'https://openrouter.ai/api/v1',
-      model: process.env.LLM_MODEL || 'openai/gpt-4o-mini',
+      model: process.env.OPENROUTER_MODEL || process.env.LLM_MODEL || FREE_OPENROUTER_MODEL,
       name: 'openrouter',
+      timeout: TIMEOUT_MS,
     };
   }
   if (envKey('OPENAI_API_KEY')) {
@@ -43,6 +48,46 @@ function llmConfig() {
       baseUrl: process.env.LLM_BASE_URL || 'https://api.openai.com/v1',
       model: process.env.LLM_MODEL || 'gpt-4o-mini',
       name: 'openai',
+      timeout: TIMEOUT_MS,
+    };
+  }
+  return null;
+}
+
+// Local, free LLM via Ollama's OpenAI-compatible API. Reachability is probed
+// in the background and cached, so a missing Ollama never slows a request.
+const ollama = { up: false, checkedAt: 0, models: [] };
+const ollamaBase = () => (process.env.OLLAMA_BASE_URL || '').replace(/\/+$/, '');
+
+async function probeOllama(force = false) {
+  const base = ollamaBase();
+  if (!base) { ollama.up = false; return false; }
+  if (!force && Date.now() - ollama.checkedAt < 30000) return ollama.up;
+  ollama.checkedAt = Date.now();
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 1500);
+    const res = await fetch(`${base}/api/tags`, { signal: ctrl.signal });
+    clearTimeout(timer);
+    const json = res.ok ? await res.json() : {};
+    ollama.models = (json.models || []).map((m) => m.name);
+    ollama.up = res.ok;
+  } catch (e) {
+    ollama.up = false;
+  }
+  return ollama.up;
+}
+
+function llmConfig() {
+  const hosted = hostedLlm();
+  if (hosted) return hosted;
+  if (ollamaBase() && ollama.up) {
+    return {
+      key: 'ollama',
+      baseUrl: `${ollamaBase()}/v1`,
+      model: process.env.OLLAMA_MODEL || OLLAMA_DEFAULT_MODEL,
+      name: 'ollama',
+      timeout: Number(process.env.OLLAMA_TIMEOUT_MS || 20000),
     };
   }
   return null;
@@ -54,17 +99,19 @@ function status() {
   const llm = llmConfig();
   return {
     llm: llm ? `${llm.name}:${llm.model}` : null,
+    provider: llm ? llm.name : 'keywords',
+    ollama: ollamaBase() ? { url: ollamaBase(), up: ollama.up, models: ollama.models.slice(0, 5) } : null,
     sarvam: Boolean(sarvamKey()),
     notes: [
-      llm ? null : 'LLM key not set — using built-in keyword classifier',
+      llm ? null : 'No LLM key and no local Ollama — using built-in keyword classifier',
       sarvamKey() ? null : 'SARVAM_API_KEY not set — using browser speech + built-in phrase packs',
     ].filter(Boolean),
   };
 }
 
-async function fetchWithTimeout(url, options) {
+async function fetchWithTimeout(url, options, timeoutMs = TIMEOUT_MS) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const res = await fetch(url, { ...options, signal: ctrl.signal });
     if (!res.ok) {
@@ -88,6 +135,7 @@ Return ONLY JSON with keys:
 
 /** Ask the LLM to classify. Returns null if no key is configured. */
 async function llmClassify(transcript, { lang, ward, translation } = {}) {
+  if (!hostedLlm()) await probeOllama();
   const cfg = llmConfig();
   if (!cfg) return null;
   const res = await fetchWithTimeout(`${cfg.baseUrl}/chat/completions`, {
@@ -103,15 +151,27 @@ async function llmClassify(transcript, { lang, ward, translation } = {}) {
           role: 'user',
           content: `Language code: ${lang}. Speaker's registered ward: ${ward}.\n` +
             (translation ? `Machine translation: ${translation}\n` : '') +
-            `Request: ${transcript}`,
+            `Request: ${transcript}` +
+            (cfg.name === 'ollama' ? '\n/no_think' : ''),
         },
       ],
     }),
-  });
+  }, cfg.timeout);
   const json = await res.json();
   const content = json.choices?.[0]?.message?.content || '{}';
-  const parsed = JSON.parse(content.replace(/^```(?:json)?|```$/g, '').trim());
-  return { ...parsed, engine: `llm:${cfg.model}` };
+  return { ...parseLlmJson(content), engine: `${cfg.name}:${cfg.model}` };
+}
+
+/** Pull the JSON object out of an LLM reply (strips qwen3 <think> blocks and code fences). */
+function parseLlmJson(content) {
+  const cleaned = String(content)
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/```(?:json)?/gi, '')
+    .trim();
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start < 0 || end < start) throw new Error('LLM reply had no JSON');
+  return JSON.parse(cleaned.slice(start, end + 1));
 }
 
 const SARVAM_LANG = { hi: 'hi-IN', te: 'te-IN', ta: 'ta-IN', mr: 'mr-IN', bn: 'bn-IN', en: 'en-IN' };
@@ -132,31 +192,43 @@ async function sarvamTranslate(text, from, to) {
   return json.translated_text || null;
 }
 
-/** Text-to-speech. Returns a WAV Buffer, or throws KeyNotSetError. */
+/**
+ * Text-to-speech (Sarvam Bulbul). Returns an audio Buffer with a `.mime` property,
+ * or throws KeyNotSetError. MP3 by default: ~10x smaller than WAV on slow village networks.
+ */
+const TTS_CODEC = process.env.SARVAM_TTS_CODEC === 'wav' ? 'wav' : 'mp3';
 async function sarvamSpeak(text, lang) {
   if (!sarvamKey()) throw new KeyNotSetError('SARVAM_API_KEY');
   const res = await fetchWithTimeout(`${SARVAM_BASE}/text-to-speech`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'api-subscription-key': sarvamKey() },
     body: JSON.stringify({
-      text: String(text).slice(0, 1500),
+      text: String(text).slice(0, 2400),
       target_language_code: SARVAM_LANG[lang] || 'hi-IN',
-      model: process.env.SARVAM_TTS_MODEL || 'bulbul:v2',
-      speaker: process.env.SARVAM_TTS_SPEAKER || 'anushka',
+      model: process.env.SARVAM_TTS_MODEL || 'bulbul:v3',
+      speaker: process.env.SARVAM_TTS_SPEAKER || 'priya',
+      pace: 0.92, // a touch slower for elderly listeners
+      speech_sample_rate: 22050,
+      output_audio_codec: TTS_CODEC,
     }),
   });
   const json = await res.json();
   const b64 = json.audios?.[0];
   if (!b64) throw new Error('Sarvam TTS returned no audio');
-  return Buffer.from(b64, 'base64');
+  const buf = Buffer.from(b64, 'base64');
+  buf.mime = TTS_CODEC === 'mp3' ? 'audio/mpeg' : 'audio/wav';
+  return buf;
 }
 
 /** Speech-to-text for a recorded clip. Returns transcript, or throws KeyNotSetError. */
 async function sarvamTranscribe(audioBuffer, mime, lang) {
   if (!sarvamKey()) throw new KeyNotSetError('SARVAM_API_KEY');
   const form = new FormData();
-  form.append('file', new Blob([audioBuffer], { type: mime || 'audio/webm' }), 'clip.webm');
-  form.append('model', process.env.SARVAM_STT_MODEL || 'saarika:v2.5');
+  const type = String(mime || 'audio/webm').split(';')[0];
+  const ext = { 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/mpeg': 'mp3', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a' }[type] || 'webm';
+  form.append('file', new Blob([audioBuffer], { type }), `clip.${ext}`);
+  form.append('model', process.env.SARVAM_STT_MODEL || 'saaras:v4');
+  form.append('mode', 'transcribe');
   form.append('language_code', SARVAM_LANG[lang] || 'unknown');
   const res = await fetchWithTimeout(`${SARVAM_BASE}/speech-to-text`, {
     method: 'POST',
@@ -167,4 +239,4 @@ async function sarvamTranscribe(audioBuffer, mime, lang) {
   return json.transcript || '';
 }
 
-module.exports = { status, llmClassify, sarvamTranslate, sarvamSpeak, sarvamTranscribe, KeyNotSetError };
+module.exports = { status, probeOllama, parseLlmJson, llmConfig, FREE_OPENROUTER_MODEL, llmClassify, sarvamTranslate, sarvamSpeak, sarvamTranscribe, KeyNotSetError };

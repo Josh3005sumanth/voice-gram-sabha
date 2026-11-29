@@ -3,23 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>🎬 Demo mode · Voice Gram Sabha</title>
+  <title>Demo · Voice Gram Sabha</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/desk.css">
 </head>
 <body class="demo">
-  <div class="caption-bar">
-    <span style="font-size:34px">🎬</span>
-    <div class="caption" id="caption">Voice Gram Sabha: a 2-minute guided story<small>Phone on the left, sarpanch dashboard on the right. Press Start, then record your screen.</small></div>
-    <button id="start" class="btn primary">▶️ Start demo</button>
-    <button id="next" class="btn" disabled>⏭️ Next</button>
-    <label class="card-sub"><input type="checkbox" id="auto" checked> auto-advance</label>
+  <div class="title-card" id="title-card">
+    <div>
+      <svg class="ic" aria-hidden="true"><use href="/icons.svg#logo"/></svg>
+      <h1>Lakshmi's handpump</h1>
+      <p>One villager's voice, from a 20-second request to a decision she can hear.</p>
+      <button class="btn" id="intro-start"><svg class="ic"><use href="/icons.svg#play"/></svg>Start the story</button>
+    </div>
   </div>
-  <div class="progress"><i id="progress"></i></div>
-  <div class="dots" id="dots" aria-hidden="true"></div>
+  <div class="demo-top">
+    <a class="brand" href="/"><svg class="ic" aria-hidden="true"><use href="/icons.svg#logo"/></svg><b>Voice Gram Sabha</b></a>
+    <div class="dots" id="dots" aria-hidden="true"></div>
+    <span class="grow"></span>
+    <label><input type="checkbox" id="auto" checked> auto-advance</label>
+    <button id="next" class="btn" disabled>Next step</button>
+    <button id="start" class="btn primary"><svg class="ic"><use href="/icons.svg#play"/></svg>Start demo</button>
+  </div>
   <div class="demo-stage">
     <div class="phone-frame"><iframe id="phone" src="/app?demo=1" title="Villager phone"></iframe></div>
-    <div class="desk-frame"><iframe id="desk" src="/admin" title="Sarpanch dashboard"></iframe></div>
+    <div class="desk-frame"><div class="chrome"><i></i><i></i><i></i><span>gram-sabha / sarpanch dashboard</span></div><iframe id="desk" src="/admin" title="Sarpanch dashboard"></iframe></div>
+  </div>
+  <div class="lower-third">
+    <div class="chap" id="chap">00</div>
+    <div class="caption" id="caption">A 2-minute guided story<small>Phone on the left, the sarpanch's dashboard on the right. Press Start, then record your screen.</small></div>
+    <div class="progress"><i id="progress"></i></div>
   </div>
   <script src="/shared/i18n.js"></script>
   <script src="/demo.js"></script>

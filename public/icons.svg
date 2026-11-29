@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <!-- Voice Gram Sabha icon set: hand-drawn style, 64×64, strokes use currentColor,
+       accent colours come from the CSS custom properties ic-a (marigold), ic-b (terracotta), ic-c (teal). -->
+
+  <!-- Logo: a banyan tree whose canopy is made of speech waves, people gathered beneath -->
+  <symbol id="logo" viewBox="0 0 64 64">
+    <circle cx="32" cy="32" r="31" style="fill:var(--logo-bg,#1E2A78)"/>
+    <path d="M10 33a22 22 0 0 1 44 0" fill="none" stroke-width="4" stroke-linecap="round" style="stroke:var(--ic-a,#F4A50F)"/>
+    <path d="M17 33a15 15 0 0 1 30 0" fill="none" stroke="#FFF8EC" stroke-width="4" stroke-linecap="round"/>
+    <path d="M24 33a8 8 0 0 1 16 0" fill="none" stroke-width="4" stroke-linecap="round" style="stroke:var(--ic-b,#E2673A)"/>
+    <path d="M32 33v15M32 40q-5-1-8-5M32 38q5-1 8-5" fill="none" stroke-width="3.4" stroke-linecap="round" style="stroke:var(--ic-a,#F4A50F)"/>
+    <path d="M14 50h36" stroke="#FFF8EC" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="20" cy="45.5" r="2.6" fill="#FFF8EC"/><circle cx="44" cy="45.5" r="2.6" fill="#FFF8EC"/>
+  </symbol>
+
+  <symbol id="mic" viewBox="0 0 64 64">
+    <rect x="22" y="6" width="20" height="34" rx="10" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="fill:var(--ic-a,#F4A50F)"/>
+    <path d="M14 30a18 18 0 0 0 36 0M32 48v9M22 58h20" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M27 16h10M27 23h10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="stop" viewBox="0 0 64 64"><rect x="16" y="16" width="32" height="32" rx="7" fill="currentColor"/></symbol>
+
+  <symbol id="handpump" viewBox="0 0 64 64">
+    <path d="M22 58h22M26 58V24h12v34" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M38 30h9l3 4" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M28 24l-14-11M14 13l-3 3" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="25" y="18" width="14" height="7" rx="2" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="fill:var(--ic-c,#0E7C6B)"/>
+    <path d="M51 40c2 3 3 5 3 7a3 3 0 0 1-6 0c0-2 1-4 3-7z" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="fill:var(--ic-a,#F4A50F)"/>
+  </symbol>
+
+  <symbol id="road" viewBox="0 0 64 64">
+    <path d="M26 6L10 58M38 6l16 52" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M32 10v6M32 24v7M32 40v8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <ellipse cx="22" cy="46" rx="7" ry="3.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="fill:var(--ic-b,#E2673A)"/>
+  </symbol>
+
+  <symbol id="pension" viewBox="0 0 64 64">
+    <circle cx="24" cy="13" r="6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M24 19c-7 4-9 14-9 24h18c0-10-2-20-9-24zM20 43l-3 15M28 43l3 15" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M33 26l4 32" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="48" cy="22" r="10" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="fill:var(--ic-a,#F4A50F)"/>
+    <path d="M44 18h8M44 22h8M47 18c4 0 4 6 0 6l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+
+  <symbol id="ration" viewBox="0 0 64 64">
+    <path d="M18 22c-4 8-6 18-4 30 1 4 5 6 18 6s17-2 18-6c2-12 0-22-4-30z" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="fill:var(--ic-a,#F4A50F)"/>
+    <path d="M20 22h24M24 22c-2-6 1-10 8-10s10 4 8 10" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M32 34v14M28 38l4 3 4-3M28 44l4 3 4-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+
+  <symbol id="clinic" viewBox="0 0 64 64">
+    <path d="M8 30L32 10l24 20M14 26v30h36V26" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="25" y="28" width="14" height="14" rx="3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="fill:var(--ic-b,#E2673A)"/>
+    <path d="M32 31v8M28 35h8" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M28 56v-8h8v8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+
+  <symbol id="drain" viewBox="0 0 64 64">
+    <rect x="10" y="12" width="44" height="24" rx="5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M19 12v24M28 12v24M37 12v24M46 12v24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M8 48c6-4 10 4 16 0s10 4 16 0 10 4 16 0" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--ic-c,#0E7C6B)"/>
+    <path d="M8 56c6-4 10 4 16 0s10 4 16 0 10 4 16 0" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--ic-c,#0E7C6B)"/>
+  </symbol>
+
+  <symbol id="streetlight" viewBox="0 0 64 64">
+    <path d="M24 58V14c0-5 4-8 9-8h7M18 58h12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M36 6h12l3 7H33z" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="fill:var(--ic-a,#F4A50F)"/>
+    <path d="M42 18v6M34 17l-3 5M50 17l3 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+
+  <symbol id="tank" viewBox="0 0 64 64">
+    <rect x="14" y="8" width="36" height="22" rx="8" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="fill:var(--ic-c,#0E7C6B)"/>
+    <path d="M20 30l-4 28M44 30l4 28M18 44h28" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M40 16c2 3 3 4 3 6a3 3 0 0 1-6 0c0-2 1-3 3-6z" fill="#fff"/>
+  </symbol>
+
+  <symbol id="water" viewBox="0 0 64 64">
+    <path d="M32 6C22 22 16 31 16 40a16 16 0 0 0 32 0c0-9-6-18-16-34z" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="fill:var(--ic-c,#0E7C6B)"/>
+    <path d="M25 40a7 7 0 0 0 6 7" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>
+  </symbol>
+
+  <symbol id="other" viewBox="0 0 64 64">
+    <path d="M32 6c-10 0-18 8-18 18 0 14 18 32 18 32s18-18 18-32c0-10-8-18-18-18z" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="fill:var(--ic-b,#E2673A)"/>
+    <circle cx="32" cy="24" r="6" fill="#fff" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+
+  <symbol id="vote" viewBox="0 0 64 64">
+    <path d="M10 30h44v26H10z" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="fill:var(--ic-a,#F4A50F)"/>
+    <path d="M24 38h16" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M20 30V8h24v22" fill="#fff" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M25 19l5 5 9-10" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--ic-c,#0E7C6B)"/>
+  </symbol>
+
+  <!-- the village loudspeaker on a pole -->
+  <symbol id="news" viewBox="0 0 64 64">
+    <path d="M14 58V22M8 58h12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M18 20l24-12v32L18 28z" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="fill:var(--ic-b,#E2673A)"/>
+    <path d="M48 16c3 3 3 13 0 16M54 11c6 6 6 20 0 26" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+
+  <symbol id="call" viewBox="0 0 64 64">
+    <path d="M14 8h10l5 13-6 4c3 7 9 13 16 16l4-6 13 5v10c0 3-3 6-6 6C27 56 8 37 8 14c0-3 3-6 6-6z" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="fill:var(--ic-c,#0E7C6B)"/>
+  </symbol>
+
+  <symbol id="woman" viewBox="0 0 64 64">
+    <path d="M14 60c0-14 8-22 18-22s18 8 18 22" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="fill:var(--ic-b,#E2673A)"/>
+    <path d="M18 30c0-14 6-22 14-22s14 8 14 22c-2 6-6 10-14 10S20 36 18 30z" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="fill:var(--ic-a,#F4A50F)"/>
+    <ellipse cx="32" cy="26" rx="9" ry="10" fill="#C98B5E" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="32" cy="20" r="1.6" style="fill:var(--ic-b,#E2673A)"/>
+  </symbol>
+  <symbol id="man" viewBox="0 0 64 64">
+    <path d="M14 60c0-14 8-22 18-22s18 8 18 22" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="fill:var(--ic-c,#0E7C6B)"/>
+    <ellipse cx="32" cy="27" rx="9" ry="10" fill="#B67A4F" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M21 21c0-8 5-12 11-12s11 4 11 12c-4-3-18-3-22 0z" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="fill:var(--ic-a,#F4A50F)"/>
+    <path d="M27 33c3 2 7 2 10 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="elder" viewBox="0 0 64 64">
+    <path d="M14 60c0-14 8-22 18-22s18 8 18 22" fill="#8C7BB5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <ellipse cx="32" cy="27" rx="9" ry="10" fill="#C98B5E" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M22 22c2-8 18-8 20 0" stroke="#fff" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="28" cy="27" r="3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="36" cy="27" r="3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="read-no" viewBox="0 0 64 64">
+    <path d="M8 14c8-3 16-3 24 3 8-6 16-6 24-3v38c-8-3-16-3-24 3-8-6-16-6-24-3z" fill="#fff" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M32 17v38" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M14 22l36 26" stroke-width="5" stroke-linecap="round" style="stroke:var(--ic-b,#E2673A)"/>
+  </symbol>
+  <symbol id="read-yes" viewBox="0 0 64 64">
+    <path d="M8 14c8-3 16-3 24 3 8-6 16-6 24-3v38c-8-3-16-3-24 3-8-6-16-6-24-3z" fill="#fff" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M32 17v38" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M38 34l5 5 10-12" fill="none" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--ic-c,#0E7C6B)"/>
+  </symbol>
+
+  <symbol id="house" viewBox="0 0 64 64">
+    <path d="M8 30L32 10l24 20"  fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 26v30h36V26" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="fill:var(--ic-a,#F4A50F)"/><path d="M27 56V42h10v14" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="globe" viewBox="0 0 64 64">
+    <circle cx="32" cy="32" r="24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 32h48M32 8c-8 8-8 40 0 48M32 8c8 8 8 40 0 48" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="check" viewBox="0 0 64 64"><path d="M14 33l12 12 24-26" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="cross" viewBox="0 0 64 64"><path d="M18 18l28 28M46 18L18 46" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"/></symbol>
+  <symbol id="redo" viewBox="0 0 64 64"><path d="M50 30a18 18 0 1 1-6-13" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M46 6v13H33" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="play" viewBox="0 0 64 64"><path d="M22 14l28 18-28 18z" fill="currentColor" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/></symbol>
+  <symbol id="speaker" viewBox="0 0 64 64"><path d="M10 24h10l14-12v40L20 40H10z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M42 22c4 4 4 16 0 20M49 15c8 8 8 26 0 34" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="people" viewBox="0 0 64 64"><circle cx="22" cy="20" r="7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="44" cy="22" r="6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 52c0-10 6-16 14-16s14 6 14 16M34 50c0-8 4-13 10-13s10 5 10 13" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="sun" viewBox="0 0 64 64"><circle cx="32" cy="32" r="11" fill="currentColor"/><path d="M32 8v6M32 50v6M8 32h6M50 32h6M15 15l4 4M45 45l4 4M15 49l4-4M45 19l4-4" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="moon" viewBox="0 0 64 64"><path d="M44 42A20 20 0 0 1 26 12a20 20 0 1 0 26 26 20 20 0 0 1-8 4z" fill="currentColor"/></symbol>
+  <symbol id="hand" viewBox="0 0 64 64"><path d="M26 34V12a5 5 0 0 1 10 0v16l12 3c4 1 6 5 5 9l-3 14H28L16 42c-3-3 1-8 5-6z" fill="#FFF8EC" stroke="#1E2A78" stroke-width="3" stroke-linejoin="round"/></symbol>
+  <symbol id="grid" viewBox="0 0 64 64"><rect x="8" y="8" width="20" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><rect x="36" y="8" width="20" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><rect x="8" y="36" width="20" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><rect x="36" y="36" width="20" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="list" viewBox="0 0 64 64"><path d="M22 16h32M22 32h32M22 48h32" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="11" cy="16" r="3" fill="currentColor"/><circle cx="11" cy="32" r="3" fill="currentColor"/><circle cx="11" cy="48" r="3" fill="currentColor"/></symbol>
+  <symbol id="kanban" viewBox="0 0 64 64"><rect x="6" y="8" width="14" height="40" rx="3" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><rect x="25" y="8" width="14" height="28" rx="3" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><rect x="44" y="8" width="14" height="48" rx="3" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="chart" viewBox="0 0 64 64"><path d="M8 56h48M16 48V30M28 48V18M40 48V34M52 48V12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="map" viewBox="0 0 64 64"><path d="M8 14l16-6 16 6 16-6v42l-16 6-16-6-16 6z M24 8v42M40 14v42" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="spark" viewBox="0 0 64 64"><path d="M32 6v14M32 44v14M6 32h14M44 32h14M14 14l9 9M41 41l9 9M14 50l9-9M41 23l9-9" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="reset" viewBox="0 0 64 64"><path d="M14 32a18 18 0 1 0 6-13" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M18 6v13h13" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="lock" viewBox="0 0 64 64"><rect x="14" y="28" width="36" height="28" rx="6" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="fill:var(--ic-a,#F4A50F)"/><path d="M22 28v-8a10 10 0 0 1 20 0v8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="42" r="3" fill="currentColor"/></symbol>
+</svg>

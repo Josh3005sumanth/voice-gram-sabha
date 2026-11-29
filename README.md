@@ -14,7 +14,7 @@ Built for **Scaler × Wispr Flow "India Runs on Voice"**, theme: *Public infrast
 |---|---|---|---|---|---|
 | ![](docs/screenshots/villager-390-01-language.png) | ![](docs/screenshots/villager-390-03-mic-idle.png) | ![](docs/screenshots/villager-390-04-mic-listening.png) | ![](docs/screenshots/villager-390-05-confirm.png) | ![](docs/screenshots/villager-390-06-sent.png) | ![](docs/screenshots/villager-390-07-vote.png) |
 
-Also tested on a small 360×640 Android phone (`docs/screenshots/villager-360-*.png`), plus the demo mode (`demo-*.png`) and the missed-call simulator (`villager-390-09-missed-call.png`).
+Also tested on a small 360×640 Android phone (`docs/screenshots/villager-360-*.png`), in dark mode (`villager-390-10-dark.png`, `dashboard-dark.png`), plus the demo mode (`demo-*.png`) and the missed-call simulator on a feature phone (`villager-390-09-missed-call.png`).
 
 ---
 
@@ -39,26 +39,27 @@ You don't need a `.env` file or any API keys. The app starts with **30 realistic
 
 ```bash
 npm start          # http://localhost:3000
-npm test           # 9 tests, built-in node:test runner
+npm test           # 17 tests, built-in node:test runner
 npm run reseed     # wipe data and reload the samples
 ```
 
 > 🎙️ Speech recognition needs **Chrome or Edge** (desktop or Android) and a page served from `localhost` or HTTPS. In other browsers the app switches automatically to tap-a-phrase or typing, so the demo never dead-ends.
 
-### Optional keys (`.env.example`)
+### Optional AI (`.env.example`) — all free tiers work
 
 ```bash
-cp .env.example .env    # fill in only what you have
+cp .env.example .env    # fill in only what you have; never commit .env
 docker compose up --build
 ```
 
 | Variable | What it unlocks | Without it |
 |---|---|---|
-| `SARVAM_API_KEY` | Sarvam AI Indian-language **speech-to-text** (server side), **translation** to English, natural **text-to-speech** in all 6 languages, and translation of free-text updates | Browser Web Speech API for STT and TTS, a keyword-based English gist, and pre-translated status messages in all 6 languages |
-| `OPENROUTER_API_KEY` or `OPENAI_API_KEY` (+ `LLM_MODEL`, `LLM_BASE_URL`) | LLM classification (topic, issue, ward, urgency) and a one-line summary | Built-in multilingual keyword classifier |
+| `SARVAM_API_KEY` | Sarvam AI for Indian languages: **speech-to-text** (`saaras:v4`) on every recording, **translation** to English, natural **text-to-speech** (`bulbul:v3`, MP3 for slow networks, cached) in all 6 languages, and translation of the sarpanch's free-text updates | Browser Web Speech API for STT and TTS, a keyword-based English gist, and pre-translated status messages in all 6 languages |
+| `OPENROUTER_API_KEY` (+ `OPENROUTER_MODEL`, default **free** `google/gemma-4-31b-it:free`) or `OPENAI_API_KEY` | Hosted LLM classification (topic, issue, ward, urgency) and a one-line summary | Next option below |
+| `OLLAMA_BASE_URL` + `OLLAMA_MODEL` (default `qwen3:8b`) | **Free local LLM on your laptop.** Run `ollama pull qwen3:8b && ollama serve`; Docker reaches it at `http://host.docker.internal:11434` (already the compose default). Qwen3 `<think>` output is handled | Built-in multilingual keyword classifier |
 | `ADMIN_PIN` | Your own sarpanch PIN | `1234` |
 
-Each key is independent, and every AI call has a timeout plus an offline fallback. The dashboard header shows which engines are active ("LLM key not set · keyword AI"), and every request records which engine processed it.
+**LLM provider order:** OpenRouter/OpenAI key → local Ollama (if it answers within 1.5 s; re-checked every 30 s) → keyword classifier. The app always boots, with or without any of them. Each AI call has a timeout and an offline fallback; the dashboard's **AI engine** card shows the active classifier and voice engine, and every request records which engine processed it.
 
 ---
 
@@ -66,6 +67,8 @@ Each key is independent, and every AI call has a timeout plus an offline fallbac
 
 ### 📱 Villager app (mobile-first, almost no text)
 - **Zero-reading onboarding**: a pulsing 🔊 greeting button speaks "namaste" in several languages, a 🌐→📱→🎤 progress trail shows where you are, and the mic screen shows a bouncing 👆 hint and repeats the spoken instruction if nothing happens for 9 seconds.
+- **Illustrated topic chips** (handpump, road, pension, ration, clinic, drain): one tap fills in a typical request in your language, read back for confirmation. No words on screen.
+- **A big number pad** for the phone number, so nobody needs the phone's keyboard.
 - **Clear states**: idle (pulsing mic) → listening (red mic, live waveform, a 30-second timer ring and a running clock) → processing (blue spinner) → read-back → sent (confetti, a crowd of faces showing how many others raised the same need, and a 📨→📊→🗳️→📢 path showing what happens next). Offline and microphone-blocked banners are icon-only.
 - **Language picker by sound**: six large tiles (हिंदी, తెలుగు, தமிழ், मराठी, বাংলা, English). Each one says its name aloud when tapped.
 - **Phone-number login with no password**. Pick your ward with one tap 🏘️. Optional icon taps for 👩/👨 and 📖✓/📖✗ (can or can't read) feed the inclusion metrics.
@@ -79,7 +82,10 @@ Each key is independent, and every AI call has a timeout plus an offline fallbac
 - **Never dead-ends**: no speech recognition → sample phrases plus typing. No device voice for a language → falls back to the default voice with a notice. No network for AI → offline classifier.
 
 ### 🏛️ Sarpanch dashboard (desktop)
-- **Ranked village needs**: gold/silver/bronze rank badges, an urgency colour stripe, a score bar relative to the top issue, and score = *people who raised it × urgency weight*. Each issue shows the topic, ward, urgency badge, languages spoken and people count.
+- **KPI header** with 14-day sparklines (voice requests, villagers heard, grouped needs, votes, missed calls) and an **AI engine** card showing the active classifier (OpenRouter / Ollama / offline keywords) and voice engine (Sarvam / browser).
+- **Ward heat map**: each ward tile is shaded by total need score, shows its top issue icons and urgent count; click to filter.
+- **Agenda board** (Raised → On agenda → Villagers voting → Done) with live yes/no bars and a one-click *Mark done* that speaks the result to villagers.
+- **Ranked village needs**: gold/silver/bronze rank badges, a 14-day trend sparkline per issue, an urgency colour stripe, a score bar relative to the top issue, and score = *people who raised it × urgency weight*. Each issue shows the topic, ward, urgency badge, languages spoken and people count.
 - **▶️ Voice clips**: plays the villager's real recording, or speaks the transcript in its original language for the seeded samples. Expand an issue to see every transcript with its English translation.
 - **Filters** by ward and topic. **➕ Add to Gram Sabha agenda** in one click, which immediately sends a spoken vote prompt to villagers.
 - **Agenda and live vote counts** as yes/no bars with turnout.
@@ -107,9 +113,9 @@ The demo resets the sample data first, so every take is identical.
  🎤 Web Speech API (hi-IN, te-IN…)  ──────┐
  🎙️ MediaRecorder clip (16 kbps)    ──────┼─▶ POST /api/requests
  ⌨️ / 💬 fallback phrases           ──────┘      │
-                                                 ├─ 1. STT       Sarvam saarika (if key, clip only)
+                                                 ├─ 1. STT       Sarvam saaras:v4 (if key) · browser STT fallback
                                                  ├─ 2. Translate Sarvam translate → English (if key)
-                                                 ├─ 3. Classify  keyword engine (always) → LLM override (if key)
+                                                 ├─ 3. Classify  keyword engine (always) → LLM override (OpenRouter free / Ollama)
                                                  │               topic · issue · ward · urgency · summary
                                                  ├─ 4. Group     same ward + topic + issue (Jaccard for "other")
                                                  └─ 5. Store     JSON file DB (atomic writes) + audio files
@@ -137,6 +143,7 @@ shared/i18n.js         prompts, issue names, statuses, yes/no words in 6 languag
 public/                landing.html, index.html + app.js (villager), admin.html + admin.js, demo.html + demo.js,
                        voice.js (TTS/STT/recorder/beep), style.css (tokens + villager), desk.css (landing, dashboard, demo)
 test/core.test.js      classifier, grouping, pipeline, i18n, metrics tests
+test/llm.test.js       free-LLM chain: Ollama mock (qwen3 <think>), fallback, OpenRouter free default
 ```
 
 ### API (selected)
@@ -147,7 +154,9 @@ test/core.test.js      classifier, grouping, pipeline, i18n, metrics tests
 | GET | `/api/agenda?lang&phone` | agenda items with the spoken prompt in the user's language |
 | POST | `/api/votes` | `{phone, agendaId, vote}` or `{transcript: "haan"}` |
 | GET | `/api/updates?lang&ward` | localized updates |
-| GET | `/api/tts?lang&text` | Sarvam TTS WAV (returns 501 "key not set" → browser voice) |
+| POST | `/api/transcribe` | `{audio, lang}` → Sarvam STT transcript, read back before sending |
+| POST | `/api/preview` | `{transcript}` → instant offline topic guess for the confirm card |
+| GET | `/api/tts?lang&text` | Sarvam TTS MP3, cached (501 "key not set" → browser voice) |
 | GET | `/api/admin/issues?ward&topic` | ranked issues (`x-admin-pin` header) |
 | GET | `/api/admin/impact` | impact metrics |
 | POST | `/api/admin/agenda`, `/api/admin/updates`, `/api/admin/reset` | sarpanch actions |
@@ -155,12 +164,13 @@ test/core.test.js      classifier, grouping, pipeline, i18n, metrics tests
 ---
 
 ## 🌍 Built for slow connections and small phones
-- **No frameworks, no web fonts, no npm dependencies.** The whole villager app (HTML, JS, CSS and the 6-language pack) is about 22 KB gzipped.
+- **No frameworks, no web fonts, no npm dependencies.** Icons are one cached SVG sprite (`public/icons.svg`). The whole villager app (HTML, JS, CSS and the 6-language pack) is about 22 KB gzipped.
 - Gzip and cache headers on static files. Audio clips are 16 kbps Opus.
 - Tested at 360×640 (a small Android phone) and 390×844.
 - Works as an installable web app (`manifest.webmanifest`).
 
 ## ⚠️ Known limitations (prototype)
+- **Free LLMs** have rate limits (OpenRouter `:free` models) or need a laptop running (Ollama), so the keyword classifier always runs first and the LLM only refines it.
 - **Browser speech varies by device.** Chrome on Android has Hindi, Telugu, Tamil, Marathi and Bengali recognition. Desktop TTS voices for some Indian languages may be missing, in which case the app uses the default voice and shows a notice. Setting `SARVAM_API_KEY` gives consistent server-side STT and TTS.
 - **The keyword classifier** covers common civic vocabulary. Unusual phrasing falls back to "other" until an LLM key is set. Without Sarvam, non-English requests get a short English *gist* (clearly labelled), not a full translation.
 - **The missed call is simulated** in the browser. A real deployment would use an IVR/telephony provider (e.g. Exotel or Twilio) with the same pipeline.

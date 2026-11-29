@@ -49,10 +49,13 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, async () => {
+  await ai.probeOllama(true);
+  setInterval(() => ai.probeOllama(true), 30000).unref();
   const s = ai.status();
   console.log(`Voice Gram Sabha running on http://localhost:${PORT}  (villager: /app, sarpanch: /admin, demo: /demo, PIN ${!process.env.ADMIN_PIN || process.env.ADMIN_PIN === '1234' ? '1234 (demo)' : 'custom from env'})`);
-  console.log(`[ai] LLM: ${s.llm || 'key not set → keyword classifier'} | Sarvam: ${s.sarvam ? 'on' : 'key not set → browser speech'}`);
+  const ollamaNote = s.ollama ? ` (Ollama at ${s.ollama.url}: ${s.ollama.up ? 'reachable' : 'not reachable'})` : '';
+  console.log(`[ai] LLM: ${s.llm || 'none → keyword classifier'}${ollamaNote} | Sarvam: ${s.sarvam ? 'on' : 'key not set → browser speech'}`);
 });
 
 const shutdown = () => { store.flush(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 2000).unref(); };

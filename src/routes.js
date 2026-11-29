@@ -5,9 +5,9 @@ const ai = require('./ai');
 const I18N = require('../shared/i18n');
 const { send } = require('./http');
 const { processRequest, upsertUser, localiseUpdate } = require('./pipeline');
-const { rankGroups, voteCounts } = require('./grouping');
+const { rankGroups, voteCounts, dailyCounts } = require('./grouping');
 const { seed, WARDS } = require('./seed');
-const { TOPICS } = require('./classify');
+const { TOPICS, classifyLocal } = require('./classify');
 const { impactMetrics } = require('./metrics');
 
 const ADMIN_PIN = process.env.ADMIN_PIN || '1234';
@@ -32,6 +32,7 @@ function agendaView(store, item, lang, phone) {
     object: group.object,
     icon: (I18N.ITEMS[group.object] || I18N.ITEMS.other).icon,
     title: group.title,
+    status: group.status,
     prompt: I18N.prompt(lang, 'votePrompt', { item: I18N.itemLabel(group.object, lang), n: group.ward }),
     promptEn: I18N.prompt('en', 'votePrompt', { item: I18N.itemLabel(group.object, 'en'), n: group.ward }),
     myVote: mine ? mine.vote : null,
@@ -63,6 +64,28 @@ function register(router, store) {
     if (phone.length < 10) return send(res, 400, { error: 'Enter a 10-digit phone number' });
     const user = upsertUser(store, { phone, lang: body.lang, ward: body.ward, gender: body.gender, literate: body.literate });
     send(res, 200, { user });
+  });
+
+  // Instant, offline topic guess for the villager's confirm card (no LLM call, no storage).
+  router.post('/api/preview', (req, res, { body }) => {
+    const text = String(body.transcript || '').slice(0, 500);
+    if (!text.trim()) return send(res, 422, { error: 'Empty transcript' });
+    const c = classifyLocal(text, { lang: body.lang, ward: Number(body.ward) || undefined });
+    send(res, 200, { object: c.object, topic: c.topic, urgency: c.urgency, ward: c.ward });
+  });
+
+  // Speech-to-text only (Sarvam), so the villager hears the read-back before anything is stored.
+  router.post('/api/transcribe', async (req, res, { body }) => {
+    const m = /^data:(audio\/[\w.+-]+)(?:;[^,]*)?;base64,(.+)$/.exec(body.audio || '');
+    if (!m) return send(res, 400, { error: 'audio data URL required' });
+    const buffer = Buffer.from(m[2], 'base64');
+    if (buffer.length > 3 * 1024 * 1024) return send(res, 413, { error: 'clip too long' });
+    try {
+      const transcript = await ai.sarvamTranscribe(buffer, m[1], body.lang);
+      send(res, transcript ? 200 : 422, transcript ? { transcript, engine: 'sarvam' } : { error: 'Nothing heard' });
+    } catch (err) {
+      send(res, err.code === 'KEY_NOT_SET' ? 501 : 502, { error: err.message, fallback: 'browser-speech' });
+    }
   });
 
   router.post('/api/requests', async (req, res, { body }) => {
@@ -106,6 +129,7 @@ function register(router, store) {
       .slice(0, 20)
       .map((u) => ({
         id: u.id, ward: u.ward, statusKey: u.statusKey, mine: !ward || !u.ward || u.ward === ward,
+        object: (store.find('groups', (g) => g.id === u.groupId) || {}).object || 'other',
         icon: u.statusKey ? I18N.STATUS[u.statusKey].icon : '📢',
         text: u.text[lang] || u.text.en,
         lang: u.text[lang] && !(u.untranslated || []).includes(lang) ? lang : 'en',
@@ -115,10 +139,20 @@ function register(router, store) {
   });
 
   // Server-side TTS (Sarvam). Without a key the browser's speechSynthesis is used.
+  // Prompts repeat constantly ("Tap the mic…"), so cache audio in memory: faster replies, fewer API credits.
+  const ttsCache = new Map();
   router.get('/api/tts', async (req, res, { query }) => {
     try {
-      const wav = await ai.sarvamSpeak(query.get('text') || '', query.get('lang') || 'hi');
-      send(res, 200, wav, { 'Content-Type': 'audio/wav', 'Cache-Control': 'public, max-age=86400' });
+      const text = (query.get('text') || '').slice(0, 2400);
+      const lang = query.get('lang') || 'hi';
+      const key = `${lang}|${text}`;
+      let audio = ttsCache.get(key);
+      if (!audio) {
+        audio = await ai.sarvamSpeak(text, lang);
+        ttsCache.set(key, audio);
+        if (ttsCache.size > 300) ttsCache.delete(ttsCache.keys().next().value);
+      }
+      send(res, 200, audio, { 'Content-Type': audio.mime || 'audio/wav', 'Cache-Control': 'public, max-age=86400' });
     } catch (err) {
       send(res, err.code === 'KEY_NOT_SET' ? 501 : 502, { error: err.message, fallback: 'browser-speech' });
     }
@@ -140,7 +174,13 @@ function register(router, store) {
     const reqs = store.data.requests;
     const dayAgo = Date.now() - 864e5;
     const byLang = {};
-    for (const r of reqs) byLang[r.lang] = (byLang[r.lang] || 0) + 1;
+    const byTopic = {};
+    const byWard = {};
+    for (const r of reqs) {
+      byLang[r.lang] = (byLang[r.lang] || 0) + 1;
+      byTopic[r.topic] = (byTopic[r.topic] || 0) + 1;
+      byWard[r.ward] = (byWard[r.ward] || 0) + 1;
+    }
     send(res, 200, {
       requests: reqs.length,
       people: new Set(reqs.map((r) => r.phone)).size,
@@ -150,6 +190,14 @@ function register(router, store) {
       agenda: store.data.agenda.length,
       votes: store.data.votes.length,
       byLang,
+      byTopic,
+      byWard,
+      daily: {
+        requests: dailyCounts(reqs.map((r) => r.createdAt)),
+        votes: dailyCounts(store.data.votes.map((v) => v.createdAt)),
+        updates: dailyCounts(store.data.updates.map((u) => u.createdAt)),
+      },
+      resolved: store.data.groups.filter((g) => g.status === 'resolved').length,
       ai: ai.status(),
     });
   }));

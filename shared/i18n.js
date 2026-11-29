@@ -152,6 +152,27 @@
     done: { icon: '🎉', en: 'Work is complete. Thank you for raising it.', hi: 'काम पूरा हो गया। आवाज़ उठाने के लिए धन्यवाद।', te: 'పని పూర్తయింది. సమస్య చెప్పినందుకు ధన్యవాదాలు.', ta: 'வேலை முடிந்தது. தெரிவித்ததற்கு நன்றி.', mr: 'काम पूर्ण झाले. प्रश्न मांडल्याबद्दल धन्यवाद.', bn: 'কাজ শেষ হয়েছে। জানানোর জন্য ধন্যবাদ।' },
   };
 
+  // Bottom navigation labels (one word each).
+  const TABS = {
+    en: { speak: 'Speak', vote: 'Vote', news: 'News', call: 'Call' },
+    hi: { speak: 'बोलें', vote: 'वोट', news: 'खबर', call: 'कॉल' },
+    te: { speak: 'చెప్పండి', vote: 'ఓటు', news: 'వార్తలు', call: 'కాల్' },
+    ta: { speak: 'பேசு', vote: 'வாக்கு', news: 'செய்தி', call: 'அழை' },
+    mr: { speak: 'बोला', vote: 'मत', news: 'बातमी', call: 'कॉल' },
+    bn: { speak: 'বলুন', vote: 'ভোট', news: 'খবর', call: 'কল' },
+  };
+
+  // Illustrated topic chips: tapping one fills in a typical request the villager can confirm or re-record.
+  const CHIPS = ['handpump', 'road', 'pension', 'ration', 'clinic', 'drain'];
+  const CHIP_PHRASES = {
+    handpump: { en: 'The handpump in our ward is broken', hi: 'हमारे वार्ड का हैंडपंप खराब है', te: 'మా వార్డులో బోరు పంపు పాడైపోయింది', ta: 'எங்கள் வார்டில் கை பம்பு பழுதாகிவிட்டது', mr: 'आमच्या वार्डातील हातपंप खराब आहे', bn: 'আমাদের ওয়ার্ডের নলকূপ নষ্ট' },
+    road: { en: 'The road has big potholes', hi: 'सड़क में बड़े गड्ढे हैं', te: 'రోడ్డు మీద పెద్ద గుంతలు ఉన్నాయి', ta: 'சாலையில் பெரிய பள்ளங்கள் உள்ளன', mr: 'रस्त्यावर मोठे खड्डे आहेत', bn: 'রাস্তায় বড় বড় গর্ত' },
+    pension: { en: 'My old-age pension has not come for months', hi: 'कई महीनों से पेंशन नहीं आई', te: 'చాలా నెలలుగా పింఛన్ రాలేదు', ta: 'பல மாதங்களாக ஓய்வூதியம் வரவில்லை', mr: 'अनेक महिने पेन्शन मिळाली नाही', bn: 'কয়েক মাস ধরে পেনশন পাইনি' },
+    ration: { en: 'We did not get our ration this month', hi: 'इस महीने राशन नहीं मिला', te: 'ఈ నెల రేషన్ రాలేదు', ta: 'இந்த மாதம் ரேஷன் கிடைக்கவில்லை', mr: 'या महिन्यात रेशन मिळाले नाही', bn: 'এই মাসে রেশন পাইনি' },
+    clinic: { en: 'There is no doctor at the health centre', hi: 'स्वास्थ्य केंद्र में डॉक्टर नहीं है', te: 'ఆరోగ్య కేంద్రంలో డాక్టర్ లేరు', ta: 'சுகாதார நிலையத்தில் மருத்துவர் இல்லை', mr: 'आरोग्य केंद्रात डॉक्टर नाहीत', bn: 'স্বাস্থ্যকেন্দ্রে ডাক্তার নেই' },
+    drain: { en: 'The drain is blocked and overflowing', hi: 'नाली जाम है और गंदा पानी बह रहा है', te: 'మురుగు కాలువ నిండిపోయింది', ta: 'சாக்கடை அடைத்து வழிகிறது', mr: 'गटार तुंबले आहे', bn: 'নর্দমা বন্ধ হয়ে উপচে পড়ছে' },
+  };
+
   const WARD_WORD = { en: 'Ward', hi: 'वार्ड', te: 'వార్డు', ta: 'வார்டு', mr: 'वार्ड', bn: 'ওয়ার্ড' };
 
   // Spoken yes / no words accepted for voice voting, across languages.
@@ -191,7 +212,7 @@
     return LANGS.find((l) => l.code === code) || LANGS[LANGS.length - 1];
   }
 
-  const I18N = { LANGS, PROMPTS, ITEMS, STATUS, WARD_WORD, fill, prompt, itemLabel, statusText, parseYesNo, langInfo };
+  const I18N = { LANGS, PROMPTS, ITEMS, STATUS, WARD_WORD, TABS, CHIPS, CHIP_PHRASES, fill, prompt, itemLabel, statusText, parseYesNo, langInfo };
   if (typeof module !== 'undefined' && module.exports) module.exports = I18N;
   else root.I18N = I18N;
 })(typeof self !== 'undefined' ? self : this);

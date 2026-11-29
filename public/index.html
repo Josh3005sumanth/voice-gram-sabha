@@ -3,126 +3,169 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1220">
+  <meta name="theme-color" content="#FBF5EA">
   <meta name="description" content="Voice Gram Sabha — speak your village's needs in your own language.">
-  <title>🎤 Voice Gram Sabha</title>
+  <title>Voice Gram Sabha</title>
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎤</text></svg>">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('vgs.theme') || 'light';</script>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body class="villager">
   <header class="topbar">
-    <a class="brand" href="/" aria-label="Home" style="text-decoration:none">🏛️🎤</a>
-    <button id="btn-lang" class="chip" aria-label="Change language">🌐 <span id="cur-lang">—</span></button>
-    <button id="btn-me" class="chip" aria-label="My phone and ward">🏘️ <span id="cur-ward">—</span></button>
+    <a class="brand" href="/" aria-label="Voice Gram Sabha home">
+      <svg class="ic" aria-hidden="true"><use href="/icons.svg#logo"/></svg>
+      <b>Gram Sabha<small>Voice</small></b>
+    </a>
+    <button id="btn-lang" class="chip" aria-label="Change language"><svg class="ic" aria-hidden="true"><use href="/icons.svg#globe"/></svg><span id="cur-lang">—</span></button>
+    <button id="btn-me" class="chip" aria-label="My phone and ward"><svg class="ic" aria-hidden="true"><use href="/icons.svg#house"/></svg><span id="cur-ward">—</span></button>
+    <button id="btn-theme" class="chip icon-only" aria-label="Light or dark"><svg class="ic" aria-hidden="true"><use href="/icons.svg#moon"/></svg></button>
   </header>
   <div id="banner" class="banner" role="alert" hidden></div>
 
   <main id="app">
-    <!-- 1. Language -->
+    <!-- 1. Language: spoken names + script glyphs, no reading required -->
     <section id="s-lang" class="screen" aria-label="Choose language">
-      <div class="steps" data-step="0"><i>🌐</i><u></u><i>📱</i><u></u><i>🎤</i></div>
-      <div class="hero-hello">
-        <span class="big" aria-hidden="true">🏛️</span>
-        <button id="hello" class="hello-btn" aria-label="Listen: choose your language">🔊 <span>नमस्ते · నమస్కారం · வணக்கம்</span></button>
+      <div class="steps"><i><svg class="ic"><use href="/icons.svg#globe"/></svg></i><u></u><i><svg class="ic"><use href="/icons.svg#call"/></svg></i><u></u><i><svg class="ic"><use href="/icons.svg#mic"/></svg></i></div>
+      <div class="hero-lang">
+        <svg class="ic logo-xl" aria-hidden="true"><use href="/icons.svg#logo"/></svg>
+        <h1>नमस्ते · నమస్కారం</h1>
+        <p class="namaste">வணக்கம் · নমস্কার · Namaste</p>
+        <div class="listen-row"><button id="hello" class="listen" aria-label="Listen: choose your language"><svg class="ic" aria-hidden="true"><use href="/icons.svg#speaker"/></svg><span>अ · అ · அ · A</span></button></div>
       </div>
       <div id="lang-grid" class="lang-grid"></div>
     </section>
 
-    <!-- 2. Phone login, no password -->
+    <!-- 2. Phone login (no password) + ward + optional "about you" -->
     <section id="s-login" class="screen" hidden aria-label="Phone number and ward">
-      <div class="steps" data-step="1"><i>🌐</i><u></u><i>📱</i><u></u><i>🎤</i></div>
-      <button class="replay" data-say="enterPhone" aria-label="Listen again">🔊</button>
-      <label class="big-field">
-        <span aria-hidden="true">📱</span>
-        <input id="phone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel" placeholder="98xxxxxxxx" aria-label="Phone number">
+      <div class="steps"><i></i><u></u><i></i><u></u><i></i></div>
+      <div class="listen-row"><button class="listen" data-say="enterPhone" aria-label="Listen again"><svg class="ic" aria-hidden="true"><use href="/icons.svg#speaker"/></svg><span>📱</span></button></div>
+      <label class="phone-display" id="phone-box">
+        <svg class="ic" aria-hidden="true"><use href="/icons.svg#call"/></svg>
+        <input id="phone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel" placeholder="98 xxx xxxxx" aria-label="Phone number">
       </label>
-      <div class="group-label" aria-hidden="true">🏘️</div>
+      <div class="keypad-num" id="numpad" aria-label="Number pad"></div>
+
+      <div class="section-label"><svg class="ic" aria-hidden="true"><use href="/icons.svg#house"/></svg><span class="sr">Ward</span>
+        <button class="mini-listen" data-say="pickWard" aria-label="Listen"><svg class="ic"><use href="/icons.svg#speaker"/></svg></button></div>
       <div class="ward-grid" id="ward-grid" role="radiogroup" aria-label="Ward"></div>
-      <div class="group-label" aria-hidden="true">🙋 <button class="btn-pill" data-say="aboutYou" aria-label="Listen" style="min-height:44px;font-size:18px;padding:0 14px">🔊</button></div>
+
+      <div class="section-label"><svg class="ic" aria-hidden="true"><use href="/icons.svg#people"/></svg><span class="sr">About you (optional)</span>
+        <button class="mini-listen" data-say="aboutYou" aria-label="Listen"><svg class="ic"><use href="/icons.svg#speaker"/></svg></button></div>
       <div class="opt-grid" aria-label="About you (optional)">
-        <button class="opt-btn" data-opt="gender" data-val="f" aria-pressed="false" aria-label="Woman">👩</button>
-        <button class="opt-btn" data-opt="gender" data-val="m" aria-pressed="false" aria-label="Man">👨</button>
-        <button class="opt-btn" data-opt="literate" data-val="yes" aria-pressed="false" aria-label="I can read">📖✓</button>
-        <button class="opt-btn" data-opt="literate" data-val="no" aria-pressed="false" aria-label="I cannot read">📖✗</button>
+        <button class="opt-btn" data-opt="gender" data-val="f" aria-pressed="false" aria-label="Woman"><svg class="ic"><use href="/icons.svg#woman"/></svg></button>
+        <button class="opt-btn" data-opt="gender" data-val="m" aria-pressed="false" aria-label="Man"><svg class="ic"><use href="/icons.svg#man"/></svg></button>
+        <button class="opt-btn" data-opt="literate" data-val="yes" aria-pressed="false" aria-label="I can read"><svg class="ic"><use href="/icons.svg#read-yes"/></svg></button>
+        <button class="opt-btn" data-opt="literate" data-val="no" aria-pressed="false" aria-label="I cannot read"><svg class="ic"><use href="/icons.svg#read-no"/></svg></button>
       </div>
-      <div class="sticky-go"><button id="login-go" class="btn-round ok" aria-label="Continue">✓</button></div>
+      <div class="go-bar"><button id="login-go" class="btn-round ok" aria-label="Continue"><svg class="ic"><use href="/icons.svg#check"/></svg></button></div>
     </section>
 
     <!-- 3. Speak a need -->
     <section id="s-speak" class="screen" hidden aria-label="Speak your need" data-state="idle">
-      <button class="replay" data-say="tapToSpeak" aria-label="Listen again">🔊</button>
-      <div id="speak-idle" class="center-stack">
-        <div class="mic-wrap" id="mic-wrap">
-          <div class="rings" aria-hidden="true"><span></span><span></span></div>
-          <button id="mic" class="mic" aria-label="Tap to speak"><span class="mic-icon">🎤</span></button>
-          <span class="hand" id="hand" aria-hidden="true">👆</span>
+      <div id="speak-idle">
+        <div class="stage">
+          <div class="sunburst" aria-hidden="true"></div>
+          <div class="mic-wrap" id="mic-wrap">
+            <svg class="mic-ring" viewBox="0 0 236 236" aria-hidden="true"><circle class="track" cx="118" cy="118" r="110"/><circle class="prog" cx="118" cy="118" r="110"/></svg>
+            <div class="ripples" aria-hidden="true"><span></span><span></span><span></span></div>
+            <button id="mic" class="mic" aria-label="Tap to speak"><svg class="ic" aria-hidden="true"><use id="mic-use" href="/icons.svg#mic"/></svg></button>
+            <svg class="ic hand" id="hand" aria-hidden="true"><use href="/icons.svg#hand"/></svg>
+          </div>
+          <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div id="state-pill" class="state-pill" aria-live="polite"></div>
+          <p id="live-text" class="live-text" aria-live="polite"></p>
         </div>
-        <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        <div id="state-pill" class="state-pill" aria-live="polite">👆 🎤</div>
-        <p id="live-text" class="live-text" aria-live="polite"></p>
-      </div>
-      <div id="speak-confirm" class="center-stack" hidden>
-        <div class="heard-head" aria-hidden="true">🗣️</div>
-        <blockquote id="heard" class="heard"></blockquote>
-        <button id="heard-play" class="btn-pill" aria-label="Play">🔊</button>
-        <div class="row-2">
-          <div style="position:relative"><button id="redo" class="btn-round neutral" aria-label="Record again">🔁</button></div>
-          <div style="position:relative"><button id="send" class="btn-round ok" aria-label="Send">✓</button></div>
+        <div class="chips-wrap">
+          <div class="section-label"><svg class="ic" aria-hidden="true"><use href="/icons.svg#spark"/></svg><span class="sr">Common needs</span>
+            <button class="mini-listen" data-say="tapToSpeak" aria-label="Listen again"><svg class="ic"><use href="/icons.svg#speaker"/></svg></button></div>
+          <div class="chips" id="chips"></div>
+        </div>
+        <div id="fallback" class="fallback" hidden>
+          <div class="section-label"><svg class="ic"><use href="/icons.svg#list"/></svg><span class="sr">Pick a sentence</span></div>
+          <div id="samples" class="samples"></div>
+          <form id="type-form" class="type-form">
+            <input id="type-input" type="text" aria-label="Type your need" placeholder="⌨️ …">
+            <button aria-label="Use this"><svg class="ic"><use href="/icons.svg#check"/></svg></button>
+          </form>
         </div>
       </div>
-      <div id="speak-sent" class="center-stack" hidden>
-        <div class="check-burst"><div class="confetti" id="confetti" aria-hidden="true"></div><div class="disc">✓</div></div>
-        <p class="count-line">👥 <span id="sent-count">1</span></p>
+
+      <div id="speak-confirm" hidden>
+        <div class="listen-row"><button id="heard-play" class="listen" aria-label="Play"><svg class="ic" aria-hidden="true"><use href="/icons.svg#speaker"/></svg><span>✓ / 🔁</span></button></div>
+        <div class="heard-card">
+          <div class="heard-who">
+            <span class="avatar"><svg class="ic" aria-hidden="true"><use id="me-avatar" href="/icons.svg#woman"/></svg></span>
+            <span class="tag"><svg class="ic"><use href="/icons.svg#house"/></svg><span id="heard-ward">—</span></span>
+            <span class="topic-badge" id="heard-topic" hidden><svg class="ic"><use href="/icons.svg#other"/></svg></span>
+          </div>
+          <blockquote id="heard" class="heard"></blockquote>
+        </div>
+        <div class="confirm-actions">
+          <div><button id="redo" class="btn-round neutral" aria-label="Record again"><svg class="ic"><use href="/icons.svg#redo"/></svg></button></div>
+          <div><button id="send" class="btn-round ok" aria-label="Send"><svg class="ic"><use href="/icons.svg#check"/></svg></button></div>
+        </div>
+      </div>
+
+      <div id="speak-sent" class="sent-wrap" hidden>
+        <div class="check-burst"><div class="confetti" id="confetti" aria-hidden="true"></div><div class="disc"><svg class="ic"><use href="/icons.svg#check"/></svg></div></div>
         <div class="crowd" id="crowd" aria-hidden="true"></div>
-        <div class="journey" aria-hidden="true"><span class="on">📨</span><b>›</b><span>📊</span><b>›</b><span>🗳️</span><b>›</b><span>📢</span></div>
-        <button id="sent-again" class="btn-round neutral" aria-label="New request">🎤</button>
-      </div>
-      <div id="fallback" class="fallback" hidden>
-        <p class="fallback-title">💬 ⌨️</p>
-        <div id="samples" class="samples"></div>
-        <form id="type-form" class="type-form">
-          <input id="type-input" type="text" aria-label="Type your need" placeholder="⌨️ …">
-          <button class="btn-pill ok" aria-label="Use this">✓</button>
-        </form>
+        <p class="count-line"><svg class="ic" aria-hidden="true"><use href="/icons.svg#people"/></svg><span id="sent-count">1</span></p>
+        <div class="journey" aria-hidden="true">
+          <span><svg class="ic"><use href="/icons.svg#mic"/></svg></span><b>›</b>
+          <span><svg class="ic"><use href="/icons.svg#chart"/></svg></span><b>›</b>
+          <span><svg class="ic"><use href="/icons.svg#vote"/></svg></span><b>›</b>
+          <span><svg class="ic"><use href="/icons.svg#news"/></svg></span>
+        </div>
+        <button id="sent-again" class="btn-round neutral" aria-label="New request"><svg class="ic"><use href="/icons.svg#mic"/></svg></button>
       </div>
     </section>
 
     <!-- 4. Vote on agenda -->
     <section id="s-vote" class="screen" hidden aria-label="Vote">
-      <h1 class="screen-title">🗳️</h1>
+      <div class="screen-head"><span class="ic-tile"><svg class="ic"><use href="/icons.svg#vote"/></svg></span>
+        <button class="listen" id="vote-listen" aria-label="Listen"><svg class="ic"><use href="/icons.svg#speaker"/></svg><span>✓ / ✗</span></button></div>
       <div id="vote-list" class="card-list"></div>
     </section>
 
     <!-- 5. Updates -->
     <section id="s-updates" class="screen" hidden aria-label="Updates">
-      <h1 class="screen-title">📢</h1>
-      <button id="updates-all" class="btn-pill" aria-label="Play all">▶️ 🔊</button>
+      <div class="screen-head"><span class="ic-tile" style="background:var(--teal-soft)"><svg class="ic"><use href="/icons.svg#news"/></svg></span>
+        <button id="updates-all" class="listen" aria-label="Play all"><svg class="ic"><use href="/icons.svg#play"/></svg><span>▶ ▶</span></button></div>
       <div id="update-list" class="card-list"></div>
     </section>
 
-    <!-- 6. Simulated missed call (IVR) -->
+    <!-- 6. Simulated missed call (IVR) on a feature phone -->
     <section id="s-call" class="screen" hidden aria-label="Missed call">
-      <div class="phone-sim">
-        <p class="call-number">📞 1800-120-4567</p>
-        <p id="call-status" class="call-status" aria-live="polite">☎️</p>
-        <div id="call-steps" class="call-steps"></div>
-        <div class="keypad" id="keypad" hidden>
-          <button data-key="1" aria-label="1: send">1 ✓</button>
-          <button data-key="2" aria-label="2: record again">2 🔁</button>
-          <button data-key="3" aria-label="3: hear updates">3 📢</button>
+      <div class="feature-phone">
+        <div class="fp-speaker"></div>
+        <div class="fp-screen">
+          <div class="fp-status"><span>▂▄▆ Jio</span><span id="fp-clock">10:24</span><span>▮▮▮▯</span></div>
+          <div class="fp-number">1800-120-4567</div>
+          <div id="call-status" class="call-status" aria-live="polite"><svg class="ic"><use href="/icons.svg#call"/></svg></div>
+          <div id="call-steps" class="call-steps"></div>
         </div>
-        <button id="call-start" class="btn-round call" aria-label="Give a missed call">📞</button>
-        <button id="call-end" class="btn-round danger" aria-label="Hang up" hidden>📵</button>
+        <div class="fp-calls">
+          <button id="call-start" class="c-green" aria-label="Give a missed call"><svg class="ic"><use href="/icons.svg#call"/></svg></button>
+          <button id="call-end" class="c-red" aria-label="Hang up"><svg class="ic" style="transform:rotate(135deg)"><use href="/icons.svg#call"/></svg></button>
+        </div>
+        <div class="fp-keys" id="keypad">
+          <button data-key="1" aria-label="1: send" disabled>1 <svg class="ic"><use href="/icons.svg#check"/></svg></button>
+          <button data-key="2" aria-label="2: record again" disabled>2 <svg class="ic"><use href="/icons.svg#redo"/></svg></button>
+          <button data-key="3" aria-label="3: hear updates" disabled>3 <svg class="ic"><use href="/icons.svg#news"/></svg></button>
+          <button disabled>4</button><button disabled>5</button><button disabled>6</button>
+          <button disabled>7</button><button disabled>8</button><button disabled>9</button>
+          <button disabled>*</button><button disabled>0</button><button disabled>#</button>
+        </div>
       </div>
     </section>
   </main>
 
   <nav class="tabbar" id="tabbar" hidden>
-    <button data-tab="s-speak" class="active" aria-label="Speak">🎤</button>
-    <button data-tab="s-vote" aria-label="Vote">🗳️<span id="vote-badge" class="badge" hidden></span></button>
-    <button data-tab="s-updates" aria-label="Updates">📢</button>
-    <button data-tab="s-call" aria-label="Missed call">📞</button>
+    <button data-tab="s-speak" class="active"><svg class="ic" aria-hidden="true"><use href="/icons.svg#mic"/></svg><span data-tab-label="speak">Speak</span></button>
+    <button data-tab="s-vote"><svg class="ic" aria-hidden="true"><use href="/icons.svg#vote"/></svg><span data-tab-label="vote">Vote</span><span id="vote-badge" class="badge" hidden></span></button>
+    <button data-tab="s-updates"><svg class="ic" aria-hidden="true"><use href="/icons.svg#news"/></svg><span data-tab-label="news">News</span></button>
+    <button data-tab="s-call"><svg class="ic" aria-hidden="true"><use href="/icons.svg#call"/></svg><span data-tab-label="call">Call</span></button>
   </nav>
 
   <div id="toast" class="toast" role="status" hidden></div>

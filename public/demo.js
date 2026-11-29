@@ -14,19 +14,19 @@
 
   async function findHandpump() {
     await desk().Admin.refresh();
-    return (desk().document.getElementById('issues').issues || []).find((g) => g.object === 'handpump' && g.ward === 4);
+    return desk().Admin.issues().find((g) => g.object === 'handpump' && g.ward === 4);
   }
 
-  function scrollDesk(selector) {
+  function scrollDesk(selector, block = 'start') {
     const el = desk().document.querySelector(selector);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (el) el.scrollIntoView({ behavior: 'smooth', block });
     return Boolean(el);
   }
 
   const STEPS = [
     {
       title: '1 · Lakshmi picks her language by sound, not text',
-      sub: 'She is 52, lives in Ward 4 and cannot read. Every tile speaks its name.',
+      sub: 'She is 58, lives in Ward 4 and cannot read. Every tile speaks its name.',
       run: async () => {
         phone().App.reset();
         desk().Admin.setPin('1234');
@@ -36,10 +36,10 @@
     },
     {
       title: '2 · Phone-number login, no password',
-      sub: 'Ward picked with one tap. Optional icons: 👩 woman, 📖✗ cannot read (powers the inclusion metrics).',
+      sub: 'A big number pad, ward picked with one tap. Optional icons — woman, cannot read — power the inclusion metrics.',
       run: async () => {
         const doc = phone().document;
-        doc.getElementById('phone').value = LAKSHMI.phone;
+        for (const d of LAKSHMI.phone) { doc.getElementById('phone').value += d; await wait(90); }
         phone().App.state.gender = 'f';
         phone().App.state.literate = 'no';
         await wait(1200);
@@ -61,7 +61,7 @@
       sub: 'Score = people × urgency. 7 people, high urgency, Hindi + Telugu + English voices. Play a real villager voice.',
       run: async () => {
         const g = await findHandpump();
-        scrollDesk('.issue.fresh') || scrollDesk('.issue');
+        scrollDesk('#issues-sec');
         await wait(1200);
         if (g) await desk().Admin.playSample(g.samples[0]);
         await wait(4500);
@@ -74,7 +74,7 @@
         const g = await findHandpump();
         if (g && !g.agenda) await desk().Admin.addToAgenda(g.id);
         scrollDesk('#agenda');
-        await wait(1500);
+        await wait(2000);
       },
     },
     {
@@ -97,7 +97,7 @@
       run: async () => {
         const g = await findHandpump();
         await desk().Admin.postUpdate(g ? g.id : '', 'approved', '');
-        scrollDesk('#updates');
+        scrollDesk('#updates-sec');
         await phone().App.goUpdates();
         await wait(800);
         await phone().App.playAllUpdates();
@@ -109,11 +109,24 @@
       run: async () => { scrollDesk('#impact'); await wait(5000); },
     },
     {
-      title: '📞 Bonus · No smartphone? Give a missed call',
-      sub: 'The 📞 tab simulates the IVR callback: same steps as audio prompts, keypad 1 = send, 2 = re-record, 3 = updates.',
-      run: async () => { phone().App.showTab('s-call'); await wait(4000); },
+      title: 'Bonus · No smartphone? Give a missed call',
+      sub: 'The Call tab simulates the free IVR callback on a feature phone: same spoken steps, keypad 1 = send, 2 = re-record, 3 = updates.',
+      run: async () => { phone().App.showTab('s-call'); scrollDesk('#overview'); await wait(4000); },
     },
   ];
+
+  // Render the dashboard at a real desktop width and scale it into the frame.
+  function fitDesk() {
+    const frame = $('desk');
+    const box = frame.parentElement;
+    const chrome = box.querySelector('.chrome').offsetHeight;
+    const scale = Math.min(1, box.clientWidth / 1440);
+    frame.style.width = `${1440}px`;
+    frame.style.height = `${(box.clientHeight - chrome) / scale}px`;
+    frame.style.transform = `scale(${scale})`;
+  }
+  window.addEventListener('resize', fitDesk);
+  fitDesk();
 
   $('dots').innerHTML = STEPS.map(() => '<i></i>').join('');
   let index = -1;
@@ -121,7 +134,9 @@
 
   async function runStep(i) {
     const s = STEPS[i];
-    $('caption').innerHTML = `${s.title}<small>${s.sub}</small>`;
+    const [num, ...rest] = s.title.split(' · ');
+    $('chap').textContent = /^\d+$/.test(num) ? num.padStart(2, '0') : '★';
+    $('caption').innerHTML = `${rest.join(' · ') || s.title}<small>${s.sub}</small>`;
     $('progress').style.width = `${((i + 1) / STEPS.length) * 100}%`;
     [...$('dots').children].forEach((d, n) => { d.className = n < i ? 'done' : n === i ? 'on' : ''; });
     try { await s.run(); } catch (e) { console.error(e); $('caption').querySelector('small').textContent += `  ⚠️ ${e.message}`; }
@@ -136,7 +151,7 @@
     running = false;
     $('next').disabled = index >= STEPS.length - 1;
     if ($('auto').checked && index < STEPS.length - 1) { await wait(1800); next(); }
-    if (index >= STEPS.length - 1) $('start').textContent = '🔁 Restart';
+    if (index >= STEPS.length - 1) $('start').lastChild.textContent = 'Restart';
   }
 
   $('start').onclick = async () => {
@@ -144,8 +159,11 @@
     await fetch('/api/admin/reset', { method: 'POST', headers: { 'x-admin-pin': '1234' } });
     window.speechSynthesis && window.speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); // unlock audio
     index = -1;
-    $('start').textContent = '▶️ Running…';
+    $('title-card').classList.add('gone');
+    $('start').lastChild.textContent = 'Running…';
     next();
   };
   $('next').onclick = next;
+  $('intro-start').onclick = () => $('start').click();
+  if (new URLSearchParams(location.search).has('skipintro')) $('title-card').classList.add('gone');
 })();

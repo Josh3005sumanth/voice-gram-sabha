@@ -46,7 +46,10 @@
   }
 
   async function speakServer(text, lang) {
-    const res = await fetch(`/api/tts?lang=${lang}&text=${encodeURIComponent(text)}`);
+    // Slow village network: give Sarvam a few seconds, then fall back to the phone's own voice.
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 6000);
+    const res = await fetch(`/api/tts?lang=${lang}&text=${encodeURIComponent(text)}`, { signal: ctrl.signal }).finally(() => clearTimeout(timer));
     if (!res.ok) throw new Error('tts unavailable');
     const blob = await res.blob();
     return new Promise((resolve) => {
@@ -61,7 +64,7 @@
   async function speak(text, lang) {
     stopSpeaking();
     if (serverTts) {
-      try { return await speakServer(text, lang); } catch (e) { /* fall through */ }
+      try { if (await speakServer(text, lang)) return true; } catch (e) { /* fall through */ }
     }
     return speakBrowser(text, lang);
   }
