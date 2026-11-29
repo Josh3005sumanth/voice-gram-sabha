@@ -161,8 +161,33 @@ body[data-app="admin"][data-s="17"] .panel .d-btn { white-space: nowrap; }
 .story .out { margin-top: 10px; font: 600 14px/1.45 var(--font-text); color: var(--ink-900); }
 .story .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
 
-.pipe { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 4px; }
+.pipe { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 4px; max-width: 100%; }
 .pipe-now { display: none !important; }
+/* The card around the ranked-needs table, so the stepper follows the table width. */
+body[data-app="admin"][data-s="13"] .d-card:has(> table.t) { container-type: inline-size; container-name: ranked; }
+body[data-app="admin"][data-s="13"] table.t td.need-cell { overflow: hidden; }
+body[data-app="admin"][data-s="13"] table.t .need { min-width: 0; max-width: 100%; width: 100%; overflow: hidden; }
+body[data-app="admin"][data-s="13"] table.t .need__copy { flex: 1 1 auto; min-width: 0; width: 100%; max-width: 100%; overflow: hidden; display: flex; flex-direction: column; align-items: stretch; }
+@container ranked (max-width: 1279px) {
+  table.t .pipe { flex-wrap: nowrap; gap: 0; width: 100%; overflow: hidden; }
+  table.t .vt .d-bar { width: 44px; }
+  table.t .sc .d-bar { width: 36px; }
+  table.t .pipe span {
+    flex: 0 0 6px; width: 6px; min-width: 0; height: 6px; padding: 0; margin: 0; border-radius: 50%;
+    overflow: hidden; font-size: 0; line-height: 0; color: transparent; box-shadow: none;
+    background: var(--line-strong);
+  }
+  table.t .pipe i { flex: 0 0 6px; width: 6px; height: 2px; background: var(--line-strong); }
+  table.t .pipe span.on { background: var(--ok-600); color: transparent; }
+  table.t .pipe span.now { background: var(--terracotta-600); color: transparent; box-shadow: 0 0 0 2px var(--cream-50); }
+  table.t .pipe-now {
+    display: block !important; flex: 0 0 auto; margin-left: 8px; overflow: visible;
+    white-space: nowrap; font: 600 13px/1.2 var(--font-display); color: var(--ink-800);
+  }
+}
+@container ranked (min-width: 1280px) {
+  table.t .pipe { flex-wrap: nowrap; overflow: hidden; }
+}
 .meter { display: block; }
 .pipe span { font: 600 11px/1.2 var(--font-display); color: var(--ink-700); padding: 4px 8px; border-radius: 999px; background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
 .pipe span.on { color: var(--ok-700); background: var(--ok-50); box-shadow: none; }

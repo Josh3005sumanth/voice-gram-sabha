@@ -227,7 +227,7 @@
       [['open', 'Open'], ['all', 'All'], ['approved', 'Approved'], ['in_progress', 'In progress'], ['done', 'Done']].map(function (st) {
         return '<button type="button" class="' + (ui.status === st[0] ? 'on' : '') + '" data-act="stab" data-s="' + st[0] + '">' + st[1] + '</button>';
       }).join('') + '</div>' +
-      '<table class="d-table t"><thead><tr><th style="width:52px;padding-left:16px">#</th><th>Need</th><th style="width:44px">Ward</th><th style="width:58px">People</th><th style="width:104px">Votes</th><th style="width:96px">Urgency</th><th style="width:72px">Score</th><th style="width:44px"></th></tr></thead><tbody>' + rows + '</tbody></table></section>' +
+      '<table class="d-table t"><thead><tr><th style="width:40px;padding-left:12px">#</th><th>Need</th><th style="width:44px">Ward</th><th style="width:44px">People</th><th style="width:88px">Votes</th><th style="width:80px">Urgency</th><th style="width:56px">Score</th><th style="width:40px"></th></tr></thead><tbody>' + rows + '</tbody></table></section>' +
       '<aside style="display:flex;flex-direction:column;gap:16px"><section class="d-card"><div class="d-card__head"><h2>Who is being heard</h2><span class="sp"></span><span class="d-chip">30 days</span></div><div class="inc" style="margin-top:8px">' +
       incRow('Women', inc.women, 'var(--clay-500)', 50) + incRow("Can't read (self-reported)", inc.cantRead, 'var(--info-600)') + incRow('Aged 60+', inc.aged60, 'var(--t-pension)') + incRow('Via missed call (basic phone)', inc.ivr, 'var(--ok-600)') +
       '</div><div class="wardbars">' + bars + '</div><div class="note">' + ico('shield-check', 14, 2) + 'Groups under 5 people are hidden to protect privacy.</div></section>' +
