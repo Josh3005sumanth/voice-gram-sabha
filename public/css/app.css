@@ -22,6 +22,19 @@ h1:focus { outline: none; }
   .v-screen::-webkit-scrollbar { display: none; }
   .v-screen > .v-home-ind { display: block; }
 }
+/* 360-wide phones: one line of label, three topic pictures across, digits that fit. */
+@media (max-width: 380px) {
+  .v-appbar__gp b { font-size: 15px; }
+  .v-title h1 { overflow-wrap: anywhere; }
+  .v-btn, .v-chip, .lang__name { white-space: nowrap; }
+  .v-footer .v-btn { min-width: 0; padding-left: 10px; padding-right: 10px; }
+  .v-btn__ic { flex: none; }
+  [data-s="06"] .pics { grid-template-columns: repeat(3, 1fr); }
+  .pdigits { gap: 3px; padding: 0 12px; }
+  .pd { width: 24px; height: 42px; font-size: 20px; }
+  .key { height: 56px; border-radius: 16px; }
+  .keypad { gap: 8px; padding: 0 16px 20px; }
+}
 /* Short phones: let content scroll instead of squashing it. */
 @media (max-height: 700px) {
   .v-mic-wrap { transform: scale(.82); margin: -18px 0; }

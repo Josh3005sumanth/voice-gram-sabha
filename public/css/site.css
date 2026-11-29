@@ -36,6 +36,52 @@ body[data-app="admin"][data-s="12"] .wrap { width: 100%; min-height: 100vh; heig
 body[data-app="admin"][data-s="15"] { background: #121916; }
 body[data-app="admin"][data-s="15"] .mm { width: 100%; height: 100vh; height: 100dvh; }
 body[data-app="admin"] .rank { border: 0; }
+body[data-app="admin"] .d-pagehead { flex-wrap: nowrap; }
+body[data-app="admin"] .d-pagehead > div:first-child { min-width: 0; flex: 1; }
+body[data-app="admin"] .d-kpi__s { flex-wrap: wrap; }
+body[data-app="admin"] .d-kpi__s .d-bar { flex: 1 0 100%; width: 100%; margin-top: 8px; }
+
+/* Filter row: one line, like the approved dashboard. Native selects otherwise
+   size themselves to the longest option and crush the ward chips. */
+body[data-app="admin"][data-s="13"] .filters { flex-wrap: nowrap; min-width: 0; }
+body[data-app="admin"][data-s="13"] .wards,
+body[data-app="admin"][data-s="13"] .d-filter { flex: none; white-space: nowrap; }
+body[data-app="admin"][data-s="13"] .wards button { white-space: nowrap; flex: none; }
+body[data-app="admin"][data-s="13"] .d-filter select {
+  border: 0; background: transparent; font: inherit; color: inherit;
+  field-sizing: content; width: auto; max-width: 8.5rem;
+}
+body[data-app="admin"][data-s="14"] .hd { flex-wrap: nowrap; }
+body[data-app="admin"][data-s="14"] .hd > div { min-width: 0; }
+body[data-app="admin"][data-s="14"] .hd h1 { min-width: 0; }
+body[data-app="admin"][data-s="14"] .hd .d-btn,
+body[data-app="admin"][data-s="14"] .hd .d-chip { flex: none; }
+body[data-app="admin"][data-s="15"] .kick,
+body[data-app="admin"][data-s="15"] .mchip,
+body[data-app="admin"][data-s="15"] .mm__btn,
+body[data-app="admin"][data-s="15"] .mm__clock,
+body[data-app="admin"][data-s="15"] .dbtn { white-space: nowrap; }
+body[data-app="admin"][data-s="15"] .decide { flex-wrap: nowrap; }
+body[data-app="admin"][data-s="15"] #toast { top: 88px; bottom: auto; right: 28px; }
+body[data-app="admin"][data-s="17"] .tabs { flex-wrap: nowrap; }
+body[data-app="admin"][data-s="17"] .tabs a { white-space: nowrap; }
+body[data-app="admin"][data-s="17"] .dd,
+body[data-app="admin"][data-s="17"] .panel .d-btn { white-space: nowrap; }
+
+@media (max-width: 1360px) {
+  body[data-app="admin"] .d-content { padding-left: 20px; padding-right: 20px; }
+  body[data-app="admin"] .d-top { padding: 0 20px; gap: 12px; }
+  body[data-app="admin"] .d-search { flex-basis: 260px; }
+  body[data-app="admin"][data-s="13"] .grid { grid-template-columns: minmax(0, 1fr) 248px; }
+  body[data-app="admin"][data-s="13"] .wards button { padding: 0 8px; }
+  body[data-app="admin"][data-s="13"] .filters { padding: 12px 10px; gap: 6px; }
+  body[data-app="admin"][data-s="14"] .cols { grid-template-columns: minmax(0, 1fr) 300px; }
+  body[data-app="admin"][data-s="17"] .cols { grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); }
+  body[data-app="admin"][data-s="15"] .mm__body { grid-template-columns: minmax(0, 1fr) 280px; padding: 20px 20px 24px; gap: 16px; }
+  body[data-app="admin"][data-s="15"] .stage h1 { font-size: 32px; }
+  body[data-app="admin"][data-s="15"] .dbtn { height: 56px; padding: 0 14px; font-size: 16px; }
+}
+
 @media (max-width: 1100px) {
   body[data-app="admin"] .d-app { grid-template-columns: 1fr; height: auto; min-height: 100vh; }
   body[data-app="admin"] .d-side { position: sticky; top: 0; z-index: 5; }
