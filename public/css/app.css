@@ -11,7 +11,11 @@ h1:focus { outline: none; }
 .v-screen { width: 100%; max-width: 480px; height: auto; min-height: 100vh; min-height: 100dvh; overflow: visible;
   padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); box-sizing: border-box; }
 .v-screen > .v-home-ind { display: none; }
-.v-appbar { position: relative; }
+.v-appbar { position: relative; height: auto; min-height: 72px; padding-top: 12px; padding-bottom: 12px; align-items: center; }
+.v-appbar__gp { flex: 1; min-width: 0; }
+.v-appbar__gp b, .v-appbar__gp span { overflow-wrap: anywhere; }
+.v-screen { max-width: 100%; overflow-x: clip; }
+.v-screen > * { min-width: 0; max-width: 100%; }
 
 /* Desktop / tablet: show the phone as a framed device, like the design boards. */
 @media (min-width: 700px) and (min-height: 860px) {
@@ -129,9 +133,16 @@ body.is-listening [data-s="08"] .dock .v-mic { box-shadow: 0 0 0 8px var(--terra
 .sahayak .r2 { inset: 0; animation-delay: .4s; }
 @keyframes sahayak-talk { to { transform: scaleY(1.8); } }
 @keyframes sahayak-ring { to { transform: scale(1.08); opacity: .4; } }
-.captions { margin: 8px 22px 12px; min-height: 72px; font: 700 22px/1.35 var(--font-te); text-align: center; }
-.sayrow { display: flex; gap: 8px; align-items: center; margin: 0 16px 12px; }
-.sayrow input { flex: 1; height: 52px; border: 0; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line-strong); padding: 0 12px; font: 500 16px/1 var(--font-text); }
+.captions { margin: 8px 20px 12px; padding: 0 4px; min-height: 72px; font: 700 22px/1.35 var(--font-te); text-align: center; overflow-wrap: anywhere; box-sizing: border-box; }
+.sayrow { display: flex; gap: 8px; align-items: center; margin: 0 16px 12px; min-width: 0; max-width: calc(100% - 32px); box-sizing: border-box; }
+.sayrow .v-btn { flex: 0 0 auto; height: 52px; padding: 0 16px; font-size: 16px; }
+.sayrow input { flex: 1; min-width: 0; height: 52px; border: 0; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line-strong); padding: 0 12px; font: 500 16px/1 var(--font-text); }
+.sahayak-screen { display: flex; flex-direction: column; min-width: 0; max-width: 100%; min-height: 0; flex: 1; }
+.sahayak-screen .v-card { margin: 8px 16px; padding: 14px 16px; box-sizing: border-box; }
+.sahayak-screen .v-btn--xl { flex: none; width: calc(100% - 32px); margin: 8px 16px; box-sizing: border-box; }
+.verify-card { margin: 16px 20px 0; padding: 18px 18px 16px; box-sizing: border-box; }
+.verify-card b { display: block; font-size: 22px; line-height: 1.25; }
+.verify-card p { margin: 8px 0 0; line-height: 1.45; }
 .v-mic--sm { width: 52px; height: 52px; flex: none; }
 .v-card input.auth, .v-screen input.auth { display: block; width: calc(100% - 40px); margin: 8px 20px; height: 52px; border: 0; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line-strong); padding: 0 14px; font: 500 16px/1 var(--font-text); box-sizing: border-box; }
 

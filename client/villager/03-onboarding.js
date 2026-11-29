@@ -233,11 +233,11 @@
         '<input class="auth" id="v-aadhaar" data-testid="verify-aadhaar" inputmode="numeric" maxlength="4" placeholder="Aadhaar last 4 (optional)">' +
         '<p class="pnote">Only the last 4 digits. A full Aadhaar number is never stored.</p>' +
         btn('send', 'v-btn--xl v-btn--yes', I('check', 24, 3), t('verify_send'), ' data-testid="verify-send"');
-      return back(t(key), h(key)) +
-        '<div class="v-card" data-testid="verify-card" data-state="' + esc(state) + '" style="margin-top:18px"><b style="font-family:' + fontOf(L()) + '">' + esc(t(key)) + '</b><p>' + esc(h(key)) + '</p>' +
+      return back(t('verify_head'), '') +
+        '<div class="v-card verify-card" data-testid="verify-card" data-state="' + esc(state) + '"><b style="font-family:' + fontOf(L()) + '">' + esc(t(key)) + '</b><p>' + esc(h(key)) + '</p>' +
         (v.verifyReason ? '<p>' + esc(v.verifyReason) + '</p>' : '') +
         '<p class="pnote">Ward ' + esc(S.ward || '–') + ' · ' + esc(v.phone || '') + '</p></div>' + form +
-        '<div style="flex:1"></div>' + btn('home', 'v-btn--xl v-btn--outline', I('house', 22, 2.2), t('hello')) + homeInd();
+        '<div style="flex:1"></div><div class="v-footer">' + btn('home', 'v-btn--xl v-btn--outline', I('house', 22, 2.2), t('hello')) + '</div>' + homeInd();
     },
     prompt: function () { return ['VP-04b']; },
     act: {

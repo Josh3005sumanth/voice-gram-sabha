@@ -325,6 +325,7 @@
     waking: { te: 'పంచాయతీ లైన్ మేలుకుంటోంది…', hi: 'पंचायत लाइन जाग रही है…', en: 'Waking up…', h: 'Connecting to the panchayat' },
     my_data: { te: 'నా సమాచారం', hi: 'मेरा डेटा', en: 'My data' },
     delete_data: { te: 'నా సమాచారం తొలగించండి', hi: 'मेरा डेटा मिटाइए', en: 'Delete my data' },
+    verify_head: { te: 'వార్డు ధృవీకరణ', hi: 'वार्ड की जाँच', en: 'Ward check' },
     verify_title: { te: 'మీరు ఈ వార్డు నివాసిగా కనిపించలేదు', hi: 'आप इस वार्ड के मतदाता सूची में नहीं हैं', en: 'You are not on this ward roll', h: 'You can look around. You cannot raise a need or vote until the secretary confirms you live here.' },
     verify_ok: { te: 'మీరు ఈ వార్డు నివాసి', hi: 'आप इस वार्ड के निवासी हैं', en: 'You are a resident of this ward', h: 'Your phone and ward match the roll. You can speak and vote.' },
     verify_wait: { te: 'కార్యదర్శి చూస్తున్నారు', hi: 'सचिव देख रहे हैं', en: 'The secretary is checking', h: 'You can look around. You cannot raise a need or vote until you are approved.' },
