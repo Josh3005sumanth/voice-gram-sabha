@@ -46,6 +46,18 @@ function register(router, store) {
 
   router.get('/api/config', (req, res) => send(res, 200, { wards: WARDS, topics: TOPICS, langs: I18N.LANGS, ai: ai.status() }));
 
+  // Non-sensitive headline numbers for the landing page.
+  router.get('/api/public-stats', (req, res) => {
+    const reqs = store.data.requests;
+    send(res, 200, {
+      voices: new Set(reqs.map((r) => r.phone)).size,
+      requests: reqs.length,
+      issues: store.data.groups.length,
+      wards: new Set(reqs.map((r) => r.ward)).size,
+      languages: new Set(reqs.map((r) => r.lang)).size,
+    });
+  });
+
   router.post('/api/login', (req, res, { body }) => {
     const phone = cleanPhone(body.phone);
     if (phone.length < 10) return send(res, 400, { error: 'Enter a 10-digit phone number' });

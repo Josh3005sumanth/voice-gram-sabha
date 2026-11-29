@@ -55,8 +55,25 @@
     const tabbed = ['s-speak', 's-vote', 's-updates', 's-call'].includes(id);
     $('tabbar').hidden = !tabbed;
     document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('active', b.dataset.tab === id));
+    document.querySelectorAll('.steps').forEach((el) => {
+      const step = id === 's-lang' ? 0 : id === 's-login' ? 1 : 2;
+      el.querySelectorAll('i').forEach((i, n) => { i.className = n < step ? 'done' : n === step ? 'on' : ''; });
+      el.querySelectorAll('u').forEach((u, n) => { u.className = n < step ? 'done' : ''; });
+    });
+    clearTimeout(idleHint);
     window.scrollTo(0, 0);
   }
+
+  // Banner for connection / microphone problems (icon-first, one short line).
+  function banner(kind, msg) {
+    const b = $('banner');
+    b.hidden = !kind;
+    b.className = `banner ${kind || ''}`;
+    b.textContent = msg || '';
+  }
+  window.addEventListener('offline', () => banner('warn', '📶 ✗'));
+  window.addEventListener('online', () => { banner(null); toast('📶 ✓'); });
+  let idleHint = null;
 
   function refreshHeader() {
     const info = I18N.langInfo(state.lang || 'en');
@@ -73,7 +90,7 @@
       const b = document.createElement('button');
       b.className = 'lang-tile' + (state.lang === l.code ? ' selected' : '');
       b.setAttribute('aria-label', `${l.english} ${l.name}`);
-      b.innerHTML = `<span class="flag">${l.flag}</span><span class="glyph">${l.glyph}</span><span class="name">${l.name}</span>`;
+      b.innerHTML = `<span class="flag">${l.flag}</span><span class="spk">🔊</span><span class="glyph">${l.glyph}</span><span class="name">${l.name}</span>`;
       b.onclick = () => setLang(l.code);
       grid.appendChild(b);
     }
@@ -139,7 +156,13 @@
   // ---------- 3. speak a need ----------
   let session = null; // { listener, recorder, timer }
 
+  function setState(st) {
+    $('s-speak').dataset.state = st;
+    $('state-pill').textContent = { idle: '👆 🎤', listening: '🔴 0:00 · ⏹️', processing: '⏳ …', confirm: '✓ / 🔁', sent: '✅' }[st] || '';
+  }
+
   function speakView(view) {
+    setState(view);
     $('speak-idle').hidden = view !== 'idle';
     $('speak-confirm').hidden = view !== 'confirm';
     $('speak-sent').hidden = view !== 'sent';
@@ -164,40 +187,51 @@
     speakView('idle');
     renderSamples();
     $('live-text').textContent = '';
+    $('hand').hidden = Boolean(localStorage.getItem('vgs.seen'));
     say('tapToSpeak');
     loadVotes(true);
+    // Zero-reading onboarding: if nothing happens, show the pointing hand and repeat the spoken hint.
+    idleHint = setTimeout(() => { if (!session && $('s-speak').dataset.state === 'idle') { $('hand').hidden = false; say('tapToSpeak'); } }, 9000);
   }
 
   async function startRecording() {
     Voice.stopSpeaking();
     vibrate(40);
-    const mic = $('mic');
-    mic.classList.add('listening');
-    mic.querySelector('.mic-icon').textContent = '⏹️';
+    setState('listening');
+    $('mic').querySelector('.mic-icon').textContent = '⏹️';
     $('live-text').textContent = '…';
+    localStorage.setItem('vgs.seen', '1');
     const recorder = await Voice.startRecorder();
+    if (!recorder && navigator.mediaDevices) banner('warn', '🎤 🚫');
+    const t0 = Date.now();
+    const tick = setInterval(() => {
+      const sec = Math.floor((Date.now() - t0) / 1000);
+      $('mic-wrap').style.setProperty('--p', Math.min(100, ((Date.now() - t0) / 30000) * 100));
+      $('state-pill').textContent = `🔴 0:${String(sec).padStart(2, '0')} · ⏹️`;
+    }, 200);
     let listener = Voice.listen(state.lang, { onInterim: (t) => { $('live-text').textContent = t; } });
     if (!listener && recorder && !state.config?.ai?.sarvam) {
       // No browser STT and no server STT: still capture the clip, then pick a phrase.
       state.forceFallback = true;
     }
-    session = { listener, recorder, timer: setTimeout(stopRecording, 30000) };
+    session = { listener, recorder, tick, timer: setTimeout(stopRecording, 30000) };
     if (!listener && !recorder) { resetMic(); state.forceFallback = true; speakView('idle'); toast('🎤 ✗ → 💬'); }
   }
 
   function resetMic() {
-    const mic = $('mic');
-    mic.classList.remove('listening', 'busy');
-    mic.querySelector('.mic-icon').textContent = '🎤';
+    $('mic').classList.remove('busy');
+    $('mic').querySelector('.mic-icon').textContent = '🎤';
+    $('mic-wrap').style.setProperty('--p', 0);
   }
 
   async function stopRecording() {
     if (!session) return;
-    const { listener, recorder, timer } = session;
+    const { listener, recorder, timer, tick } = session;
     session = null;
     clearTimeout(timer);
+    clearInterval(tick);
     vibrate(40);
-    $('mic').classList.remove('listening');
+    setState('processing');
     $('mic').classList.add('busy');
     let text = '';
     if (listener) {
@@ -213,7 +247,8 @@
     if (!text) {
       state.pendingClip = clip;
       speakView('idle');
-      $('live-text').textContent = '🔁';
+      $('hand').hidden = false;
+      $('live-text').textContent = '🔁 🎤';
       return say('didNotHear');
     }
     confirmNeed(text, clip);
@@ -221,6 +256,7 @@
 
   async function confirmNeed(text, clip) {
     state.pending = { text, clip: clip || state.pendingClip || null };
+    setState('confirm');
     state.pendingClip = null;
     $('heard').textContent = `“${text}”`;
     speakView('confirm');
@@ -230,6 +266,7 @@
 
   async function sendNeed(text = state.pending?.text, audio = state.pending?.clip?.dataUrl, source = 'app') {
     $('send').disabled = true;
+    $('send').classList.add('busy');
     try {
       const out = await api('/api/requests', {
         method: 'POST',
@@ -239,6 +276,7 @@
       state.forceFallback = false;
       $('sent-count').textContent = out.group.people;
       speakView('sent');
+      celebrate(out.group.people);
       vibrate([30, 60, 30]);
       await say('sent', { n: out.group.people });
       return out;
@@ -248,7 +286,23 @@
       return null;
     } finally {
       $('send').disabled = false;
+      $('send').classList.remove('busy');
     }
+  }
+
+  /** Confetti + a little crowd of faces so the villager sees they are one of many. */
+  function celebrate(people) {
+    const colors = ['#ffd23f', '#34d27b', '#54c8f5', '#ff5d62', '#ffa62b'];
+    $('confetti').innerHTML = Array.from({ length: 18 }, (_, i) => {
+      const a = (i / 18) * Math.PI * 2;
+      const d = 90 + Math.random() * 50;
+      return `<i style="--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d}px;--r:${Math.random() * 540}deg;background:${colors[i % 5]};animation-delay:${i * 12}ms"></i>`;
+    }).join('');
+    const faces = ['👩', '👨', '👵', '👴', '🧑‍🌾', '👩‍🌾'];
+    $('crowd').textContent = Array.from({ length: Math.min(people, 7) }, (_, i) => faces[i % faces.length]).join('');
+    const steps = [...document.querySelectorAll('.journey span')];
+    steps.forEach((el, i) => { el.classList.toggle('on', i === 0); });
+    steps.slice(1).forEach((el, i) => setTimeout(() => el.classList.add('on'), 700 + i * 600));
   }
 
   // ---------- 4. voting ----------
@@ -268,32 +322,31 @@
 
   function bars(item) {
     const total = Math.max(1, item.yes + item.no);
-    return `<div class="bars">
-      <div>👍 ${item.yes}</div><div class="bar"><i style="width:${(item.yes / total) * 100}%"></i></div>
-      <div>👎 ${item.no}</div><div class="bar no"><i style="width:${(item.no / total) * 100}%"></i></div></div>`;
+    return `<div class="results"><div class="stack"><i class="y" style="width:${(item.yes / total) * 100}%"></i><i class="n" style="width:${(item.no / total) * 100}%"></i></div>
+      <div class="legend"><span>👍 ${item.yes}</span><span>👎 ${item.no}</span></div></div>`;
   }
 
   function renderVotes(items) {
     const list = $('vote-list');
     list.innerHTML = '';
-    if (!items.length) { list.innerHTML = '<div class="empty">🗳️ ∅</div>'; return; }
+    if (!items.length) { list.innerHTML = '<div class="empty"><span class="art">🗳️</span><span class="art" style="font-size:40px">🌱</span></div>'; return; }
     for (const item of items) {
       const card = document.createElement('div');
-      card.className = 'card';
+      card.className = 'card' + (item.myVote ? ' done' : '');
       card.innerHTML = `
         <div class="card-head">
           <span class="card-icon">${item.icon}</span>
-          <div class="card-text">${escapeHtml(I18N.itemLabel(item.object, state.lang))}<div class="card-sub">🏘️ ${item.ward}</div></div>
+          <div class="card-text">${escapeHtml(I18N.itemLabel(item.object, state.lang))}<div class="card-sub"><span>🏘️ ${item.ward}</span><span>👥 ${item.yes + item.no}</span></div></div>
           <button class="play" aria-label="Play question">🔊</button>
         </div>
         <div class="vote-row">
           <button class="v-voice" aria-label="Answer by voice">🎤</button>
-          <button class="v-yes ${item.myVote === 'yes' ? 'v-picked' : ''}" aria-label="Yes">✓</button>
-          <button class="v-no ${item.myVote === 'no' ? 'v-picked' : ''}" aria-label="No">✗</button>
+          <button class="v-yes ${item.myVote === 'yes' ? 'v-picked' : item.myVote ? 'v-dim' : ''}" aria-label="Yes">✓</button>
+          <button class="v-no ${item.myVote === 'no' ? 'v-picked' : item.myVote ? 'v-dim' : ''}" aria-label="No">✗</button>
         </div>
         ${item.myVote ? bars(item) : ''}`;
       const [play] = card.querySelectorAll('.play');
-      play.onclick = () => Voice.speak(item.prompt, state.lang);
+      play.onclick = async () => { play.classList.add('playing'); await Voice.speak(item.prompt, state.lang); play.classList.remove('playing'); };
       card.querySelector('.v-yes').onclick = () => castVote(item, 'yes');
       card.querySelector('.v-no').onclick = () => castVote(item, 'no');
       card.querySelector('.v-voice').onclick = () => voiceVote(item);
@@ -345,18 +398,25 @@
     } catch (e) { updates = []; }
     const list = $('update-list');
     list.innerHTML = '';
-    if (!updates.length) { list.innerHTML = '<div class="empty">📢 ∅</div>'; return say('noUpdates'); }
+    if (!updates.length) { list.innerHTML = '<div class="empty"><span class="art">📭</span></div>'; return say('noUpdates'); }
     for (const u of updates) {
       const card = document.createElement('div');
-      card.className = 'card';
+      card.className = 'card' + (u.mine ? '' : ' done');
       card.innerHTML = `<div class="card-head"><span class="card-icon">${u.icon}</span>
-        <div class="card-text"></div><button class="play" aria-label="Play update">▶️</button></div>`;
+        <div class="card-text"></div><button class="play" aria-label="Play update">▶️</button></div>
+        <div class="card-sub" style="padding-left:8px">🏘️ ${u.ward || '·'} · <span class="age">${ago(u.createdAt)}</span></div>`;
       card.querySelector('.card-text').textContent = u.text;
       if (u.lang !== state.lang) card.querySelector('.card-text').insertAdjacentHTML('beforeend', ' <span class="lang-flag">🌐 EN</span>');
-      card.querySelector('.play').onclick = () => Voice.speak(u.text, u.lang);
+      const pb = card.querySelector('.play');
+      pb.onclick = async () => { pb.classList.add('playing'); await Voice.speak(u.text, u.lang); pb.classList.remove('playing'); };
       list.appendChild(card);
     }
     say('updatesIntro');
+  }
+
+  function ago(iso) {
+    const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    return m < 1 ? '🕐' : m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
   }
 
   async function playAllUpdates() {
@@ -366,9 +426,9 @@
 
   // ---------- 6. simulated missed call (IVR) ----------
   let call = null;
-  const step = (html) => {
+  const step = (html, me) => {
     const d = document.createElement('div');
-    d.className = 'call-step';
+    d.className = 'call-step' + (me ? ' me' : '');
     d.textContent = html;
     $('call-steps').appendChild(d);
   };
@@ -387,8 +447,8 @@
       // Demo-safe: without a working mic we use a sample phrase, clearly marked.
       const pool = SAMPLES[state.lang] || SAMPLES.en;
       heard = pool[Math.floor(Math.random() * pool.length)];
-      step(`🧪 ${heard}`);
-    } else step(`🗣️ ${heard}`);
+      step(`🧪 ${heard}`, true);
+    } else step(`🗣️ ${heard}`, true);
     return heard;
   }
 
@@ -399,9 +459,11 @@
     $('call-start').hidden = true;
     $('call-end').hidden = false;
     $('call-status').textContent = '📳';
+    $('call-status').classList.add('ringing');
     step('📞 → ☎️ 1800-120-4567');
     await Voice.beep(440, 300); await Voice.beep(440, 300);
     step('↩️ ☎️ → 📱');
+    $('call-status').classList.remove('ringing');
     $('call-status').textContent = '🔊';
     await say('ivrWelcome');
     if (!call) return;
@@ -446,6 +508,7 @@
     $('call-start').hidden = false;
     $('call-end').hidden = true;
     $('call-status').textContent = '☎️';
+    $('call-status').classList.remove('ringing');
   }
 
   // ---------- wiring ----------
@@ -454,6 +517,10 @@
   }
 
   function bind() {
+    $('hello').onclick = async () => {
+      for (const l of I18N.LANGS.slice(0, 5)) await Voice.speak(l.name, l.code);
+      await Voice.speak('Choose your language', 'en');
+    };
     $('btn-lang').onclick = () => { show('s-lang'); Voice.speak('भाषा चुनिए. Choose your language.', 'hi'); };
     $('btn-me').onclick = goLogin;
     $('login-go').onclick = () => login();
@@ -463,7 +530,7 @@
     });
     document.querySelectorAll('[data-say]').forEach((b) => { b.onclick = () => say(b.dataset.say); });
     $('mic').onclick = () => (session ? stopRecording() : startRecording());
-    $('redo').onclick = () => { state.pending = null; speakView('idle'); $('live-text').textContent = ''; say('tapToSpeak'); };
+    $('redo').onclick = () => { state.pending = null; speakView('idle'); $('live-text').textContent = ''; $('hand').hidden = true; say('tapToSpeak'); };
     $('send').onclick = () => sendNeed();
     $('heard-play').onclick = () => say('gotIt', { text: state.pending?.text || '' });
     $('sent-again').onclick = goSpeak;
@@ -497,12 +564,14 @@
     simulateSpeech: async (text) => {
       goSpeak();
       Voice.stopSpeaking();
-      const mic = $('mic');
-      mic.classList.add('listening');
-      mic.querySelector('.mic-icon').textContent = '⏹️';
+      setState('listening');
+      $('hand').hidden = true;
+      $('mic').querySelector('.mic-icon').textContent = '⏹️';
       const words = text.split(' ');
       for (let i = 1; i <= words.length; i++) {
         $('live-text').textContent = words.slice(0, i).join(' ');
+        $('mic-wrap').style.setProperty('--p', (i / words.length) * 40);
+        $('state-pill').textContent = `🔴 0:${String(Math.round(i * 0.4)).padStart(2, '0')} · ⏹️`;
         await new Promise((r) => setTimeout(r, 260));
       }
       resetMic();

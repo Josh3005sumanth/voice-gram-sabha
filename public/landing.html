@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="Voice Gram Sabha: villagers raise needs by voice in their own language; sarpanches get a ranked, voice-backed agenda.">
+  <title>🏛️ Voice Gram Sabha · India Runs on Voice</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎤</text></svg>">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/desk.css">
+</head>
+<body class="landing">
+  <div class="wrap">
+    <nav>
+      <b>🏛️🎤 Voice Gram Sabha</b>
+      <span class="pill on"><span class="live-dot"></span>Running · no API keys needed</span>
+      <a class="btn" href="https://github.com/Josh3005sumanth/voice-gram-sabha" target="_blank" rel="noopener">⭐ GitHub</a>
+    </nav>
+
+    <header class="hero">
+      <span class="kicker">🇮🇳 Scaler × Wispr Flow · India Runs on Voice</span>
+      <h1>Gram Sabha funds follow the <em>loudest</em> voice. Not anymore.</h1>
+      <p>Anyone can raise a village need by <b>speaking in their own language</b>. We count it, rank it for the sarpanch, let villagers <b>vote by voice</b> and <b>answer back by voice</b>.</p>
+    </header>
+
+    <section class="entry" aria-label="Choose how to explore">
+      <a class="main" href="/app">
+        <span class="tag">📱 mobile · Chrome</span>
+        <span class="ico">🎤</span>
+        <h2>I'm a villager</h2>
+        <p>Pick a language by sound, tap the big mic and speak. Vote and hear updates by voice. Includes a simulated missed call.</p>
+        <span class="go">Open villager app →</span>
+      </a>
+      <a href="/admin">
+        <span class="tag">🔐 PIN 1234</span>
+        <span class="ico">🏛️</span>
+        <h2>I'm the sarpanch</h2>
+        <p>Ranked needs, real voice clips, agenda, live votes, spoken updates and impact metrics.</p>
+        <span class="go">Open dashboard →</span>
+      </a>
+      <a href="/demo">
+        <span class="tag">🎬 2 min</span>
+        <span class="ico">▶️</span>
+        <h2>Watch the story</h2>
+        <p>One click plays Lakshmi's handpump from first word to spoken reply, phone and dashboard side by side.</p>
+        <span class="go">Start demo mode →</span>
+      </a>
+    </section>
+
+    <section class="facts" id="facts" aria-label="Live numbers"></section>
+
+    <h3>The closed voice loop</h3>
+    <section class="loop">
+      <div><span class="n">1</span><span class="e">🎤</span><b>Speak</b><span>in 6 languages, by app or missed call</span></div>
+      <div><span class="n">2</span><span class="e">📊</span><b>Counted &amp; ranked</b><span>grouped by ward, topic, urgency</span></div>
+      <div><span class="n">3</span><span class="e">🗓️</span><b>On the agenda</b><span>one click for the sarpanch</span></div>
+      <div><span class="n">4</span><span class="e">🗳️</span><b>Vote by voice</b><span>say haan / avunu / ஆம்</span></div>
+      <div><span class="n">5</span><span class="e">📢</span><b>Hear back</b><span>decisions spoken in your language</span></div>
+    </section>
+
+    <h3>For judges</h3>
+    <div class="tips">
+      <span>🌐 Use Chrome or Edge for the microphone</span>
+      <span>🔑 Runs with zero keys. Sarvam / LLM keys are optional upgrades</span>
+      <span>🧪 30 sample requests · 4 wards · 6 languages preloaded</span>
+      <span>📶 Whole villager app ≈ 22 KB gzipped</span>
+      <span>♿ Icon-first, big targets, audio on every screen</span>
+    </div>
+
+    <footer>Built for the people Gram Sabhas leave out: women, daily-wage workers, the elderly, and anyone who can't read.</footer>
+  </div>
+  <script>
+    fetch('/api/public-stats').then((r) => r.json()).then((s) => {
+      const f = [[s.voices, 'villager voices'], [s.issues, 'grouped issues'], [s.wards, 'wards'], [s.languages, 'languages heard']];
+      document.getElementById('facts').innerHTML = f.map(([n, l]) => `<div class="fact"><b>${n}</b><span>${l}</span></div>`).join('');
+    }).catch(() => {});
+  </script>
+</body>
+</html>

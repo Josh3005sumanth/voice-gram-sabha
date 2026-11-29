@@ -56,31 +56,38 @@
       ['🗣️', s.requests, 'voice requests'], ['👥', s.people, 'villagers heard'], ['📊', s.issues, 'grouped issues'],
       ['🕐', s.last24h, 'in last 24 h'], ['📞', s.viaMissedCall, 'via missed call'], ['🗳️', s.votes, 'votes cast'],
     ];
-    $('stats').innerHTML = items.map(([i, n, l]) => `<div class="stat"><b>${i} ${n}</b><span>${l}</span></div>`).join('');
+    $('stats').innerHTML = items.map(([i, n, l]) => `<div class="stat"><div class="si">${i}</div><div><b>${n}</b><span>${l}</span></div></div>`).join('');
     $('ai-llm').textContent = s.ai.llm ? `🧠 LLM: ${s.ai.llm}` : '🧠 LLM key not set · keyword AI';
     $('ai-llm').className = `pill ${s.ai.llm ? 'on' : 'off'}`;
     $('ai-sarvam').textContent = s.ai.sarvam ? '🗣️ Sarvam: on' : '🗣️ Sarvam key not set · browser voice';
     $('ai-sarvam').className = `pill ${s.ai.sarvam ? 'on' : 'off'}`;
   }
 
-  function metric(icon, label, value, pctValue, note) {
-    return `<div class="metric"><span>${icon} ${label}</span><b>${value}</b>
-      ${pctValue != null ? `<div class="bar"><i style="width:${Math.min(100, pctValue)}%"></i></div>` : ''}
-      ${note ? `<small>${note}</small>` : ''}</div>`;
-  }
+  const donut = (icon, label, value, color) => `<div class="donut"><div class="d" style="--p:${value};--c:${color}"><b>${value}%</b></div><span>${icon} ${label}</span></div>`;
+  const mini = (icon, label, value, note) => `<div class="mm"><span>${icon} ${label}${note ? `<small>${note}</small>` : ''}</span><b>${value}</b></div>`;
 
   function renderImpact(m) {
     const hours = m.speed.avgHoursToFirstUpdate;
     const speed = hours == null ? '—' : hours >= 48 ? `${(hours / 24).toFixed(1)} days` : `${hours} h`;
-    $('impact').innerHTML = [
-      metric('📣', 'Reach', `${m.reach.voices} voices`, Math.min(100, (m.reach.multiple / 5) * 100), `${m.reach.multiple}× the ~${m.reach.baselineSpeakers} people who usually speak at a Gram Sabha`),
-      metric('👩', 'Women', `${m.inclusion.womenPct}%`, m.inclusion.womenPct, 'share of requests from women (self-reported, optional)'),
-      metric('📖', "Can't read / write", `${m.inclusion.nonLiteratePct}%`, m.inclusion.nonLiteratePct, 'would be shut out by a text form'),
-      metric('👵', 'Aged 60+', `${m.inclusion.elderlyPct}%`, m.inclusion.elderlyPct),
-      metric('🌐', 'Spoke an Indian language', `${m.inclusion.nonEnglishPct}%`, m.inclusion.nonEnglishPct),
-      metric('🗓️', 'Top-5 issues on agenda', `${m.action.topOnAgenda}/${m.action.topIssues}`, m.action.topOnAgendaPct, `${m.action.resolved} resolved so far`),
-      metric('⏱️', 'Avg time to first voice update', speed, null, `${m.speed.requestsWithUpdate} requests have heard back`),
-    ].join('');
+    const max = Math.max(m.reach.voices, m.reach.baselineSpeakers);
+    $('impact').innerHTML = `
+      <div class="impact-hero">
+        <div><div class="x">${m.reach.multiple}×</div><span class="card-sub">reach</span></div>
+        <div class="cmp">
+          <div class="us"><span>🎤 ${m.reach.voices} by voice</span><i style="width:${(m.reach.voices / max) * 100}%"></i></div>
+          <div><span>🪑 ${m.reach.baselineSpeakers} usually speak</span><i style="width:${(m.reach.baselineSpeakers / max) * 100}%"></i></div>
+        </div>
+      </div>
+      <div class="donuts">
+        ${donut('👩', 'Women', m.inclusion.womenPct, 'var(--yellow)')}
+        ${donut('📖', "Can't read/write", m.inclusion.nonLiteratePct, 'var(--blue)')}
+        ${donut('👵', 'Aged 60+', m.inclusion.elderlyPct, 'var(--orange)')}
+        ${donut('🌐', 'Indian languages', m.inclusion.nonEnglishPct, 'var(--green)')}
+      </div>
+      <div class="mini-metrics">
+        ${mini('🗓️', 'Top-5 issues on agenda', `${m.action.topOnAgenda}/${m.action.topIssues}`, `${m.action.resolved} resolved so far`)}
+        ${mini('⏱️', 'Time to first voice update', speed, `${m.speed.requestsWithUpdate} requests have heard back`)}
+      </div>`;
   }
 
   // ---------- ranked issues ----------
@@ -88,36 +95,41 @@
     const prev = knownIssues;
     knownIssues = new Map(issues.map((g) => [g.id, g.requests]));
     $('updated-at').textContent = `⟳ updated ${new Date().toLocaleTimeString()}`;
-    if (!issues.length) { $('issues').innerHTML = '<div class="empty">∅</div>'; return; }
+    if (!issues.length) { $('issues').innerHTML = '<div class="empty-desk"><span>🔍</span>No issues match these filters</div>'; return; }
+    const maxScore = Math.max(1, ...issues.map((g) => g.score));
     $('issues').innerHTML = issues.map((g, i) => {
       const fresh = prev && prev.get(g.id) !== g.requests;
-      const agendaBtn = g.agenda
-        ? `<span class="tag" title="Votes from villagers">✅ On agenda · 👍 ${g.agenda.yes} 👎 ${g.agenda.no}</span>`
+      const agendaBadge = g.agenda
+        ? `<span class="agenda-badge" title="Villager votes">✅ On agenda · 👍 ${g.agenda.yes} · 👎 ${g.agenda.no}</span>`
         : `<button class="btn primary" data-agenda="${g.id}">➕ Add to Gram Sabha agenda</button>`;
       const samples = expanded.has(g.id)
         ? `<div class="samples-box">${g.samples.map((s) => `
-            <div class="sample-line"><button class="btn" data-clip="${g.id}:${s.id}" aria-label="Play clip">▶️</button>
-              <div><div>${s.source === 'missed-call' ? '📞' : '📱'} <b>${langName(s.lang)}</b> · ${ago(s.createdAt)}${s.audioUrl ? ' · 🎙️ real clip' : ''}</div>
-              <div class="orig">“${esc(s.transcript)}”</div><div>🇬🇧 ${esc(s.translation)}</div></div></div>`).join('')}</div>`
+            <div class="sample-line"><button class="btn sm" data-clip="${g.id}:${s.id}" aria-label="Play clip">▶️</button>
+              <div><div class="card-sub">${s.source === 'missed-call' ? '📞 missed call' : '📱 app'} · <b>${langName(s.lang)}</b> · ${ago(s.createdAt)}${s.audioUrl ? ' · 🎙️ real clip' : ''}</div>
+              <div class="orig">“${esc(s.transcript)}”</div><div class="en">🇬🇧 ${esc(s.translation)}</div></div></div>`).join('')}</div>`
         : '';
-      return `<div class="issue ${fresh ? 'fresh' : ''} ${g.status === 'resolved' ? 'resolved' : ''}">
-        <div class="rank">#${i + 1}</div>
+      const rankCls = i < 3 ? ` r${i + 1}` : '';
+      return `<div class="issue u-${g.urgency} ${fresh ? 'fresh' : ''} ${g.status === 'resolved' ? 'resolved' : ''}" style="animation-delay:${Math.min(i, 8) * 40}ms">
+        <div class="rank${rankCls}">${i + 1}</div>
         <div class="issue-icon">${(I18N.ITEMS[g.object] || I18N.ITEMS.other).icon}</div>
         <div>
-          <div class="issue-title">${esc(g.title)} ${g.status === 'resolved' ? '🎉' : ''}${g.isNew ? ' <span class="tag urg-medium">🆕 new</span>' : ''}</div>
+          <div class="issue-title">${esc(g.title)} ${g.status === 'resolved' ? '🎉' : ''}</div>
           <div class="issue-meta">
+            ${g.isNew ? '<span class="tag new">🆕 new</span>' : ''}
+            <span class="tag urg-${g.urgency}">${g.urgency === 'high' ? '🔴' : g.urgency === 'medium' ? '🟠' : '🟢'} ${g.urgency}</span>
             <span class="tag">🏘️ Ward ${g.ward}</span>
             <span class="tag">${TOPIC_ICON[g.topic] || '📌'} ${g.topic}</span>
-            <span class="tag urg-${g.urgency}">${g.urgency === 'high' ? '🔴' : g.urgency === 'medium' ? '🟠' : '🟢'} ${g.urgency}</span>
-            <span class="tag">🌐 ${g.languages.map(langName).join(', ')}</span>
-            <span class="tag">⭐ score ${g.score}</span>
+            <span class="tag">🌐 ${g.languages.map(langName).join(' · ')}</span>
           </div>
+          <div class="scorebar" title="score ${g.score} = people × urgency"><i style="width:${(g.score / maxScore) * 100}%"></i></div>
         </div>
-        <div class="issue-actions">
-          <div class="people">👥 ${g.count}<small>people</small></div>
-          <button class="btn" data-play="${g.id}" title="Play a villager's voice">▶️ Voice clip</button>
-          <button class="btn" data-expand="${g.id}">${expanded.has(g.id) ? '▲' : '▼'} ${g.requests} requests</button>
-          ${agendaBtn}
+        <div class="issue-side">
+          <div class="people">👥 ${g.count}<small>people · score ${g.score}</small></div>
+          <div class="issue-actions">
+            <button class="btn" data-play="${g.id}" title="Play a villager's voice">▶️ Voice clip</button>
+            <button class="btn" data-expand="${g.id}">${expanded.has(g.id) ? '▲' : '▼'} ${g.requests}</button>
+            ${agendaBadge}
+          </div>
         </div>
         ${samples}
       </div>`;
@@ -138,27 +150,28 @@
   // ---------- agenda / updates / feed ----------
   function renderAgenda(items) {
     $('agenda').innerHTML = items.length ? items.map((a) => {
-      const total = Math.max(1, a.yes + a.no);
-      return `<div class="agenda-item"><div><b>${a.icon} ${esc(a.title)}</b> · 🏘️ ${a.ward}</div>
-        <div class="card-sub">🔊 “${esc(a.promptEn)}” <button class="btn" data-say-agenda="${a.id}">▶️</button></div>
-        <div class="bars"><div>👍 ${a.yes} yes</div><div class="bar"><i style="width:${(a.yes / total) * 100}%"></i></div>
-        <div>👎 ${a.no} no</div><div class="bar no"><i style="width:${(a.no / total) * 100}%"></i></div></div></div>`;
-    }).join('') : '<div class="card-sub">Add issues from the ranked list ➕</div>';
+      const total = a.yes + a.no;
+      const yp = total ? Math.round((a.yes / total) * 100) : 0;
+      return `<div class="agenda-item"><div><b>${a.icon} ${esc(a.title)}</b> <span class="tag">🏘️ ${a.ward}</span></div>
+        <div class="card-sub">🔊 “${esc(a.promptEn)}” <button class="btn sm" data-say-agenda="${a.id}" aria-label="Play prompt">▶️</button></div>
+        <div class="vote-bar" role="img" aria-label="${a.yes} yes, ${a.no} no">${total ? `<i class="y" style="width:${yp}%">${a.yes ? '👍 ' + a.yes : ''}</i><i class="n" style="width:${100 - yp}%">${a.no ? '👎 ' + a.no : ''}</i>` : ''}</div>
+        <div class="vote-meta"><span>👥 ${total} voted</span><span>${total ? yp + '% yes' : 'waiting for votes'}</span></div></div>`;
+    }).join('') : '<div class="empty-desk"><span>🗓️</span>Add issues from the ranked list ➕</div>';
     $('agenda').items = items;
   }
 
   function renderUpdates(items) {
-    $('updates').innerHTML = items.slice(0, 5).map((u) => `<div class="feed-item">${u.statusKey ? I18N.STATUS[u.statusKey].icon : '📢'} ${esc(u.text.en)}
-      <span class="card-sub">· ${ago(u.createdAt)}</span> <button class="btn" data-say-update="${u.id}" title="Hear it in Hindi">▶️ हिं</button></div>`).join('');
+    $('updates').innerHTML = items.slice(0, 5).map((u) => `<div class="feed-item"><span class="e">${u.statusKey ? I18N.STATUS[u.statusKey].icon : '📢'}</span>
+      <div style="flex:1">${esc(u.text.en)}<div class="card-sub">${ago(u.createdAt)}</div></div><button class="btn sm" data-say-update="${u.id}" title="Hear it in Hindi">▶️ हिं</button></div>`).join('');
     $('updates').items = items;
   }
 
   function renderFeed(requests) {
     const prev = knownFeed;
     knownFeed = new Set(requests.map((r) => r.id));
-    $('feed').innerHTML = requests.map((r) => `<div class="feed-item ${prev && !prev.has(r.id) ? 'fresh' : ''}">
-      ${r.source === 'missed-call' ? '📞' : '📱'} ${TOPIC_ICON[r.topic]} <b>W${r.ward}</b> ${esc(r.summary)}
-      <div class="card-sub">${langName(r.lang)} · ${r.urgency} · ${r.engine} · ${ago(r.createdAt)}</div></div>`).join('');
+    $('feed').innerHTML = requests.map((r) => `<div class="feed-item ${prev && !prev.has(r.id) ? 'fresh' : ''}"><span class="e">${r.source === 'missed-call' ? '📞' : TOPIC_ICON[r.topic]}</span>
+      <div><b>Ward ${r.ward}</b> · ${esc(r.summary)}
+      <div class="card-sub">${langName(r.lang)} · ${r.urgency} · ${r.engine} · ${ago(r.createdAt)}</div></div></div>`).join('');
     if (prev && requests.some((r) => !prev.has(r.id))) {
       const r = requests.find((x) => !prev.has(x.id));
       toast(`🆕 New voice request · Ward ${r.ward}: ${r.summary}`);

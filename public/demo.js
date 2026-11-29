@@ -115,6 +115,7 @@
     },
   ];
 
+  $('dots').innerHTML = STEPS.map(() => '<i></i>').join('');
   let index = -1;
   let running = false;
 
@@ -122,6 +123,7 @@
     const s = STEPS[i];
     $('caption').innerHTML = `${s.title}<small>${s.sub}</small>`;
     $('progress').style.width = `${((i + 1) / STEPS.length) * 100}%`;
+    [...$('dots').children].forEach((d, n) => { d.className = n < i ? 'done' : n === i ? 'on' : ''; });
     try { await s.run(); } catch (e) { console.error(e); $('caption').querySelector('small').textContent += `  ⚠️ ${e.message}`; }
   }
 

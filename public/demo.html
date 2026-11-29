@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>🎬 Demo mode · Voice Gram Sabha</title>
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/desk.css">
 </head>
 <body class="demo">
   <div class="caption-bar">
@@ -15,8 +16,9 @@
     <label class="card-sub"><input type="checkbox" id="auto" checked> auto-advance</label>
   </div>
   <div class="progress"><i id="progress"></i></div>
+  <div class="dots" id="dots" aria-hidden="true"></div>
   <div class="demo-stage">
-    <div class="phone-frame"><iframe id="phone" src="/?demo=1" title="Villager phone"></iframe></div>
+    <div class="phone-frame"><iframe id="phone" src="/app?demo=1" title="Villager phone"></iframe></div>
     <div class="desk-frame"><iframe id="desk" src="/admin" title="Sarpanch dashboard"></iframe></div>
   </div>
   <script src="/shared/i18n.js"></script>

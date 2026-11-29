@@ -34,10 +34,12 @@ const server = http.createServer(async (req, res) => {
       return await match.handler(req, res, { params: match.params, query: url.searchParams, body });
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Method not allowed' });
-    if (url.pathname === '/admin') return serveStatic(req, res, PUBLIC, '/admin.html', { maxAge: 60 }) || send(res, 404, 'Not found');
+    // Pretty URLs: / = landing for judges, /app = villager app, /admin = sarpanch, /demo = guided demo.
+    const pages = { '/': '/landing.html', '/app': '/index.html', '/admin': '/admin.html', '/demo': '/demo.html' };
+    if (pages[url.pathname]) return serveStatic(req, res, PUBLIC, pages[url.pathname], { maxAge: 60 }) || send(res, 404, 'Not found');
     if (url.pathname.startsWith('/shared/') && serveStatic(req, res, SHARED, url.pathname.slice(7), { maxAge: 3600 })) return;
     if (url.pathname.startsWith('/audio/') && serveStatic(req, res, store.audioDir, url.pathname.slice(6), { maxAge: 86400 })) return;
-    if (serveStatic(req, res, PUBLIC, url.pathname === '/' ? '/index.html' : url.pathname, { maxAge: 60 })) return;
+    if (serveStatic(req, res, PUBLIC, url.pathname, { maxAge: 60 })) return;
     if (url.pathname.startsWith('/api/')) return send(res, 404, { error: 'Not found' });
     send(res, 404, 'Not found');
   } catch (err) {
@@ -49,7 +51,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   const s = ai.status();
-  console.log(`Voice Gram Sabha running on http://localhost:${PORT}  (sarpanch: /admin, PIN ${!process.env.ADMIN_PIN || process.env.ADMIN_PIN === '1234' ? '1234 (demo)' : 'custom from env'})`);
+  console.log(`Voice Gram Sabha running on http://localhost:${PORT}  (villager: /app, sarpanch: /admin, demo: /demo, PIN ${!process.env.ADMIN_PIN || process.env.ADMIN_PIN === '1234' ? '1234 (demo)' : 'custom from env'})`);
   console.log(`[ai] LLM: ${s.llm || 'key not set → keyword classifier'} | Sarvam: ${s.sarvam ? 'on' : 'key not set → browser speech'}`);
 });
 

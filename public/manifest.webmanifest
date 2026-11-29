@@ -1,9 +1,9 @@
 {
   "name": "Voice Gram Sabha",
   "short_name": "Gram Sabha",
-  "start_url": "/",
+  "start_url": "/app",
   "display": "standalone",
-  "background_color": "#0f1720",
-  "theme_color": "#0f1720",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
   "icons": []
 }

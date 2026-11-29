@@ -6,6 +6,7 @@
   <title>🏛️ Sarpanch Dashboard · Voice Gram Sabha</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏛️</text></svg>">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/desk.css">
 </head>
 <body class="admin">
   <div id="pin" class="pin-overlay" hidden>
@@ -19,12 +20,12 @@
   </div>
 
   <header class="admin-head">
-    <h1>🏛️ Voice Gram Sabha · Sarpanch Dashboard</h1>
+    <h1><a href="/" style="text-decoration:none;color:inherit">🏛️</a> Sarpanch Dashboard <small>Voice Gram Sabha</small></h1>
     <span class="pill"><span class="live-dot"></span>Live</span>
     <span id="ai-llm" class="pill">🧠 …</span>
     <span id="ai-sarvam" class="pill">🗣️ …</span>
-    <a class="btn" href="/" target="_blank" rel="noopener">📱 Villager app</a>
-    <a class="btn" href="/demo.html" target="_blank" rel="noopener">🎬 Demo mode</a>
+    <a class="btn" href="/app" target="_blank" rel="noopener">📱 Villager app</a>
+    <a class="btn" href="/demo" target="_blank" rel="noopener">🎬 Demo mode</a>
     <button id="reset" class="btn" title="Reload the 30 sample requests">♻️ Reset demo data</button>
   </header>
 
@@ -39,13 +40,13 @@
           <label>🏷️ <select id="f-topic" aria-label="Filter by topic"><option value="">All topics</option></select></label>
           <span class="card-sub" id="updated-at"></span>
         </div>
-        <div id="issues"></div>
+        <div id="issues"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
       </section>
     </main>
 
     <aside>
       <section class="panel">
-        <h2>🌱 Impact <span class="card-sub">pilot metrics</span></h2>
+        <h2>🌱 Impact <span class="card-sub">Round 1 pilot metrics · live</span></h2>
         <div id="impact"></div>
       </section>
 
