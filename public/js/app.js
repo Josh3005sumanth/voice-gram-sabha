@@ -1178,7 +1178,7 @@
           theme: (S.villager.prefs && S.villager.prefs.theme) || 'system',
         };
         api('/api/me/prefs', { body: body }).then(function (r) {
-          S.villager = r.villager; S.lang = r.villager.lang; save();
+          S.villager = r.villager; S.lang = r.villager.lang; document.documentElement.lang = S.lang; save();
           applyPersonal(r.villager.prefs, S.meta && S.meta.settings);
           A.setLang(S.lang);
           show('home');

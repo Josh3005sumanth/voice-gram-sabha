@@ -246,8 +246,12 @@ async function main() {
     }
     await v.waitForSelector('[data-testid=my-request]');
     await shot(v, 'my-requests');
-    const listed = await v.locator('[data-testid=my-request]').count();
-    if (!listed) throw new Error('my requests stayed empty');
+    const filed = await v.evaluate(async () => {
+      const r = await fetch('/api/me/requests', { credentials: 'include' }).then((x) => x.json());
+      const hit = (r.requests || []).find((x) => /doctor|clinic|temple road/i.test(x.transcript || ''));
+      return hit ? { id: hit.groupId, number: hit.number, object: hit.object } : null;
+    });
+    if (!filed) throw new Error('typed clinic need did not appear in My requests');
 
     // Sahayak, no keys: handpump in ward 3 is already open, so this adds a voice.
     await v.click('[data-act=back]').catch(() => {});
@@ -259,10 +263,22 @@ async function main() {
       return pump ? pump.votes.yes : null;
     });
     await v.click('[data-testid=sahayak]');
-    for (const line of ['The handpump is broken', 'near the temple', 'two months', 'ten houses']) {
+    await v.waitForFunction(() => /What is the problem|సమస్య|समस्या/.test(document.querySelector('[data-testid=sahayak-caption]')?.textContent || ''));
+    const turns = [
+      ['The handpump is broken', /Where is it|ఎక్కడ|कहाँ/],
+      ['near the temple', /Since when|ఎప్పటి|कब से/],
+      ['two months', /How many|ఎన్ని|कितने/],
+      ['ten houses', /Shall I send|పంపమంటారా|भेज दूँ/],
+    ];
+    for (const [line, expect] of turns) {
       await v.fill('[data-testid=sahayak-say]', line);
       await v.click('[data-testid=sahayak-send]');
-      await v.waitForTimeout(250);
+      try {
+        await v.waitForFunction((src) => new RegExp(src, 'u').test(document.querySelector('[data-testid=sahayak-caption]')?.textContent || ''), expect.source, { timeout: 15000 });
+      } catch (e) {
+        const cap = await v.locator('[data-testid=sahayak-caption]').innerText().catch(() => '');
+        throw new Error('Sahayak stuck after "' + line + '": ' + cap);
+      }
     }
     await v.waitForSelector('[data-testid=sahayak-join]', { timeout: 15000 });
     await shot(v, 'sahayak-join');
@@ -285,21 +301,18 @@ async function main() {
     if (!/Your vote: yes|మీ ఓటు/.test(voted)) throw new Error('vote result not shown');
 
     // Staff move the clinic need. The phone grows a badge without a reload.
-    await staff.evaluate(async () => {
-      const mine = await fetch('/api/admin/users?q=9876500012', { credentials: 'include' }).then((r) => r.json());
-      const who = mine.users.find((u) => /Lakshmi/.test(u.name));
-      const groups = await fetch('/api/admin/groups?status=all', { credentials: 'include' }).then((r) => r.json());
-      const clinic = groups.groups.find((g) => g.object === 'clinic' && g.ward === 3);
-      if (!clinic) throw new Error('clinic need missing');
-      const id = clinic.id;
-      await fetch('/api/admin/agenda', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ groupId: id }) });
-      await fetch('/api/admin/login', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'padma', password: 'padma-demo' }) });
-      await fetch('/api/admin/agenda/' + id + '/decision', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ decision: 'approve' }) });
-      await fetch('/api/admin/groups/' + id + '/stage', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ stage: 'in_progress', assignee: 'Raju', workDate: '2026-12-02' }) });
+    await staff.evaluate(async (id) => {
+      async function post(url, body) {
+        const r = await fetch(url, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        if (!r.ok) throw new Error(url + ' ' + r.status + ' ' + await r.text());
+      }
+      await post('/api/admin/agenda', { groupId: id });
+      await post('/api/admin/login', { username: 'padma', password: 'padma-demo' });
+      await post('/api/admin/agenda/' + id + '/decision', { decision: 'approve' });
+      await post('/api/admin/groups/' + id + '/stage', { stage: 'in_progress', assignee: 'Raju', workDate: '2026-12-02' });
       const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-      await fetch('/api/admin/groups/' + id + '/stage', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ stage: 'done', note: 'Door replaced', photo: png }) });
-      return who && who.id;
-    });
+      await post('/api/admin/groups/' + id + '/stage', { stage: 'done', note: 'Door replaced', photo: png });
+    }, filed.id);
     await v.evaluate(() => window.__vgs.go('home'));
     await v.waitForSelector('[data-testid=inbox-badge]', { timeout: 15000 });
     await shot(v, 'badge');
