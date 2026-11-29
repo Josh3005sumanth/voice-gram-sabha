@@ -3,8 +3,9 @@
   function applyPersonal(prefs, pub) {
     prefs = prefs || {};
     var theme = prefs.theme || (pub && pub.appearance && pub.appearance.theme) || 'system';
-    if (theme === 'system') theme = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    if (theme !== 'light' && theme !== 'dark') theme = 'system';
     document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem('vgs-theme', theme); } catch (e) {}
     document.documentElement.dataset.text = prefs.textSize || (pub && pub.appearance && pub.appearance.textSize) || 'md';
     document.documentElement.dataset.contrast = prefs.contrast ? 'high' : 'off';
     document.documentElement.dataset.rate = prefs.speed || (pub && pub.voice && pub.voice.speed) || 1;
@@ -27,6 +28,11 @@
         '<span class="set-label">Language</span><div class="lang-seg" role="radiogroup" aria-label="Language">' + ['te', 'hi', 'en'].map(function (l) {
           return '<button type="button" class="lang-seg__b' + (L() === l ? ' on' : '') + '" data-act="pick-lang" data-lang="' + l + '" role="radio" aria-checked="' + (L() === l) + '">' + esc(C.LANG_INFO[l].name) + '</button>';
         }).join('') + '</div><input type="hidden" name="lang" value="' + esc(L()) + '">' +
+        '<span class="set-label">Appearance</span><div class="theme-seg" role="radiogroup" aria-label="Theme">' +
+        [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(function (t) {
+          var cur = p.theme || 'system';
+          return '<label><input type="radio" name="theme" value="' + t[0] + '"' + (cur === t[0] ? ' checked' : '') + '>' + t[1] + '</label>';
+        }).join('') + '</div>' +
         '<label class="set-field"><span>Text size</span><select name="textSize">' + [['sm', 'Small'], ['md', 'Medium'], ['lg', 'Large']].map(function (o) { return '<option value="' + o[0] + '"' + ((p.textSize || 'md') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
         '<label class="set-field"><span>Voice speed</span><input name="speed" type="range" min="0.8" max="1.4" step="0.1" value="' + speed + '"></label>' +
         '<label class="set-check"><input name="replayIntro" type="checkbox"' + (p.replayIntro !== false ? ' checked' : '') + '><span>Replay the intro on each screen</span></label>' +
@@ -52,7 +58,7 @@
         var body = {
           lang: f.lang.value, textSize: f.textSize.value, speed: Number(f.speed.value),
           replayIntro: f.replayIntro.checked, notifySpoken: f.notifySpoken.checked,
-          theme: (S.villager.prefs && S.villager.prefs.theme) || 'system',
+          theme: (f.querySelector('[name=theme]:checked') || {}).value || 'system',
         };
         api('/api/me/prefs', { body: body }).then(function (r) {
           S.villager = r.villager; S.lang = r.villager.lang; document.documentElement.lang = S.lang; save();

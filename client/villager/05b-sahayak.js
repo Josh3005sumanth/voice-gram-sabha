@@ -11,14 +11,17 @@
         actions = '<p class="pnote" data-testid="sahayak-number">Request ' + esc(box.ticket.number) + '</p>' + btn('home', 'v-btn--xl v-btn--yes', I('check', 24, 3), t('ok'));
       } else if (dup && box.step === 'confirm') {
         actions = '<div class="v-card"><b style="font-family:' + fontOf(L()) + '">' + esc((dup.title && (dup.title[L()] || dup.title.en)) || '') + '</b><p>' + esc(t('ward_n', { n: dup.ward })) + ' · ' + esc(t('people', { n: dup.people })) + '</p></div>' +
+          '<div class="sahayak-actions">' +
           btn('join', 'v-btn--xl v-btn--yes', I('users-round', 22, 2.2), t('sahayak_join'), ' data-testid="sahayak-join"') +
-          btn('file', 'v-btn--xl v-btn--outline', I('plus', 22, 2.2), t('sahayak_new'), ' data-testid="sahayak-new"');
+          btn('file', 'v-btn--xl v-btn--outline', I('plus', 22, 2.2), t('sahayak_new'), ' data-testid="sahayak-new"') +
+          '</div>';
       } else if (box.step === 'confirm') {
-        actions = btn('file', 'v-btn--xl v-btn--yes', I('check', 24, 3), t('yes'), ' data-testid="sahayak-file"');
+        actions = '<div class="sahayak-actions">' + btn('file', 'v-btn--xl v-btn--yes', I('check', 24, 3), t('yes'), ' data-testid="sahayak-file"') + '</div>';
       }
       return '<div class="sahayak-screen">' + back('Sahayak', h('sahayak')) +
         '<div class="sahayak' + (speaking ? ' is-speaking' : '') + '" data-testid="sahayak-avatar" aria-hidden="true"><div class="face"><i></i><i></i><b></b></div><span class="ring"></span><span class="ring r2"></span></div>' +
-        '<p class="captions" data-testid="sahayak-caption" style="font-family:' + fontOf(L()) + '">' + esc(box.say || '') + '</p>' +
+        '<p class="captions" data-testid="sahayak-caption" style="font-family:' + fontOf(L()) + '">' + esc(box.step === 'confirm' ? (box.say || '') : (box.say || '')) + '</p>' +
+        '<p class="sahayak-listen" data-testid="sahayak-listening"><i></i><span style="font-family:' + fontOf(L()) + '">' + esc(t('listening')) + ' · ' + esc(t('sahayak_stop')) + '</span></p>' +
         (box.step === 'done' ? '' : '<div class="sayrow"><input id="sahayak-say" data-testid="sahayak-say" placeholder="' + esc(t('listening')) + '">' +
           '<button class="v-mic v-mic--sm" data-act="mic" aria-label="Speak">' + I('mic', 28, 2.2) + '</button>' +
           '<button class="v-btn v-btn--yes" data-act="send" data-testid="sahayak-send">' + esc(t('ok')) + '</button></div>') +
@@ -26,7 +29,14 @@
     },
     enter: function () {
       S.sahayak = S.sahayak || { step: 'problem', slots: {}, say: '' };
-      var off = A.on(function () { if (cur.name === 'sahayak') { var el = document.querySelector('.sahayak'); if (el) el.classList.toggle('is-speaking', A.state().speaking); } });
+      var off = A.on(function (st) {
+        if (cur.name !== 'sahayak') return;
+        var el = document.querySelector('.sahayak');
+        if (el) el.classList.toggle('is-speaking', st.speaking);
+        var cap = document.querySelector('[data-testid=sahayak-caption]');
+        if (!cap || !S.sahayak) return;
+        if (S.sahayak.step === 'confirm') cap.textContent = S.sahayak.say || '';
+      });
       if (!S.sahayak.say) ask('');
       else speakLine(S.sahayak);
       return function () { off(); };
@@ -42,9 +52,21 @@
   };
 
   function speakLine(box) {
-    var items = (box.clips || ['VP-06']).slice();
-    if (box.say) items.push({ text: box.say, lang: L() });
-    speak(items);
+    var cap = document.querySelector('[data-testid=sahayak-caption]');
+    if (cap) cap.textContent = box.say || '';
+    var items = [];
+    if (box.step === 'confirm') {
+      if (box.say) items.push({ text: box.say, lang: L() });
+    } else {
+      items = (box.clips || ['VP-06']).slice();
+      if (box.say) items.push({ text: box.say, lang: L() });
+    }
+    if (items.length) speak(items);
+  }
+  var sahayakListen = null;
+  function endListen() {
+    sahayakListen = null;
+    document.body.classList.remove('is-recording');
   }
   function ask(text, action) {
     var body = { transcript: text || '', step: (S.sahayak && S.sahayak.step) || 'problem', slots: (S.sahayak && S.sahayak.slots) || {}, lang: L() };
@@ -59,15 +81,23 @@
     }).catch(failed);
   }
   function listenLine() {
+    if (sahayakListen) { sahayakListen.stop(); return; }
     if (!R.support().media) { var el = document.getElementById('sahayak-say'); if (el) el.focus(); return; }
-    R.start().then(function () {
+    var useWeb = R.hasWebSpeech && !(S.meta && S.meta.stt === 'server');
+    R.start({
+      lang: C.LANG_INFO[L()].bcp, webSpeech: useWeb, maxMs: 12000, silenceMs: 1200, noSpeechMs: 7000,
+    }).then(function (session) {
+      sahayakListen = session;
       document.body.classList.add('is-recording');
-      setTimeout(function () {
-        R.stop().then(function (rec) {
-          document.body.classList.remove('is-recording');
-          var typed = (document.getElementById('sahayak-say') || {}).value || '';
-          ask(rec.transcript || typed);
-        }).catch(function () { document.body.classList.remove('is-recording'); });
-      }, 2500);
-    }).catch(function () { var el = document.getElementById('sahayak-say'); if (el) el.focus(); });
+      return session.done;
+    }).then(function (rec) {
+      endListen();
+      if (!rec || rec.reason === 'cancel' || cur.name !== 'sahayak') return;
+      var typed = (document.getElementById('sahayak-say') || {}).value || '';
+      ask(rec.transcript || typed);
+    }).catch(function () {
+      endListen();
+      var field = document.getElementById('sahayak-say');
+      if (field) field.focus();
+    });
   }

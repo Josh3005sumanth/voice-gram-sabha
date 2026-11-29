@@ -584,11 +584,13 @@
       var ver = (S.villager && S.villager.verification) || 'none';
       var chip = ver === 'verified' ? t('verify_ok') : ver === 'pending' ? t('verify_wait') : ver === 'rejected' ? t('verify_no') : t('verify_title');
       return appbar() +
+        '<div class="home-stack">' +
         '<div class="hello">' + I('sun', 20, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('hello') + ((S.villager && S.villager.name) ? ', ' + S.villager.name : '')) + '</span></div>' +
         '<button class="verify-chip" data-act="verify" data-testid="verify-state" data-state="' + esc(ver) + '">' + I(ver === 'verified' ? 'shield-check' : 'shield', 16, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(chip) + '</span></button>' +
         (unheard ? '<button class="verify-chip" data-act="inbox" data-testid="inbox-badge">' + I('bell', 16, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('inbox')) + ' · ' + unheard + '</span></button>' : '') +
-        title('home', { size: 34 }) +
+        title('home', { size: 28 }) +
         '<button class="v-btn v-btn--outline sahayak-open" data-act="sahayak" data-testid="sahayak">' + I('message-circle', 22, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('sahayak')) + '</span></button>' +
+        '</div>' +
         '<div class="mic-zone"><div class="v-mic-wrap"><span class="halo halo--3"></span><span class="halo halo--2"></span><span class="halo halo--1"></span>' +
         '<button class="v-mic" data-act="mic" aria-label="Tap and speak">' + I('mic', 64, 2.2) + '</button></div></div>' +
         '<div style="flex:1"></div><div class="tiles">' +
@@ -1074,14 +1076,17 @@
         actions = '<p class="pnote" data-testid="sahayak-number">Request ' + esc(box.ticket.number) + '</p>' + btn('home', 'v-btn--xl v-btn--yes', I('check', 24, 3), t('ok'));
       } else if (dup && box.step === 'confirm') {
         actions = '<div class="v-card"><b style="font-family:' + fontOf(L()) + '">' + esc((dup.title && (dup.title[L()] || dup.title.en)) || '') + '</b><p>' + esc(t('ward_n', { n: dup.ward })) + ' · ' + esc(t('people', { n: dup.people })) + '</p></div>' +
+          '<div class="sahayak-actions">' +
           btn('join', 'v-btn--xl v-btn--yes', I('users-round', 22, 2.2), t('sahayak_join'), ' data-testid="sahayak-join"') +
-          btn('file', 'v-btn--xl v-btn--outline', I('plus', 22, 2.2), t('sahayak_new'), ' data-testid="sahayak-new"');
+          btn('file', 'v-btn--xl v-btn--outline', I('plus', 22, 2.2), t('sahayak_new'), ' data-testid="sahayak-new"') +
+          '</div>';
       } else if (box.step === 'confirm') {
-        actions = btn('file', 'v-btn--xl v-btn--yes', I('check', 24, 3), t('yes'), ' data-testid="sahayak-file"');
+        actions = '<div class="sahayak-actions">' + btn('file', 'v-btn--xl v-btn--yes', I('check', 24, 3), t('yes'), ' data-testid="sahayak-file"') + '</div>';
       }
       return '<div class="sahayak-screen">' + back('Sahayak', h('sahayak')) +
         '<div class="sahayak' + (speaking ? ' is-speaking' : '') + '" data-testid="sahayak-avatar" aria-hidden="true"><div class="face"><i></i><i></i><b></b></div><span class="ring"></span><span class="ring r2"></span></div>' +
-        '<p class="captions" data-testid="sahayak-caption" style="font-family:' + fontOf(L()) + '">' + esc(box.say || '') + '</p>' +
+        '<p class="captions" data-testid="sahayak-caption" style="font-family:' + fontOf(L()) + '">' + esc(box.step === 'confirm' ? (box.say || '') : (box.say || '')) + '</p>' +
+        '<p class="sahayak-listen" data-testid="sahayak-listening"><i></i><span style="font-family:' + fontOf(L()) + '">' + esc(t('listening')) + ' · ' + esc(t('sahayak_stop')) + '</span></p>' +
         (box.step === 'done' ? '' : '<div class="sayrow"><input id="sahayak-say" data-testid="sahayak-say" placeholder="' + esc(t('listening')) + '">' +
           '<button class="v-mic v-mic--sm" data-act="mic" aria-label="Speak">' + I('mic', 28, 2.2) + '</button>' +
           '<button class="v-btn v-btn--yes" data-act="send" data-testid="sahayak-send">' + esc(t('ok')) + '</button></div>') +
@@ -1089,7 +1094,14 @@
     },
     enter: function () {
       S.sahayak = S.sahayak || { step: 'problem', slots: {}, say: '' };
-      var off = A.on(function () { if (cur.name === 'sahayak') { var el = document.querySelector('.sahayak'); if (el) el.classList.toggle('is-speaking', A.state().speaking); } });
+      var off = A.on(function (st) {
+        if (cur.name !== 'sahayak') return;
+        var el = document.querySelector('.sahayak');
+        if (el) el.classList.toggle('is-speaking', st.speaking);
+        var cap = document.querySelector('[data-testid=sahayak-caption]');
+        if (!cap || !S.sahayak) return;
+        if (S.sahayak.step === 'confirm') cap.textContent = S.sahayak.say || '';
+      });
       if (!S.sahayak.say) ask('');
       else speakLine(S.sahayak);
       return function () { off(); };
@@ -1105,9 +1117,21 @@
   };
 
   function speakLine(box) {
-    var items = (box.clips || ['VP-06']).slice();
-    if (box.say) items.push({ text: box.say, lang: L() });
-    speak(items);
+    var cap = document.querySelector('[data-testid=sahayak-caption]');
+    if (cap) cap.textContent = box.say || '';
+    var items = [];
+    if (box.step === 'confirm') {
+      if (box.say) items.push({ text: box.say, lang: L() });
+    } else {
+      items = (box.clips || ['VP-06']).slice();
+      if (box.say) items.push({ text: box.say, lang: L() });
+    }
+    if (items.length) speak(items);
+  }
+  var sahayakListen = null;
+  function endListen() {
+    sahayakListen = null;
+    document.body.classList.remove('is-recording');
   }
   function ask(text, action) {
     var body = { transcript: text || '', step: (S.sahayak && S.sahayak.step) || 'problem', slots: (S.sahayak && S.sahayak.slots) || {}, lang: L() };
@@ -1122,25 +1146,34 @@
     }).catch(failed);
   }
   function listenLine() {
+    if (sahayakListen) { sahayakListen.stop(); return; }
     if (!R.support().media) { var el = document.getElementById('sahayak-say'); if (el) el.focus(); return; }
-    R.start().then(function () {
+    var useWeb = R.hasWebSpeech && !(S.meta && S.meta.stt === 'server');
+    R.start({
+      lang: C.LANG_INFO[L()].bcp, webSpeech: useWeb, maxMs: 12000, silenceMs: 1200, noSpeechMs: 7000,
+    }).then(function (session) {
+      sahayakListen = session;
       document.body.classList.add('is-recording');
-      setTimeout(function () {
-        R.stop().then(function (rec) {
-          document.body.classList.remove('is-recording');
-          var typed = (document.getElementById('sahayak-say') || {}).value || '';
-          ask(rec.transcript || typed);
-        }).catch(function () { document.body.classList.remove('is-recording'); });
-      }, 2500);
-    }).catch(function () { var el = document.getElementById('sahayak-say'); if (el) el.focus(); });
+      return session.done;
+    }).then(function (rec) {
+      endListen();
+      if (!rec || rec.reason === 'cancel' || cur.name !== 'sahayak') return;
+      var typed = (document.getElementById('sahayak-say') || {}).value || '';
+      ask(rec.transcript || typed);
+    }).catch(function () {
+      endListen();
+      var field = document.getElementById('sahayak-say');
+      if (field) field.focus();
+    });
   }
 
   /* ---------------- villager settings ---------------- */
   function applyPersonal(prefs, pub) {
     prefs = prefs || {};
     var theme = prefs.theme || (pub && pub.appearance && pub.appearance.theme) || 'system';
-    if (theme === 'system') theme = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    if (theme !== 'light' && theme !== 'dark') theme = 'system';
     document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem('vgs-theme', theme); } catch (e) {}
     document.documentElement.dataset.text = prefs.textSize || (pub && pub.appearance && pub.appearance.textSize) || 'md';
     document.documentElement.dataset.contrast = prefs.contrast ? 'high' : 'off';
     document.documentElement.dataset.rate = prefs.speed || (pub && pub.voice && pub.voice.speed) || 1;
@@ -1163,6 +1196,11 @@
         '<span class="set-label">Language</span><div class="lang-seg" role="radiogroup" aria-label="Language">' + ['te', 'hi', 'en'].map(function (l) {
           return '<button type="button" class="lang-seg__b' + (L() === l ? ' on' : '') + '" data-act="pick-lang" data-lang="' + l + '" role="radio" aria-checked="' + (L() === l) + '">' + esc(C.LANG_INFO[l].name) + '</button>';
         }).join('') + '</div><input type="hidden" name="lang" value="' + esc(L()) + '">' +
+        '<span class="set-label">Appearance</span><div class="theme-seg" role="radiogroup" aria-label="Theme">' +
+        [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(function (t) {
+          var cur = p.theme || 'system';
+          return '<label><input type="radio" name="theme" value="' + t[0] + '"' + (cur === t[0] ? ' checked' : '') + '>' + t[1] + '</label>';
+        }).join('') + '</div>' +
         '<label class="set-field"><span>Text size</span><select name="textSize">' + [['sm', 'Small'], ['md', 'Medium'], ['lg', 'Large']].map(function (o) { return '<option value="' + o[0] + '"' + ((p.textSize || 'md') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
         '<label class="set-field"><span>Voice speed</span><input name="speed" type="range" min="0.8" max="1.4" step="0.1" value="' + speed + '"></label>' +
         '<label class="set-check"><input name="replayIntro" type="checkbox"' + (p.replayIntro !== false ? ' checked' : '') + '><span>Replay the intro on each screen</span></label>' +
@@ -1188,7 +1226,7 @@
         var body = {
           lang: f.lang.value, textSize: f.textSize.value, speed: Number(f.speed.value),
           replayIntro: f.replayIntro.checked, notifySpoken: f.notifySpoken.checked,
-          theme: (S.villager.prefs && S.villager.prefs.theme) || 'system',
+          theme: (f.querySelector('[name=theme]:checked') || {}).value || 'system',
         };
         api('/api/me/prefs', { body: body }).then(function (r) {
           S.villager = r.villager; S.lang = r.villager.lang; document.documentElement.lang = S.lang; save();

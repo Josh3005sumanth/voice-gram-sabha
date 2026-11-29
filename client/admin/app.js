@@ -132,8 +132,8 @@
   }
   function toastEl() {
     if (!ui.toast) return '';
-    return '<div id="toast" role="status" style="position:fixed;bottom:24px;right:24px;background:var(--ink-900);color:#fff;padding:14px 18px;border-radius:14px;font:600 14px/1.4 var(--font-text);z-index:30;max-width:420px;display:flex;gap:12px;align-items:center">' +
-      '<span>' + esc(ui.toast) + '</span>' + (ui.toastUndo ? '<button type="button" data-act="toast-undo" style="background:#fff;color:var(--ink-900);border-radius:8px;padding:6px 10px;font:600 13px/1 var(--font-text)">Undo</button>' : '') + '</div>';
+    return '<div id="toast" role="status" style="position:fixed;bottom:24px;right:24px;background:var(--inverse-bg);color:var(--inverse-fg);padding:14px 18px;border-radius:14px;font:600 14px/1.4 var(--font-text);z-index:30;max-width:420px;display:flex;gap:12px;align-items:center">' +
+      '<span>' + esc(ui.toast) + '</span>' + (ui.toastUndo ? '<button type="button" data-act="toast-undo" style="background:var(--inverse-fg);color:var(--inverse-bg);border-radius:8px;padding:6px 10px;font:600 13px/1 var(--font-text)">Undo</button>' : '') + '</div>';
   }
 
   /* ---------------- login (screen 12) ---------------- */
@@ -431,8 +431,9 @@
   function applyLook(a) {
     if (!a) return;
     var theme = a.theme || 'system';
-    if (theme === 'system') theme = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    if (theme !== 'light' && theme !== 'dark') theme = 'system';
     document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem('vgs-theme', theme); } catch (e) {}
     document.documentElement.dataset.text = a.textSize || 'md';
     document.documentElement.dataset.contrast = a.contrast ? 'high' : 'off';
   }
@@ -503,8 +504,11 @@
       (role === 'sarpanch' ? '<button type="button" class="d-btn d-btn--secondary" data-act="revoke-sessions">Sign out of all devices</button>' : '<p class="desc">Signing every staff member out is sarpanch-only.</p>') + '</div>' +
       (role === 'secretary' ? '<h3 class="set-sub">Add staff ' + lock('Secretary') + '</h3><div class="set-grid">' + setField('Name', '<input name="staffName">') + setField('Username', '<input name="staffUser">') + setField('Role', '<select name="staffRole"><option value="secretary">Secretary</option><option value="sarpanch">Sarpanch</option></select>') + setField('Password', '<input name="staffPass" type="password">') + '</div><button type="button" class="d-btn d-btn--primary" data-act="add-staff">Add staff</button>' : '<p class="desc">Adding staff is secretary-only.</p>') +
       '</section>' +
-      '<section class="set-card" id="set-appearance"><h2>Appearance</h2><p class="desc">Applies on this browser as soon as you save. Personal for whoever is signed in, stored with the panchayat settings.</p><div class="set-grid">' +
-      setField('Theme', '<select name="theme">' + ['system', 'light', 'dark'].map(function (t) { return '<option value="' + t + '"' + (s.appearance.theme === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select>') +
+      '<section class="set-card" id="set-appearance"><h2>Appearance</h2><p class="desc">System follows this phone. Light stays light even in Night mode. Saved with the panchayat settings.</p><div class="set-grid">' +
+      '<div class="set-field"><span>Theme</span><div class="theme-seg" role="radiogroup" aria-label="Theme">' +
+      [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(function (t) {
+        return '<label><input type="radio" name="theme" value="' + t[0] + '"' + (s.appearance.theme === t[0] ? ' checked' : '') + '>' + t[1] + '</label>';
+      }).join('') + '</div></div>' +
       setField('Text size', '<select name="textSize">' + [['sm', 'Small'], ['md', 'Medium'], ['lg', 'Large']].map(function (t) { return '<option value="' + t[0] + '"' + (s.appearance.textSize === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select>') +
       '<label class="set-check"><input name="contrast" type="checkbox"' + (s.appearance.contrast ? ' checked' : '') + '> High contrast</label></div></section>' +
       '<section class="set-card" id="set-data"><h2>Data</h2><p class="desc">Export is secretary-only for full numbers. Reset is available in demo mode and needs a confirm.</p><div class="flow__actions">' +
@@ -752,7 +756,12 @@
     }).catch(function (e) { ui.busy = false; if (e.code !== 'LOGIN') toast(e.message); });
   }
 
-  function val(name) { var el = document.querySelector('[name="' + name + '"]'); return el ? el.value : ''; }
+  function val(name) {
+    var checked = document.querySelector('[name="' + name + '"]:checked');
+    if (checked) return checked.value;
+    var el = document.querySelector('[name="' + name + '"]');
+    return el ? el.value : '';
+  }
   function checked(name) { var el = document.querySelector('[name="' + name + '"]'); return !!(el && el.checked); }
   function saveSettings() {
     var enabled = ['te', 'hi', 'en'].filter(function (l) { return checked('lang-' + l); });

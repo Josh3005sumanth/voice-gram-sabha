@@ -333,6 +333,7 @@
     verify_send: { te: 'నా వివరాలు పంపండి', hi: 'मेरी जानकारी भेजें', en: 'Send my details' },
     sahayak: { te: 'సహాయక్కుతో మాట్లాడండి', hi: 'सहायक से बात करें', en: 'Talk to Sahayak', h: 'A short spoken conversation. Then your need is filed.' },
     sahayak_join: { te: 'ఈ అవసరానికి నా మాట కలపండి', hi: 'इस ज़रूरत में मेरी बात जोड़ें', en: 'Add my voice to this' },
+    sahayak_stop: { te: 'ఆపాలంటే మైక్ నొక్కండి', hi: 'रोकने के लिए माइक छुएँ', en: 'Tap the mic to stop' },
     sahayak_new: { te: 'కొత్త విన్నపం పంపండి', hi: 'नई अर्ज़ी भेजें', en: 'File a new request' },
     cannot_vote: { te: 'ఓటు వేయడానికి మీ వార్డు ధృవీకరణ కావాలి', hi: 'वोट के लिए अपने वार्ड की पुष्टि चाहिए', en: 'Voting needs a verified resident of this ward' },
     other_ward: { te: 'దీనిపై వార్డు {n} నివాసులు మాత్రమే ఓటు వేయగలరు. మీరు వార్డు {mine}. మీరు ఒక వ్యాఖ్య చేర్చవచ్చు.', hi: 'इस पर सिर्फ़ वार्ड {n} के निवासी वोट कर सकते हैं. आप वार्ड {mine} में हैं. आप एक टिप्पणी जोड़ सकते हैं.', en: 'Only Ward {n} residents can vote on this. You are in Ward {mine}. You can add a comment.' },
