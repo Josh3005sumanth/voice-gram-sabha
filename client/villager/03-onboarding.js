@@ -219,6 +219,46 @@
     },
   };
 
+  SCREENS.verify = {
+    n: 'V',
+    render: function () {
+      var v = S.villager || {};
+      var state = v.verification || 'none';
+      var key = state === 'verified' ? 'verify_ok' : state === 'pending' ? 'verify_wait' : state === 'rejected' ? 'verify_no' : 'verify_title';
+      var form = (state === 'verified' || state === 'pending') ? '' :
+        '<label class="lbl" for="v-name">' + esc(t('phone') ? '' : '') + '</label>' +
+        '<input class="auth" id="v-name" data-testid="verify-name" placeholder="Name" value="' + esc(v.name || '') + '">' +
+        '<input class="auth" id="v-house" data-testid="verify-house" placeholder="House number">' +
+        '<input class="auth" id="v-voter" data-testid="verify-voter" placeholder="Voter ID">' +
+        '<input class="auth" id="v-aadhaar" data-testid="verify-aadhaar" inputmode="numeric" maxlength="4" placeholder="Aadhaar last 4 (optional)">' +
+        '<p class="pnote">Only the last 4 digits. A full Aadhaar number is never stored.</p>' +
+        btn('send', 'v-btn--xl v-btn--yes', I('check', 24, 3), t('verify_send'), ' data-testid="verify-send"');
+      return back(t(key), h(key)) +
+        '<div class="v-card" data-testid="verify-card" data-state="' + esc(state) + '" style="margin-top:18px"><b style="font-family:' + fontOf(L()) + '">' + esc(t(key)) + '</b><p>' + esc(h(key)) + '</p>' +
+        (v.verifyReason ? '<p>' + esc(v.verifyReason) + '</p>' : '') +
+        '<p class="pnote">Ward ' + esc(S.ward || '–') + ' · ' + esc(v.phone || '') + '</p></div>' + form +
+        '<div style="flex:1"></div>' + btn('home', 'v-btn--xl v-btn--outline', I('house', 22, 2.2), t('hello')) + homeInd();
+    },
+    prompt: function () { return ['VP-04b']; },
+    act: {
+      home: function () { show('home'); },
+      send: function (el) {
+        var name = (document.getElementById('v-name') || {}).value || '';
+        var houseNo = (document.getElementById('v-house') || {}).value || '';
+        var voterId = (document.getElementById('v-voter') || {}).value || '';
+        var aadhaarLast4 = (document.getElementById('v-aadhaar') || {}).value || '';
+        if (el) el.disabled = true;
+        api('/api/me/verify', { body: { name: name, ward: S.ward, houseNo: houseNo, voterId: voterId, aadhaarLast4: aadhaarLast4 } }).then(function (r) {
+          S.villager = r.villager;
+          if (r.villager.ward) S.ward = r.villager.ward;
+          save();
+          rerender();
+          speak(['GEN-02']);
+        }).catch(function (e) { if (el) el.disabled = false; failed(e); });
+      },
+    },
+  };
+
   function afterConsent() {
     if (!S.authed) return show('phone');
     if (!S.ward) return show('ward');

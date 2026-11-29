@@ -27,6 +27,7 @@
     ['meeting', 'presentation', 'Meeting mode', ''],
     ['updates', 'megaphone', 'Spoken updates', ''],
     ['review', 'inbox', 'Review queue', 'review'],
+    ['users', 'users-round', 'Users', 'users'],
     ['impact', 'chart-column', 'Impact & inclusion', ''],
     ['settings', 'settings', 'Settings', ''],
   ];
@@ -79,7 +80,7 @@
   /* ---------------- chrome ---------------- */
   function side() {
     var sum = ui.summary || {};
-    var counts = { agenda: sum.onAgenda || 0, review: sum.review ? sum.review.needs : 0 };
+    var counts = { agenda: sum.onAgenda || 0, review: sum.review ? sum.review.needs : 0, users: sum.pendingUsers || 0 };
     var links = NAV.map(function (n, i) {
       var cnt = n[3] && counts[n[3]] ? '<span class="cnt' + (n[0] === 'agenda' ? ' cnt--muted' : '') + '">' + counts[n[3]] + '</span>' : '';
       var label = (i === 3 ? '<div class="d-nav__label">Operations</div>' : '') +
@@ -151,7 +152,7 @@
         '<span class="k">' + ico('timer', 13, 2.2) + (g.why.R > 1 ? 'New this week ×1.2' : 'No new this week ×1.0') + '</span>' +
         '<span class="eq">= ' + g.why.score + '</span></div><div style="font:500 12px/1.4 var(--font-text);color:var(--ink-500);margin-top:6px">' + esc(g.why.text) + '</div></td></tr>' : '';
       return '<tr class="' + (sel ? 'sel' : '') + '" data-id="' + g.id + '"><td style="padding-left:16px"><button class="rank' + (g.rank <= 3 ? ' rank--' + g.rank : '') + '" data-act="why" data-id="' + g.id + '" aria-label="Why ranked ' + g.rank + '">' + g.rank + '</button></td>' +
-        '<td><button class="need" data-act="open" data-id="' + g.id + '" style="background:none;text-align:left;width:100%"><span class="ico ico--' + esc(g.tone) + '">' + ico(g.icon, 20, 2) + '</span><div><b>' + esc(g.title.en) + '</b><span class="meta"><span class="te">' + esc(g.title.te) + '</span> · ' + ago(g.firstAt) + '</span></div></button></td>' +
+        '<td><button class="need" data-act="open" data-id="' + g.id + '" style="background:none;text-align:left;width:100%"><span class="ico ico--' + esc(g.tone) + '">' + ico(g.icon, 20, 2) + '</span><div><b>' + esc(g.title.en) + '</b><span class="meta"><span class="te">' + esc(g.title.te) + '</span> · ' + ago(g.firstAt) + '</span>' + pipeHtml(g) + '</div></button></td>' +
         '<td>W' + g.ward + '</td><td><span class="ppl">' + g.why.D + '</span></td>' +
         '<td class="vt"><div class="d-bar"><i style="width:' + Math.round(100 * yes / tot) + '%;background:var(--ok-600)"></i></div><div><span>' + yes + ' yes</span><span>' + no + ' no</span></div></td>' +
         '<td><span class="d-chip d-chip--' + urg + '"><span class="dot"></span>' + urgLabel + '</span></td>' +
@@ -222,7 +223,9 @@
       return '<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font:500 13px/1.4 var(--font-text)"><span>#' + esc(r.number) + ' · ' + esc(r.lang) + ' · ' + esc(r.channel) + '</span><span style="color:var(--ink-500)">' + esc(r.phone) + '</span></div>';
     }).join('');
     $app.innerHTML = shell('<div class="d-crumb"><a href="#/needs" data-act="nav" data-v="needs">Ranked needs</a>' + ico('chevron-right', 14, 2) + '<span>#' + (g.rank || '–') + '</span></div>' +
-      '<div class="hd"><span class="ico ico--' + esc(g.tone) + '">' + ico(g.icon, 32, 2) + '</span><div style="flex:1"><h1>' + esc(g.title.en) + ' <span class="d-chip">#' + (g.rank || '–') + ' of ' + (g.openCount || '') + '</span></h1><div class="te">' + esc(g.title.te) + '</div><div class="chips"><span class="d-chip">' + ico('map-pin', 14, 2) + 'Ward ' + g.ward + '</span><span class="d-chip d-chip--' + (g.why.urgency === 'high' ? 'high' : 'med') + '">' + urg + '</span><span class="d-chip">' + g.why.D + ' people</span></div></div>' +
+      '<div class="hd"><span class="ico ico--' + esc(g.tone) + '">' + ico(g.icon, 32, 2) + '</span><div style="flex:1"><h1>' + esc(g.title.en) + ' <span class="d-chip">#' + (g.rank || '–') + ' of ' + (g.openCount || '') + '</span></h1><div class="te">' + esc(g.title.te) + '</div><div class="chips"><span class="d-chip">' + ico('map-pin', 14, 2) + 'Ward ' + g.ward + '</span><span class="d-chip d-chip--' + (g.why.urgency === 'high' ? 'high' : 'med') + '">' + urg + '</span><span class="d-chip">' + g.why.D + ' people · ' + g.why.Y + ' yes</span></div>' + pipeHtml(g) +
+      '<div class="stage-row"><button class="d-btn d-btn--secondary" data-act="stage" data-stage="verified" data-id="' + g.id + '">Mark verified</button><button class="d-btn d-btn--secondary" data-act="stage" data-stage="in_progress" data-id="' + g.id + '">In progress</button><button class="d-btn d-btn--primary" data-act="stage" data-stage="done" data-id="' + g.id + '">Done</button>' +
+      (g.proof ? '<a class="d-chip" href="' + esc(g.proof.url) + '" target="_blank">Photo proof</a>' : '<label class="d-btn d-btn--secondary">Photo<input type="file" accept="image/*" data-act="proof" data-id="' + g.id + '" hidden></label>') + '</div></div>' +
       '<button class="d-btn d-btn--secondary" data-act="nav" data-v="meeting">Meeting</button>' +
       (g.onAgenda ? '<span class="d-chip d-chip--ok">On the agenda</span>' : '<button class="d-btn d-btn--primary" data-act="add" data-id="' + g.id + '">' + ico('plus', 16, 2.4) + 'Add to agenda</button>') +
       '<button class="d-btn d-btn--primary" data-act="post" data-id="' + g.id + '">' + ico('megaphone', 16, 2.2) + 'Post update</button></div>' +
@@ -387,9 +390,48 @@
     if (q && ui.view !== 'needs') q.addEventListener('input', function () { ui.q = q.value; });
   }
 
+  function pipeHtml(g) {
+    var stages = (g.pipeline && g.pipeline.stages) || [];
+    return '<div class="pipe" data-testid="pipeline">' + stages.map(function (s) { return '<span class="' + (s.on ? 'on' : '') + '">' + esc(s.label) + '</span>'; }).join('<i></i>') + '</div>';
+  }
+  function renderUsers() {
+    document.body.dataset.s = '19';
+    var data = ui.users || { users: [], audit: [], pending: 0 };
+    var wards = ['', '1', '2', '3', '4'].map(function (w) {
+      return '<button type="button" class="' + (String(ui.userWard || '') === w ? 'on' : '') + '" data-act="uward" data-w="' + w + '">' + (w ? 'Ward ' + w : 'All wards') + '</button>';
+    }).join('');
+    var statuses = [['', 'All'], ['pending', 'Pending'], ['verified', 'Verified'], ['rejected', 'Rejected'], ['none', 'Not on roll']];
+    var rows = (data.users || []).slice(0, 80).map(function (u) {
+      var actions = u.verification === 'pending' ? '<button class="d-btn d-btn--sm d-btn--primary" data-act="approve" data-id="' + u.id + '">Approve</button><button class="d-btn d-btn--sm d-btn--secondary" data-act="reject" data-id="' + u.id + '">Reject</button>' : '';
+      return '<tr><td>' + esc(u.name) + '</td><td class="num">' + esc(u.phone) + '</td><td>W' + esc(u.ward || '–') + '</td><td><span class="d-chip' + (u.verification === 'verified' ? ' d-chip--ok' : u.verification === 'rejected' ? ' d-chip--no' : '') + '" data-testid="user-status">' + esc(u.verification) + '</span></td><td>' + ago(u.createdAt) + '</td><td>' + u.requests + '</td><td>' + u.votes + '</td><td>' + actions + '</td></tr>';
+    }).join('') || '<tr><td colspan="8" style="padding:20px">No users match.</td></tr>';
+    var audit = (data.audit || []).slice(0, 8).map(function (a) {
+      return '<div style="padding:6px 0;border-top:1px solid var(--line);font:500 13px/1.4 var(--font-text)"><b>' + esc(a.action) + '</b> · ' + esc(a.actor) + (a.detail && a.detail.reason ? ' · ' + esc(a.detail.reason) : '') + '</div>';
+    }).join('');
+    $app.innerHTML = shell('<div class="d-pagehead"><div><h1>Users</h1><p>Ward roll and sign-ins. ' + (S.role === 'secretary' ? 'Full phone numbers are visible to the secretary and written to the audit log.' : 'Phone numbers are masked for the sarpanch.') + '</p></div><span class="sp"></span>' +
+      '<a class="d-btn d-btn--secondary" href="/api/admin/residents/template.csv">Roll template</a>' +
+      '<button class="d-btn d-btn--secondary" data-act="usercsv">' + ico('download', 16, 2.2) + 'Export users</button></div>' +
+      '<div class="filters"><div class="wards">' + wards + '</div>' +
+      statuses.map(function (st) { return '<button type="button" class="d-filter' + (String(ui.userStatus || '') === st[0] ? ' on' : '') + '" data-act="ustatus" data-s="' + st[0] + '">' + st[1] + '</button>'; }).join('') +
+      '<input id="uq" data-testid="user-search" placeholder="Search name or phone" value="' + esc(ui.userQ || '') + '" style="margin-left:auto;height:36px;border-radius:10px;border:1px solid var(--line);padding:0 10px"></div>' +
+      '<div class="grid"><section class="d-card" style="overflow:auto"><table class="d-table t" data-testid="users-table"><thead><tr><th>Name</th><th>Phone</th><th>Ward</th><th>Status</th><th>Signed up</th><th>Requests</th><th>Votes</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></section>' +
+      '<aside style="display:flex;flex-direction:column;gap:16px"><section class="d-card" style="padding:16px"><h2 style="margin:0 0 8px">Add to the roll</h2>' +
+      '<input class="auth" id="r-name" placeholder="Name" data-testid="roll-name"><input class="auth" id="r-phone" placeholder="Phone" data-testid="roll-phone"><input class="auth" id="r-ward" placeholder="Ward" data-testid="roll-ward"><input class="auth" id="r-house" placeholder="House no."><input class="auth" id="r-voter" placeholder="Voter ID"><input class="auth" id="r-aadhaar" placeholder="Aadhaar last 4" maxlength="4">' +
+      '<button class="d-btn d-btn--primary" data-act="addroll" data-testid="add-roll">Add resident</button>' +
+      '<label class="d-btn d-btn--secondary" style="margin-top:8px">Upload CSV<input type="file" accept=".csv,text/csv" data-testid="roll-file" hidden></label></section>' +
+      '<section class="d-card" style="padding:16px"><h2 style="margin:0 0 8px">Audit</h2>' + (audit || '<p>No verification events yet.</p>') + '</section></aside></div>');
+    var q = document.getElementById('uq');
+    if (q) q.addEventListener('input', function () { ui.userQ = q.value; clearTimeout(ui._uqt); ui._uqt = setTimeout(function () { loadUsers().then(render); }, 200); });
+    var file = document.querySelector('[data-testid=roll-file]');
+    if (file) file.addEventListener('change', function () {
+      var f = file.files && file.files[0];
+      if (!f) return;
+      f.text().then(function (csv) { return api('/api/admin/residents/upload', { body: { csv: csv } }); }).then(function (r) { toast('Roll updated. ' + r.added + ' rows.'); loadUsers().then(render); }).catch(function (e) { toast(e.message); });
+    });
+  }
   function render() {
     if (!S.authed) return renderLogin();
-    var map = { needs: renderDash, group: renderGroup, agenda: renderAgenda, meeting: renderMeeting, update: renderUpdate, review: renderReview, impact: renderImpact, settings: renderSettings, updates: renderUpdates };
+    var map = { needs: renderDash, group: renderGroup, agenda: renderAgenda, meeting: renderMeeting, update: renderUpdate, review: renderReview, impact: renderImpact, settings: renderSettings, updates: renderUpdates, users: renderUsers };
     (map[ui.view] || renderDash)();
     var h = document.querySelector('h1');
     if (h) { h.tabIndex = -1; try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
@@ -411,6 +453,13 @@
   }
   function loadReview() { return api('/api/admin/review?tab=' + ui.reviewTab).then(function (r) { ui.review = r; }); }
   function loadUpdates() { return api('/api/admin/updates').then(function (r) { ui.updates = r.updates; }); }
+  function loadUsers() {
+    var qs = new URLSearchParams();
+    if (ui.userQ) qs.set('q', ui.userQ);
+    if (ui.userWard) qs.set('ward', ui.userWard);
+    if (ui.userStatus) qs.set('status', ui.userStatus);
+    return api('/api/admin/users?' + qs.toString()).then(function (r) { ui.users = r; });
+  }
   function loadPreview() {
     if (!ui.groupId) return Promise.resolve();
     var d = DECISIONS.filter(function (x) { return x[0] === ui.decision; })[0];
@@ -443,6 +492,7 @@
     if (ui.view === 'update') jobs.push(loadPreview());
     if (ui.view === 'review') jobs.push(loadReview());
     if (ui.view === 'updates') jobs.push(loadUpdates());
+    if (ui.view === 'users') jobs.push(loadUsers());
     return Promise.all(jobs).then(render).catch(function (e) { if (e.message !== 'LOGIN' && window.console) console.warn(e); });
   }
 
@@ -547,11 +597,36 @@
       api('/api/admin/requests/' + el.getAttribute('data-id') + '/split', { body: {} }).then(function () { toast('Split into its own group.'); loadReview().then(render); });
     } else if (act === 'mod') {
       api('/api/admin/requests/' + el.getAttribute('data-id') + '/' + el.getAttribute('data-m'), { body: {} }).then(function () { loadReview().then(render); });
+    } else if (act === 'stage') {
+      api('/api/admin/groups/' + el.getAttribute('data-id') + '/stage', { body: { stage: el.getAttribute('data-stage') } }).then(function () { toast('Status updated. Raisers and voters hear it on their next visit.'); loadDetail().then(render); });
+    } else if (act === 'uward') { ui.userWard = el.getAttribute('data-w'); loadUsers().then(render); }
+    else if (act === 'ustatus') { ui.userStatus = el.getAttribute('data-s'); loadUsers().then(render); }
+    else if (act === 'approve' || act === 'reject') {
+      var reason = window.prompt(act === 'approve' ? 'Why approve this resident?' : 'Why reject this resident?', act === 'approve' ? 'Lives in this ward' : 'Not on the ward roll');
+      if (!reason) return;
+      api('/api/admin/users/' + el.getAttribute('data-id') + '/decision', { body: { decision: act, reason: reason } }).then(function () { toast(act === 'approve' ? 'Approved. They can now raise a need and vote.' : 'Rejected.'); loadUsers().then(render); });
+    } else if (act === 'addroll') {
+      api('/api/admin/residents', { body: { name: document.getElementById('r-name').value, phone: document.getElementById('r-phone').value, ward: document.getElementById('r-ward').value, houseNo: document.getElementById('r-house').value, voterId: document.getElementById('r-voter').value, aadhaarLast4: document.getElementById('r-aadhaar').value } }).then(function () { toast('Added to the roll.'); loadUsers().then(render); }).catch(function (e) { toast(e.message); });
+    } else if (act === 'usercsv') {
+      fetch('/api/admin/users.csv', { credentials: 'include' }).then(function (r) { return r.text(); }).then(function (text) {
+        var blob = new Blob([text], { type: 'text/csv' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a'); a.href = url; a.download = 'kondapur-users.csv'; a.click();
+        URL.revokeObjectURL(url);
+      });
     } else if (act === 'reset') {
       api('/api/demo/reset', { body: {} }).then(function () { toast('Sample data restored.'); S = {}; save(); ui.view = 'login'; renderLogin(); });
     }
   });
   document.addEventListener('change', function (e) {
+    if (e.target.getAttribute('data-act') === 'proof' && e.target.files && e.target.files[0]) {
+      var id = e.target.getAttribute('data-id');
+      var reader = new FileReader();
+      reader.onload = function () {
+        api('/api/admin/groups/' + id + '/stage', { body: { stage: 'done', photo: reader.result } }).then(function () { toast('Marked done. The photo is the proof.'); loadDetail().then(render); });
+      };
+      reader.readAsDataURL(e.target.files[0]);
+    }
     if (e.target.getAttribute('data-act') === 'topic') { ui.topic = e.target.value; loadGroups().then(render); }
     if (e.target.getAttribute('data-act') === 'status') { ui.status = e.target.value; loadGroups().then(render); }
   });

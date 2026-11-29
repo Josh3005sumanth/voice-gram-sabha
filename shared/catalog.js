@@ -325,6 +325,15 @@
     waking: { te: 'పంచాయతీ లైన్ మేలుకుంటోంది…', hi: 'पंचायत लाइन जाग रही है…', en: 'Waking up…', h: 'Connecting to the panchayat' },
     my_data: { te: 'నా సమాచారం', hi: 'मेरा डेटा', en: 'My data' },
     delete_data: { te: 'నా సమాచారం తొలగించండి', hi: 'मेरा डेटा मिटाइए', en: 'Delete my data' },
+    verify_title: { te: 'మీరు ఈ వార్డు నివాసిగా కనిపించలేదు', hi: 'आप इस वार्ड के मतदाता सूची में नहीं हैं', en: 'You are not on this ward roll', h: 'You can look around. You cannot raise a need or vote until the secretary confirms you live here.' },
+    verify_ok: { te: 'మీరు ఈ వార్డు నివాసి', hi: 'आप इस वार्ड के निवासी हैं', en: 'You are a resident of this ward', h: 'Your phone and ward match the roll. You can speak and vote.' },
+    verify_wait: { te: 'కార్యదర్శి చూస్తున్నారు', hi: 'सचिव देख रहे हैं', en: 'The secretary is checking', h: 'You can look around. You cannot raise a need or vote until you are approved.' },
+    verify_no: { te: 'ఈసారి ధృవీకరణ కాలేదు', hi: 'इस बार पुष्टि नहीं हुई', en: 'Not confirmed this time', h: 'You can look around, or send your details again.' },
+    verify_send: { te: 'నా వివరాలు పంపండి', hi: 'मेरी जानकारी भेजें', en: 'Send my details' },
+    sahayak: { te: 'సహాయక్కుతో మాట్లాడండి', hi: 'सहायक से बात करें', en: 'Talk to Sahayak', h: 'A short spoken conversation. Then your need is filed.' },
+    sahayak_join: { te: 'ఈ అవసరానికి నా మాట కలపండి', hi: 'इस ज़रूरत में मेरी बात जोड़ें', en: 'Add my voice to this' },
+    sahayak_new: { te: 'కొత్త విన్నపం పంపండి', hi: 'नई अर्ज़ी भेजें', en: 'File a new request' },
+    cannot_vote: { te: 'ఓటు వేయడానికి మీ వార్డు ధృవీకరణ కావాలి', hi: 'वोट के लिए अपने वार्ड की पुष्टि चाहिए', en: 'Voting needs a verified resident of this ward' },
   };
   function t(key, lang, vars) {
     const e = UI[key];

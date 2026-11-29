@@ -181,6 +181,12 @@ async function main() {
   const results = { audio: false, loops: {}, scroll360: null };
   try {
     await checkAudio();
+    const login = await fetch(`http://127.0.0.1:${PORT}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'anil', password: 'anil-demo' }) });
+    const setCookie = typeof login.headers.getSetCookie === 'function' ? login.headers.getSetCookie() : [login.headers.get('set-cookie') || ''];
+    const cookie = setCookie.map((c) => String(c).split(';')[0]).join('; ');
+    for (const phone of ['9000001234', '9000005678']) {
+      await fetch(`http://127.0.0.1:${PORT}/api/admin/residents`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify({ name: 'E2E ' + phone.slice(-4), phone, ward: 3, houseNo: '3-1' }) });
+    }
     results.audio = true;
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['microphone'] });
     const page = await context.newPage();

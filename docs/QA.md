@@ -41,6 +41,12 @@ Checked on 29 Nov 2026 against the 33-row plan in [docs/product/04-prd.md](produ
 | QA-31 | Partial | Desktop Chrome only. Edge was not installed. |
 | QA-32 | Pass | Two `POST /api/demo/reset` calls return the same counts. Handpump is rank 1 at 68.4 both times. `/demo` plays that story against the live API. |
 | QA-33 | Not run | Render cold start after 20 minutes idle was not measured. |
+| QA-34 | Pass | Ward roll: phone + ward on the roll is verified. A 12-digit Aadhaar is rejected and never stored. An unmatched phone can browse, and `createDraft` and `vote` return 403 until a claim is approved. |
+| QA-35 | Pass | Users list: sarpanch sees `90xxxxx455`, secretary sees the full number. Approve with a reason is audited. CSV export is audited. |
+| QA-36 | Pass | An unverified yes-vote does not change the handpump score. A verified resident of another ward gets `WRONG_WARD`. |
+| QA-37 | Pass | Sahayak with no key walks problem, place, since and how many, then offers to join the open Ward 3 handpump instead of filing a second ticket. |
+| QA-38 | Pass | Marking the need done stores a PNG proof and queues a spoken update for the people on that need. The group leaves the open ranking. |
+| QA-39 | Pass (browser) | Screenshots at 390 and 1440: Users, verified and pending states, Sahayak captions and the speaking avatar. `docs/screenshots/users-*.png`, `verify-*.png`, `sahayak-*.png`. |
 
 ## Loop that was proved
 

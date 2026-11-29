@@ -170,7 +170,7 @@
     if (!S.consent) return show('consent', {}, { replace: true });
     if (!S.authed) return show('phone', {}, { replace: true });
     if (!S.ward) return show('ward', {}, { replace: true });
-    var allowed = ['home', 'needs', 'my', 'req', 'offline', 'data', 'lang'];
+    var allowed = ['home', 'needs', 'my', 'req', 'offline', 'data', 'lang', 'verify', 'sahayak'];
     if (name && allowed.indexOf(name) >= 0) return show(name, m[2] ? { id: m[2] } : {}, { noHash: fromPop });
     show('home', {}, { replace: true });
   }
@@ -179,7 +179,7 @@
   var ACT = {
     replay: function () { if (A.state().speaking) A.stop(); else A.replay(); },
     back: function () {
-      var parent = { needs: 'home', my: 'home', req: 'my', data: 'my', phone: 'consent', otp: 'phone', ward: 'phone', offline: 'home', mic: 'home' }[cur.name] || 'home';
+      var parent = { needs: 'home', my: 'home', req: 'my', data: 'my', phone: 'consent', otp: 'phone', ward: 'phone', offline: 'home', mic: 'home', verify: 'home', sahayak: 'home' }[cur.name] || 'home';
       if (cur.name === 'req' && myReqs && myReqs.length <= 1) parent = 'home';
       show(parent);
     },
@@ -469,6 +469,46 @@
     },
   };
 
+  SCREENS.verify = {
+    n: 'V',
+    render: function () {
+      var v = S.villager || {};
+      var state = v.verification || 'none';
+      var key = state === 'verified' ? 'verify_ok' : state === 'pending' ? 'verify_wait' : state === 'rejected' ? 'verify_no' : 'verify_title';
+      var form = (state === 'verified' || state === 'pending') ? '' :
+        '<label class="lbl" for="v-name">' + esc(t('phone') ? '' : '') + '</label>' +
+        '<input class="auth" id="v-name" data-testid="verify-name" placeholder="Name" value="' + esc(v.name || '') + '">' +
+        '<input class="auth" id="v-house" data-testid="verify-house" placeholder="House number">' +
+        '<input class="auth" id="v-voter" data-testid="verify-voter" placeholder="Voter ID">' +
+        '<input class="auth" id="v-aadhaar" data-testid="verify-aadhaar" inputmode="numeric" maxlength="4" placeholder="Aadhaar last 4 (optional)">' +
+        '<p class="pnote">Only the last 4 digits. A full Aadhaar number is never stored.</p>' +
+        btn('send', 'v-btn--xl v-btn--yes', I('check', 24, 3), t('verify_send'), ' data-testid="verify-send"');
+      return back(t(key), h(key)) +
+        '<div class="v-card" data-testid="verify-card" data-state="' + esc(state) + '" style="margin-top:18px"><b style="font-family:' + fontOf(L()) + '">' + esc(t(key)) + '</b><p>' + esc(h(key)) + '</p>' +
+        (v.verifyReason ? '<p>' + esc(v.verifyReason) + '</p>' : '') +
+        '<p class="pnote">Ward ' + esc(S.ward || '–') + ' · ' + esc(v.phone || '') + '</p></div>' + form +
+        '<div style="flex:1"></div>' + btn('home', 'v-btn--xl v-btn--outline', I('house', 22, 2.2), t('hello')) + homeInd();
+    },
+    prompt: function () { return ['VP-04b']; },
+    act: {
+      home: function () { show('home'); },
+      send: function (el) {
+        var name = (document.getElementById('v-name') || {}).value || '';
+        var houseNo = (document.getElementById('v-house') || {}).value || '';
+        var voterId = (document.getElementById('v-voter') || {}).value || '';
+        var aadhaarLast4 = (document.getElementById('v-aadhaar') || {}).value || '';
+        if (el) el.disabled = true;
+        api('/api/me/verify', { body: { name: name, ward: S.ward, houseNo: houseNo, voterId: voterId, aadhaarLast4: aadhaarLast4 } }).then(function (r) {
+          S.villager = r.villager;
+          if (r.villager.ward) S.ward = r.villager.ward;
+          save();
+          rerender();
+          speak(['GEN-02']);
+        }).catch(function (e) { if (el) el.disabled = false; failed(e); });
+      },
+    },
+  };
+
   function afterConsent() {
     if (!S.authed) return show('phone');
     if (!S.ward) return show('ward');
@@ -497,9 +537,13 @@
       var unheard = (myReqs || []).reduce(function (n, r) { return n + r.updates.filter(function (u) { return u.new; }).length; }, 0);
       var toVote = (needs || []).filter(function (x) { return !x.myVote; }).length;
       var nReq = myReqs ? myReqs.length : 0;
+      var ver = (S.villager && S.villager.verification) || 'none';
+      var chip = ver === 'verified' ? t('verify_ok') : ver === 'pending' ? t('verify_wait') : ver === 'rejected' ? t('verify_no') : t('verify_title');
       return appbar() +
         '<div class="hello">' + I('sun', 20, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('hello')) + '</span></div>' +
+        '<button class="verify-chip" data-act="verify" data-testid="verify-state" data-state="' + esc(ver) + '">' + I(ver === 'verified' ? 'shield-check' : 'shield', 16, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(chip) + '</span></button>' +
         title('home', { size: 34 }) +
+        '<button class="v-btn v-btn--outline sahayak-open" data-act="sahayak" data-testid="sahayak">' + I('message-circle', 22, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('sahayak')) + '</span></button>' +
         '<div class="mic-zone"><div class="v-mic-wrap"><span class="halo halo--3"></span><span class="halo halo--2"></span><span class="halo halo--1"></span>' +
         '<button class="v-mic" data-act="mic" aria-label="Tap and speak">' + I('mic', 64, 2.2) + '</button></div></div>' +
         '<div style="flex:1"></div><div class="tiles">' +
@@ -517,7 +561,13 @@
       return function () { clearInterval(iv); };
     },
     prompt: function () { return ['VP-05']; },
-    act: { mic: function () { startRecording(); }, my: function () { show('my'); }, needs: function () { show('needs'); } },
+    act: {
+      mic: function () { startRecording(); },
+      my: function () { show('my'); },
+      needs: function () { show('needs'); },
+      sahayak: function () { if (!verified()) return show('verify'); show('sahayak'); },
+      verify: function () { show('verify'); },
+    },
   };
 
   function sig() { return JSON.stringify([(myReqs || []).map(function (r) { return [r.id, r.updates.length]; }), (needs || []).length]); }
@@ -536,7 +586,9 @@
 
   /* ---- recording ---- */
   var session = null;
+  function verified() { return S.villager && S.villager.verification === 'verified'; }
   function startRecording() {
+    if (!verified()) return show('verify');
     var sup = R.support();
     if (!sup.secure) return show('mic', { insecure: true }, { noHash: true });
     if (!sup.media || !sup.recorder) return show('mic', { unsupported: true }, { noHash: true });
@@ -749,6 +801,8 @@
     if (g.myVote) {
       body = '<div class="res"><div class="res__bar"><i style="width:' + g.votes.yesPct + '%"></i></div><div class="res__row"><span class="mine"><i>' + I('check', 14, 3.2) + '</i><span style="font-family:' + fontOf(L()) + '">' +
         esc(t(g.myVote === 'yes' ? 'my_vote_yes' : 'my_vote_no')) + '</span></span><span class="pct">' + g.votes.yesPct + '% yes · ' + g.votes.total + ' votes</span></div></div>';
+    } else if (g.canVote === false) {
+      body = '<p class="pnote" style="margin:12px 0 0">' + esc(t('cannot_vote')) + '</p>';
     } else {
       var q = on ? '<div class="q"><button class="v-play v-play--solid v-play--sm" data-act="hear" data-id="' + g.id + '" aria-label="Hear the question">' + I(A.state().speaking ? 'pause' : 'play', 20, 2.6) + '</button>' +
         '<div style="flex:1"><b style="font-family:' + fontOf(L()) + '">' + esc(t('q_first')) + '</b><small>' + esc(h('q_first')) + '</small></div>' +
@@ -801,6 +855,7 @@
   function findNeed(id) { return (needs || []).filter(function (x) { return x.id === id; })[0]; }
   function listenVote(g, force) { listenYesNo(function () { castVote(g.id, 'yes', 'voice'); }, function () { castVote(g.id, 'no', 'voice'); }, { force: force }); }
   function castVote(id, value, method) {
+    if (!S.villager || S.villager.verification !== 'verified') return show('verify');
     stopListening();
     A.stop();
     var g = findNeed(id);
@@ -868,7 +923,7 @@
         '<div class="v-player"><button class="v-play v-play--solid v-play--sm" data-act="upd" aria-label="Play the update">' + I('play', 20, 2.6) + '</button><span class="bars">' + wave(31, 30, 6, 26) + '</span><time>' + mmss(seqDur(u.clips)) + '</time></div></div>' : '';
       var tl = r.timeline.map(function (s, i) {
         var st = C.STATUS[s.st] || {};
-        var lbl = st.label || { en: s.key };
+        var lbl = s.label || st.label || { en: s.key };
         var when = s.at ? dateShort(s.at) : s.plannedAt ? 'from ' + dateShort(s.plannedAt) : '';
         return '<li class="' + (s.state === 'now' ? 'now' : s.state === 'next' ? 'next' : '') + '"><span class="dot">' + I(st.icon || 'circle', 22, 2.4) + '</span><span class="lbl"><b style="font-family:' + fontOf(L()) + '">' + esc(lbl[L()] || lbl.en) + '</b><span>' + esc(lbl.en + (when ? ' · ' + when : '')) + '</span></span>' +
           '<button class="v-play v-play--sm' + (s.state === 'now' ? ' v-play--solid' : '') + '" data-act="step" data-i="' + i + '" aria-label="Hear: ' + esc(lbl.en) + '">' + I('play', 18, 2.6) + '</button></li>';
@@ -910,7 +965,7 @@
         var r = curReq();
         var s = r.timeline[Number(el.getAttribute('data-i'))];
         var u = r.updates.filter(function (x) { return x.template === s.st; })[0];
-        speak(u ? updateItems(u) : [s.st]);
+        speak(u ? updateItems(u) : (s.st ? [s.st] : [{ text: (s.label && (s.label[L()] || s.label.en)) || s.key, lang: L() }]));
       },
       all: function () {
         var r = curReq();
@@ -921,6 +976,79 @@
       },
     },
   };
+
+  /* ---------------- Sahayak: spoken back-and-forth ---------------- */
+  SCREENS.sahayak = {
+    n: 'S',
+    render: function () {
+      var box = S.sahayak || { say: t('sahayak'), step: 'problem' };
+      var speaking = A.state().speaking;
+      var dup = box.duplicate;
+      var actions = '';
+      if (box.step === 'done' && box.ticket) {
+        actions = '<p class="pnote" data-testid="sahayak-number">Request ' + esc(box.ticket.number) + '</p>' + btn('home', 'v-btn--xl v-btn--yes', I('check', 24, 3), t('ok'));
+      } else if (dup && box.step === 'confirm') {
+        actions = '<div class="v-card"><b style="font-family:' + fontOf(L()) + '">' + esc((dup.title && (dup.title[L()] || dup.title.en)) || '') + '</b><p>' + esc(t('ward_n', { n: dup.ward })) + ' · ' + esc(t('people', { n: dup.people })) + '</p></div>' +
+          btn('join', 'v-btn--xl v-btn--yes', I('users-round', 22, 2.2), t('sahayak_join'), ' data-testid="sahayak-join"') +
+          btn('file', 'v-btn--xl v-btn--outline', I('plus', 22, 2.2), t('sahayak_new'), ' data-testid="sahayak-new"');
+      } else if (box.step === 'confirm') {
+        actions = btn('file', 'v-btn--xl v-btn--yes', I('check', 24, 3), t('yes'), ' data-testid="sahayak-file"');
+      }
+      return back('Sahayak', h('sahayak')) +
+        '<div class="sahayak' + (speaking ? ' is-speaking' : '') + '" data-testid="sahayak-avatar" aria-hidden="true"><div class="face"><i></i><i></i><b></b></div><span class="ring"></span><span class="ring r2"></span></div>' +
+        '<p class="captions" data-testid="sahayak-caption" style="font-family:' + fontOf(L()) + '">' + esc(box.say || '') + '</p>' +
+        (box.step === 'done' ? '' : '<div class="sayrow"><input id="sahayak-say" data-testid="sahayak-say" placeholder="' + esc(t('listening')) + '">' +
+          '<button class="v-mic v-mic--sm" data-act="mic" aria-label="Speak">' + I('mic', 28, 2.2) + '</button>' +
+          '<button class="v-btn v-btn--yes" data-act="send" data-testid="sahayak-send">' + esc(t('ok')) + '</button></div>') +
+        actions + homeInd();
+    },
+    enter: function () {
+      S.sahayak = S.sahayak || { step: 'problem', slots: {}, say: '' };
+      var off = A.on(function () { if (cur.name === 'sahayak') { var el = document.querySelector('.sahayak'); if (el) el.classList.toggle('is-speaking', A.state().speaking); } });
+      if (!S.sahayak.say) ask('');
+      else speakLine(S.sahayak);
+      return function () { off(); };
+    },
+    prompt: function () { return ['VP-06']; },
+    act: {
+      send: function () { var el = document.getElementById('sahayak-say'); ask(el ? el.value : ''); if (el) el.value = ''; },
+      file: function () { ask('', 'file'); },
+      join: function () { ask('', 'join'); },
+      home: function () { show('home'); },
+      mic: function () { listenLine(); },
+    },
+  };
+
+  function speakLine(box) {
+    var items = (box.clips || ['VP-06']).slice();
+    if (box.say) items.push({ text: box.say, lang: L() });
+    speak(items);
+  }
+  function ask(text, action) {
+    var body = { transcript: text || '', step: (S.sahayak && S.sahayak.step) || 'problem', slots: (S.sahayak && S.sahayak.slots) || {}, lang: L() };
+    if (action) body.action = action;
+    if (action === 'join' && S.sahayak && S.sahayak.duplicate) body.groupId = S.sahayak.duplicate.groupId;
+    if (action === 'file' && S.sahayak) body.slots = S.sahayak.slots;
+    return api('/api/sahayak', { body: body, timeout: 25000 }).then(function (r) {
+      S.sahayak = { step: r.step, slots: r.slots || body.slots, say: r.say, clips: r.clips, duplicate: r.duplicate || null, ticket: r.ticket || null, joined: r.joined };
+      if (cur.name === 'sahayak') rerender();
+      speakLine(S.sahayak);
+      if (r.ticket) { myReqs = null; }
+    }).catch(failed);
+  }
+  function listenLine() {
+    if (!R.support().media) { var el = document.getElementById('sahayak-say'); if (el) el.focus(); return; }
+    R.start().then(function () {
+      document.body.classList.add('is-recording');
+      setTimeout(function () {
+        R.stop().then(function (rec) {
+          document.body.classList.remove('is-recording');
+          var typed = (document.getElementById('sahayak-say') || {}).value || '';
+          ask(rec.transcript || typed);
+        }).catch(function () { document.body.classList.remove('is-recording'); });
+      }, 2500);
+    }).catch(function () { var el = document.getElementById('sahayak-say'); if (el) el.focus(); });
+  }
 
   /* ---------------- screens: offline, mic denied, error, my data ---------------- */
 

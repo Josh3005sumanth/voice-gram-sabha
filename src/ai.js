@@ -266,4 +266,4 @@ async function probeSarvam() {
   try { await sarvamTranslateRaw('ok', 'en', 'hi'); sarvamHealth.blockedUntil = 0; sarvamHealth.reason = null; return 'ok'; } catch (e) { noteSarvamError(e); return sarvamHealth.reason || 'error'; }
 }
 
-module.exports = { sarvamUsable, probeSarvam, status, probeOllama, parseLlmJson, llmConfig, FREE_OPENROUTER_MODEL, llmClassify, sarvamTranslate, sarvamSpeak, sarvamTranscribe, KeyNotSetError };
+module.exports = { sarvamUsable, probeSarvam, status, probeOllama, parseLlmJson, llmConfig, fetchWithTimeout, FREE_OPENROUTER_MODEL, llmClassify, sarvamTranslate, sarvamSpeak, sarvamTranscribe, KeyNotSetError };

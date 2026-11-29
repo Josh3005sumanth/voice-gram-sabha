@@ -120,3 +120,16 @@ body[data-app="admin"][data-s="17"] .panel .d-btn { white-space: nowrap; }
 .story .step p { margin: 6px 0 0; color: var(--ink-600); font: 400 15px/1.5 var(--font-text); }
 .story .out { margin-top: 10px; font: 600 14px/1.45 var(--font-text); color: var(--ink-900); }
 .story .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+
+.pipe { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 4px; }
+.pipe span { font: 600 10px/1 var(--font-text); color: var(--ink-400); padding: 3px 6px; border-radius: 999px; background: var(--cream-100); }
+.pipe span.on { color: var(--ok-700); background: var(--ok-50); }
+.pipe i { width: 8px; height: 1px; background: var(--line); display: inline-block; }
+.stage-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+body[data-app="admin"] input.auth { width: 100%; height: 40px; border: 0; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); padding: 0 10px; margin: 0 0 8px; font: 500 14px/1 var(--font-text); box-sizing: border-box; }
+.filters .on { box-shadow: inset 0 0 0 1.5px var(--ink-900); }
+[data-s="19"] .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 4px 0 12px; }
+[data-s="19"] .wards { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); }
+[data-s="19"] .wards button { height: 30px; padding: 0 12px; border-radius: 7px; font: 600 13px/1 var(--font-text); color: var(--ink-600); white-space: nowrap; }
+[data-s="19"] .wards button.on { background: #fff; color: var(--ink-900); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+[data-s="19"] .d-filter { height: 34px; padding: 0 10px; border-radius: 8px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); font: 600 13px/1 var(--font-text); }

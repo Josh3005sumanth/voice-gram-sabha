@@ -7,9 +7,13 @@
       var unheard = (myReqs || []).reduce(function (n, r) { return n + r.updates.filter(function (u) { return u.new; }).length; }, 0);
       var toVote = (needs || []).filter(function (x) { return !x.myVote; }).length;
       var nReq = myReqs ? myReqs.length : 0;
+      var ver = (S.villager && S.villager.verification) || 'none';
+      var chip = ver === 'verified' ? t('verify_ok') : ver === 'pending' ? t('verify_wait') : ver === 'rejected' ? t('verify_no') : t('verify_title');
       return appbar() +
         '<div class="hello">' + I('sun', 20, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('hello')) + '</span></div>' +
+        '<button class="verify-chip" data-act="verify" data-testid="verify-state" data-state="' + esc(ver) + '">' + I(ver === 'verified' ? 'shield-check' : 'shield', 16, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(chip) + '</span></button>' +
         title('home', { size: 34 }) +
+        '<button class="v-btn v-btn--outline sahayak-open" data-act="sahayak" data-testid="sahayak">' + I('message-circle', 22, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('sahayak')) + '</span></button>' +
         '<div class="mic-zone"><div class="v-mic-wrap"><span class="halo halo--3"></span><span class="halo halo--2"></span><span class="halo halo--1"></span>' +
         '<button class="v-mic" data-act="mic" aria-label="Tap and speak">' + I('mic', 64, 2.2) + '</button></div></div>' +
         '<div style="flex:1"></div><div class="tiles">' +
@@ -27,7 +31,13 @@
       return function () { clearInterval(iv); };
     },
     prompt: function () { return ['VP-05']; },
-    act: { mic: function () { startRecording(); }, my: function () { show('my'); }, needs: function () { show('needs'); } },
+    act: {
+      mic: function () { startRecording(); },
+      my: function () { show('my'); },
+      needs: function () { show('needs'); },
+      sahayak: function () { if (!verified()) return show('verify'); show('sahayak'); },
+      verify: function () { show('verify'); },
+    },
   };
 
   function sig() { return JSON.stringify([(myReqs || []).map(function (r) { return [r.id, r.updates.length]; }), (needs || []).length]); }
@@ -46,7 +56,9 @@
 
   /* ---- recording ---- */
   var session = null;
+  function verified() { return S.villager && S.villager.verification === 'verified'; }
   function startRecording() {
+    if (!verified()) return show('verify');
     var sup = R.support();
     if (!sup.secure) return show('mic', { insecure: true }, { noHash: true });
     if (!sup.media || !sup.recorder) return show('mic', { unsupported: true }, { noHash: true });

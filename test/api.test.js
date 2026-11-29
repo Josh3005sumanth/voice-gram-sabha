@@ -109,6 +109,8 @@ test('health, prompts, the full loop, IVR keys and a repeatable reset', async ()
     const forbidden = await call(srv.port, 'POST', '/api/admin/agenda/' + groups.json.groups[0].id + '/decision', { headers: sec, body: { decision: 'approve' } });
     assert.equal(forbidden.status, 403);
 
+    await call(srv.port, 'POST', '/api/admin/residents', { headers: sec, body: { name: 'Api Resident', phone: '9000000077', ward: 3, houseNo: '3-7', aadhaarLast4: '9077' } });
+    await call(srv.port, 'POST', '/api/admin/residents', { headers: sec, body: { name: 'Ivr Resident', phone: '9811100123', ward: 3, houseNo: '3-2' } });
     const otp = await call(srv.port, 'POST', '/api/auth/otp', { body: { phone: '9000000077' } });
     assert.equal(otp.json.demo, true);
     assert.match(otp.json.otp, /^\d{6}$/);

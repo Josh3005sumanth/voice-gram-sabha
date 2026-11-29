@@ -93,7 +93,21 @@ design/ui          Approved screens. public/css is generated from them.
 
 Tickets and accounts are a JSON file in `data/` (Docker volume `vgs-data`), so a container restart keeps them. The Render free tier disk is ephemeral: a new deploy or a spin-down starts again from the Kondapur sample.
 
-Staff sign in with a username and a scrypt password. The seeded accounts are `padma` / `padma-demo` (sarpanch) and `anil` / `anil-demo` (secretary). A sarpanch cannot export the CSV or edit the review queue. A secretary cannot record the Gram Sabha decision. Villagers sign in with a phone number and a one-time code. Both sessions are httpOnly cookies.
+Staff sign in with a username and a scrypt password. The seeded accounts are `padma` / `padma-demo` (sarpanch) and `anil` / `anil-demo` (secretary). A sarpanch cannot export the request CSV or edit the review queue. A secretary cannot record the Gram Sabha decision. Villagers sign in with a phone number and a one-time code. Both sessions are httpOnly cookies.
+
+**Ward roll.** Kondapur ships with a resident roll (name, phone, ward, voter ID or house number, and only the last 4 digits of Aadhaar). Staff upload a CSV from the Users page (a template is on that page) or add a row. On sign-in the phone and ward are matched to the roll:
+
+| State | What the villager can do |
+|---|---|
+| Verified | Matched automatically. They can raise a need and vote in their ward. |
+| Pending | Not on the roll. They send name, ward and house or voter ID. The secretary approves or rejects, with a reason. |
+| Rejected | They can look around and send details again. |
+
+Until verified, the server refuses a new need and a vote. The Users page lists every sign-in with status, date, requests and votes. The sarpanch sees `98xxxxx012`. The secretary sees the full number, and every reveal and CSV export is in the audit log.
+
+**Sahayak.** On the home screen, Talk to Sahayak holds a short spoken conversation: what is wrong, where, since when, and how many people. It reads a summary back, then files the ticket for that verified user. If the same need is already open in the ward, it offers to add their voice (one vote) instead of a new ticket. With `OPENROUTER_API_KEY` or a reachable Ollama `qwen3:8b`, the lines come from the model as JSON. With no key, a fixed script and the keyword classifier do the same job. Speech uses Sarvam Bulbul when `SARVAM_API_KEY` is set, otherwise the recorded clips and the phone's own voice, with the words always on screen.
+
+**Getting it done.** Only a verified resident of that ward can vote, and only once. The ranking counts those votes. Each need shows Raised, Verified, Approved, In progress, Done. Marking it done can attach a photo. Every status change is a spoken update for the people who raised it or voted, and an SMS when `SMS_WEBHOOK_URL` is set.
 
 Zero runtime npm dependencies. The browser is the client. `/api/health` reports version, commit, which providers are live, and that the Kondapur data is a sample.
 

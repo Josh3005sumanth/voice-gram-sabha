@@ -125,7 +125,7 @@ function seed(store, opts = {}) {
   for (const [w, n] of Object.entries(WARD_POOL)) {
     for (let i = 0; i < n; i++) {
       const phone = String(phoneN++);
-      const v = { id: store.id('v'), phoneHash: svc._phone.phoneHash(phone), phoneEnc: svc._phone.encPhone(phone), phoneMasked: svc._phone.maskPhone(phone), lang: 'te', ward: Number(w), channel: 'app', gender: 'm', age: 30, literate: true, createdAt: iso(now - 40 * DAY), tokens: [], sample: true };
+      const v = { id: store.id('v'), phoneHash: svc._phone.phoneHash(phone), phoneEnc: svc._phone.encPhone(phone), phoneMasked: svc._phone.maskPhone(phone), phoneList: `${phone.slice(0, 2)}xxxxx${phone.slice(-3)}`, lang: 'te', ward: Number(w), channel: 'app', gender: 'm', age: 30, literate: true, createdAt: iso(now - 40 * DAY), tokens: [], sample: true, verification: 'verified', verifiedAt: iso(now - 40 * DAY) };
       d.villagers.push(v);
       pool[w].push(v);
     }
@@ -146,9 +146,14 @@ function seed(store, opts = {}) {
   void pick;
   // Lakshmi, 58, Ward 3, Telugu, app: the persona from the docs (request no. 12).
   const lakshmi = handpumpPeople[10];
-  Object.assign(lakshmi, { name: 'Lakshmi', gender: 'f', age: 58, channel: 'app', lang: 'te', literate: false, phoneHash: svc._phone.phoneHash('9876500012'), phoneEnc: svc._phone.encPhone('9876500012'), phoneMasked: svc._phone.maskPhone('9876500012') });
+  Object.assign(lakshmi, { name: 'Lakshmi', gender: 'f', age: 58, channel: 'app', lang: 'te', literate: false, phoneHash: svc._phone.phoneHash('9876500012'), phoneEnc: svc._phone.encPhone('9876500012'), phoneMasked: svc._phone.maskPhone('9876500012'), phoneList: '98xxxxx012' });
   const ramulu = handpumpPeople[14];
   Object.assign(ramulu, { name: 'Ramulu', gender: 'm', age: 34, channel: 'ivr' });
+  d.residents = d.villagers.map((v, i) => ({
+    id: store.id('rs'), name: v.name || `Resident ${i + 1}`, phoneHash: v.phoneHash, phoneEnc: v.phoneEnc, phoneMasked: v.phoneMasked, phoneList: v.phoneList,
+    ward: v.ward, voterId: `TS${String(100000 + i)}`, houseNo: `${v.ward}-${(i % 80) + 1}`,
+    aadhaarLast4: String(1000 + (i % 9000)).slice(-4), active: true, createdAt: v.createdAt, updatedAt: v.createdAt,
+  }));
 
   /* ---- groups, requests ---- */
   const pinned = new Map();

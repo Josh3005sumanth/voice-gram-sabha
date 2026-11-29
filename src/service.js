@@ -9,6 +9,8 @@ const catalog = require('../shared/catalog');
 const { breakdown, sortRanked, explain } = require('./ranking');
 const pipeline = require('./pipeline');
 const ai = require('./ai');
+const sahayak = require('./sahayak');
+const { sendSms } = require('./auth');
 
 const { OBJECTS, TOPICS, STATUS, STATUS_BY_KEY, DECISION_STATUS, LANGS } = catalog;
 const DAY = 86400000;
@@ -41,6 +43,7 @@ function decPhone(s) {
   } catch { return null; }
 }
 const maskPhone = (p) => (p && p.length >= 10 ? `${p.slice(0, 2)}•• ••• •${p.slice(-2)}` : '••••');
+const maskList = (p) => { const d = String(p || '').replace(/\D/g, '').slice(-10); return d.length === 10 ? `${d.slice(0, 2)}xxxxx${d.slice(-3)}` : '••••'; };
 const tokenHash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 
 function createService(store) {
@@ -48,9 +51,11 @@ function createService(store) {
 
   /* ---------------- helpers ---------------- */
   const groupRequests = (g) => D().requests.filter((r) => r.groupId === g.id && r.status === 'confirmed');
-  const groupVotes = (g) => D().votes.filter((v) => v.groupId === g.id);
-  const why = (g, now = Date.now()) => breakdown(groupRequests(g), groupVotes(g), now);
   const villager = (id) => store.get('villagers', id);
+  const isVerified = (v) => Boolean(v && v.verification === 'verified' && !v.deletedAt);
+  // Ranking counts a vote only when that person is a verified resident.
+  const groupVotes = (g) => D().votes.filter((v) => v.groupId === g.id && isVerified(villager(v.villagerId)));
+  const why = (g, now = Date.now()) => breakdown(groupRequests(g), groupVotes(g), now);
 
   function groupView(g, now = Date.now()) {
     const w = why(g, now);
@@ -62,7 +67,24 @@ function createService(store) {
       ageDays: w.firstAt ? Math.max(0, Math.floor((now - Date.parse(w.firstAt)) / DAY)) : 0,
       why: { ...w, text: explain(w) }, languages: [...new Set(groupRequests(g).map((r) => r.lang))],
       needsReview: groupRequests(g).some((r) => r.review && r.review.state === 'needs'),
+      pipeline: pipelineOf(g), proof: g.proof || null,
     };
+  }
+
+  function pipelineOf(g) {
+    const st = g.status;
+    const on = {
+      raised: true,
+      verified: Boolean(g.verifiedAt) || ['approved', 'in_progress', 'done'].includes(st),
+      approved: ['approved', 'in_progress', 'done'].includes(st),
+      in_progress: ['in_progress', 'done'].includes(st),
+      done: st === 'done',
+    };
+    const stages = [
+      ['raised', 'Raised'], ['verified', 'Verified'], ['approved', 'Approved'], ['in_progress', 'In progress'], ['done', 'Done'],
+    ].map(([key, label]) => ({ key, label, on: on[key] }));
+    const current = [...stages].reverse().find((s) => s.on).key;
+    return { current, stages };
   }
 
   function ranked({ ward, topic, status = 'open', q } = {}) {
@@ -113,6 +135,8 @@ function createService(store) {
       v.lang = lg;
       if (w != null) v.ward = w;
     }
+    if (!v.phoneList) v.phoneList = maskList(digits);
+    refreshVerification(v);
     const token = issueToken(v);
     return { token, villager: publicVillager(v) };
   }
@@ -129,8 +153,32 @@ function createService(store) {
       v.ward = w;
     }
     if (LANGS.includes(lang)) v.lang = lang;
+    refreshVerification(v);
     store.touch();
     return { villager: publicVillager(v) };
+  }
+
+  function findResident(phoneHashValue, ward) {
+    return (D().residents || []).find((r) => r.active !== false && r.phoneHash === phoneHashValue && Number(r.ward) === Number(ward));
+  }
+
+  /** The roll is the source of truth. A matching phone and ward is verified. */
+  function refreshVerification(v) {
+    const hit = v.ward && findResident(v.phoneHash, v.ward);
+    if (hit) {
+      v.verification = 'verified';
+      v.verifiedAt = v.verifiedAt || nowIso();
+      v.name = v.name || hit.name;
+      v.residentId = hit.id;
+      v.verifyReason = null;
+      return v;
+    }
+    if (!v.verification || v.verification === 'verified') v.verification = 'none';
+    return v;
+  }
+
+  function assertVerified(v) {
+    if (!isVerified(v)) throw err(403, 'NOT_VERIFIED');
   }
 
   function logoutVillager(v, token) {
@@ -139,7 +187,11 @@ function createService(store) {
     store.touch();
     return { ok: true };
   }
-  const publicVillager = (v) => ({ id: v.id, lang: v.lang, ward: v.ward, phone: v.phoneMasked, consent: hasConsent(v, 'intake'), shareVoice: hasConsent(v, 'voice_share') });
+  const publicVillager = (v) => ({
+    id: v.id, lang: v.lang, ward: v.ward, phone: v.phoneMasked, name: v.name || null,
+    verification: v.verification || 'none', verifyReason: v.verifyReason || null,
+    consent: hasConsent(v, 'intake'), shareVoice: hasConsent(v, 'voice_share'),
+  });
   function villagerByToken(token) {
     if (!token) return null;
     const h = tokenHash(token);
@@ -158,6 +210,7 @@ function createService(store) {
 
   /* ---------------- requests ---------------- */
   async function createDraft(v, body) {
+    assertVerified(v);
     if (!v.ward) throw err(400, 'BAD_WARD', 'VP-04b');
     if (!hasConsent(v, 'intake')) throw err(403, 'NO_CONSENT', 'VP-03');
     const key = String(body.idempotencyKey || '').slice(0, 80);
@@ -245,6 +298,7 @@ function createService(store) {
     if (topicPicture) setPicture(v, id, topicPicture);
     if (r.status === 'discarded') throw err(409, 'DISCARDED');
     if (r.status !== 'confirmed') {
+      assertVerified(v);
       r.status = 'confirmed';
       r.confirmedAt = nowIso();
       r.number = nextNumber();
@@ -291,6 +345,7 @@ function createService(store) {
     const hist = g.history || [];
     const at = (st) => { const h = [...hist].reverse().find((x) => x.status === st); return h ? h.at : null; };
     steps.push({ key: 'received', st: 'ST-01', at: r.createdAt, state: 'done' });
+    steps.push({ key: 'verified', label: { en: 'Verified', te: 'ధృవీకరించబడింది', hi: 'जाँच हुई' }, at: g.verifiedAt || null, state: g.verifiedAt ? 'done' : 'next' });
     const agendaAt = at('on_agenda') || (g.agenda && g.agenda.addedAt);
     steps.push({ key: 'on_agenda', st: 'ST-02', at: agendaAt, state: agendaAt ? 'done' : 'next' });
     const decisionKey = ['approved', 'inspect', 'deferred', 'rejected'].find((k) => at(k)) || (['in_progress', 'done'].some((k) => at(k)) ? 'approved' : null);
@@ -334,14 +389,17 @@ function createService(store) {
     return list.map((g) => {
       const mine = D().votes.filter((x) => x.groupId === g.id && x.villagerId === v.id).sort((a, b) => (a.ts < b.ts ? 1 : -1))[0];
       const total = g.why.Y + g.why.N;
-      return { ...g, myVote: mine ? mine.value : null, votes: { yes: g.why.Y, no: g.why.N, total, yesPct: total ? Math.round((g.why.Y / total) * 100) : 0 },
+      return { ...g, myVote: mine ? mine.value : null, canVote: isVerified(v) && Number(v.ward) === Number(g.ward),
+        votes: { yes: g.why.Y, no: g.why.N, total, yesPct: total ? Math.round((g.why.Y / total) * 100) : 0 },
         question: catalog.clips.vote(g.object, g.ward), needClip: catalog.clips.need(g.object, g.ward) };
     });
   }
 
   function vote(v, { groupId, value, transcript, channel = 'app' }) {
+    assertVerified(v);
     const g = store.get('groups', groupId);
     if (!g || !VOTABLE.includes(g.status)) throw err(404, 'NOT_VOTABLE', 'VP-14');
+    if (Number(v.ward) !== Number(g.ward)) throw err(403, 'WRONG_WARD');
     let val = value;
     if (!val && transcript) val = catalog.matchAnswer(transcript);
     if (!['yes', 'no'].includes(val)) throw err(422, 'VOTE_UNCLEAR', 'VP-14');
@@ -488,6 +546,13 @@ function createService(store) {
       store.insert('deliveries', { id: store.id('d'), updateId: u.id, villagerId: vid, channel: v.channel, lang: v.lang, state: v.channel === 'ivr' ? 'call_queued' : 'in_app', heardAt: null, ts: u.ts });
     }
     store.audit(actor, 'update.publish', 'group', g.id, { template, audience: aud.total });
+    if (actor !== 'seed' && (process.env.SMS_WEBHOOK_URL || '').trim()) {
+      for (const vid of aud.ids) {
+        const person = villager(vid);
+        const phone = person && decPhone(person.phoneEnc || '');
+        if (phone) sendSms(phone, u.text.en).catch((e) => console.warn('[sms] status:', e.message));
+      }
+    }
     if (u.note) setImmediate(() => voiceNote(u).catch((e) => console.warn('[update] note audio:', e.message)));
     return { id: u.id, template, text: u.text, clips: u.clips, audience: aud.total, channel: aud.channel, lang: aud.lang };
   }
@@ -642,6 +707,7 @@ function createService(store) {
       wards, onAgenda: ag.items.filter((g) => g.status === 'on_agenda').length, votesOpen: ag.items.filter((g) => VOTABLE.includes(g.status)).length,
       openGroups: open.length, openPeople: new Set(open.flatMap((g) => groupRequests(store.get('groups', g.id)).map((r) => r.villagerId))).size,
       review: reviewQueue('needs').counts, declines: D().counters.declines,
+      pendingUsers: D().villagers.filter((v) => !v.deletedAt && v.verification === 'pending').length,
     };
   }
 
@@ -675,8 +741,230 @@ function createService(store) {
     store.touch();
   }
 
+  /* ---------------- ward roll and users ---------------- */
+  function cleanAadhaar(row) {
+    const raw = String(row.aadhaar || row.aadhaar_last4 || row.aadhaarLast4 || '');
+    const digits = raw.replace(/\D/g, '');
+    if (!digits) return null;
+    if (digits.length !== 4) throw err(400, 'BAD_AADHAAR');
+    return digits;
+  }
+
+  function addResident(row) {
+    const digits = String(row.phone || '').replace(/\D/g, '').slice(-10);
+    if (digits.length !== 10) throw err(400, 'BAD_PHONE');
+    const ward = Number(row.ward);
+    if (!D().gp.wards.some((w) => w.n === ward)) throw err(400, 'BAD_WARD');
+    const aadhaarLast4 = cleanAadhaar(row);
+    const h = phoneHash(digits);
+    const fields = {
+      name: String(row.name || 'Resident').trim().slice(0, 80) || 'Resident',
+      phoneHash: h, phoneEnc: encPhone(digits), phoneMasked: maskPhone(digits), phoneList: maskList(digits),
+      ward, voterId: String(row.voterId || row.voter_id || '').slice(0, 32),
+      houseNo: String(row.houseNo || row.house_no || '').slice(0, 32),
+      aadhaarLast4, active: true, updatedAt: nowIso(),
+    };
+    let existing = (D().residents || []).find((r) => r.phoneHash === h && Number(r.ward) === ward);
+    if (existing) Object.assign(existing, fields);
+    else existing = store.insert('residents', { id: store.id('rs'), ...fields, createdAt: nowIso() });
+    for (const v of D().villagers) {
+      if (!v.deletedAt && v.phoneHash === h && Number(v.ward) === ward) refreshVerification(v);
+    }
+    store.touch();
+    return { id: existing.id, name: existing.name, ward: existing.ward, phone: existing.phoneList, houseNo: existing.houseNo, voterId: existing.voterId, aadhaarLast4: existing.aadhaarLast4 };
+  }
+
+  function importResidents(csv) {
+    const lines = String(csv || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim());
+    if (lines.length < 2) throw err(400, 'EMPTY_CSV');
+    const head = splitCsv(lines[0]).map((s) => s.trim().toLowerCase().replace(/\s+/g, '_'));
+    const rows = [];
+    const errors = [];
+    for (let i = 1; i < lines.length; i++) {
+      const cols = splitCsv(lines[i]);
+      const o = {};
+      head.forEach((h, n) => { o[h] = (cols[n] || '').trim(); });
+      try { rows.push(addResident(o)); } catch (e) { errors.push({ line: i + 1, code: e.code || 'BAD_ROW' }); }
+    }
+    return { added: rows.length, errors };
+  }
+
+  function splitCsv(line) {
+    const out = [];
+    let cur = '';
+    let q = false;
+    for (const ch of String(line)) {
+      if (ch === '"') q = !q;
+      else if (ch === ',' && !q) { out.push(cur); cur = ''; }
+      else cur += ch;
+    }
+    out.push(cur);
+    return out;
+  }
+
+  function editResident(id, row) {
+    const r = (D().residents || []).find((x) => x.id === id);
+    if (!r) throw err(404, 'NOT_FOUND');
+    if (row.name) r.name = String(row.name).slice(0, 80);
+    if (row.houseNo != null || row.house_no != null) r.houseNo = String(row.houseNo || row.house_no || '').slice(0, 32);
+    if (row.voterId != null || row.voter_id != null) r.voterId = String(row.voterId || row.voter_id || '').slice(0, 32);
+    if (row.ward != null) {
+      const ward = Number(row.ward);
+      if (!D().gp.wards.some((w) => w.n === ward)) throw err(400, 'BAD_WARD');
+      r.ward = ward;
+    }
+    if (row.aadhaarLast4 != null || row.aadhaar_last4 != null || row.aadhaar != null) r.aadhaarLast4 = cleanAadhaar(row);
+    r.updatedAt = nowIso();
+    store.touch();
+    return { id: r.id, name: r.name, ward: r.ward, phone: r.phoneList, houseNo: r.houseNo, voterId: r.voterId, aadhaarLast4: r.aadhaarLast4 };
+  }
+
+  function submitClaim(v, body) {
+    const name = String(body.name || '').trim().slice(0, 80);
+    if (name.length < 2) throw err(400, 'BAD_NAME');
+    const ward = Number(body.ward || v.ward);
+    if (!D().gp.wards.some((w) => w.n === ward)) throw err(400, 'BAD_WARD');
+    const aadhaarLast4 = cleanAadhaar(body);
+    v.name = name;
+    v.ward = ward;
+    v.claim = {
+      name, ward, houseNo: String(body.houseNo || '').slice(0, 32), voterId: String(body.voterId || '').slice(0, 32), aadhaarLast4, at: nowIso(),
+    };
+    refreshVerification(v);
+    if (v.verification !== 'verified') {
+      v.verification = 'pending';
+      v.verifyReason = null;
+    }
+    store.audit(`villager:${v.id}`, 'verify.claim', 'villager', v.id, { ward, name });
+    store.touch();
+    return { villager: publicVillager(v) };
+  }
+
+  function userRow(v, role) {
+    const requests = D().requests.filter((r) => r.villagerId === v.id && r.status === 'confirmed').length;
+    const votes = D().votes.filter((x) => x.villagerId === v.id).length;
+    const phone = role === 'secretary' ? (decPhone(v.phoneEnc || '') || v.phoneMasked) : (v.phoneList || v.phoneMasked);
+    return {
+      id: v.id, name: v.name || '—', phone, ward: v.ward, verification: v.verification || 'none',
+      verifyReason: v.verifyReason || null, claim: v.claim || null,
+      createdAt: v.createdAt, requests, votes,
+    };
+  }
+
+  function listUsers({ q, ward, status, role }) {
+    let rows = D().villagers.filter((v) => !v.deletedAt);
+    if (ward) rows = rows.filter((v) => Number(v.ward) === Number(ward));
+    if (status) rows = rows.filter((v) => (v.verification || 'none') === status);
+    rows = rows.map((v) => userRow(v, role));
+    if (q) {
+      const s = String(q).toLowerCase();
+      rows = rows.filter((v) => [v.name, v.phone, v.ward, v.verification].join(' ').toLowerCase().includes(s));
+    }
+    rows.sort((a, b) => (a.verification === 'pending' ? 0 : 1) - (b.verification === 'pending' ? 0 : 1) || String(b.createdAt).localeCompare(String(a.createdAt)));
+    const audit = D().audit.filter((a) => /verify\.|users\.|residents\./.test(a.action)).slice(-40).reverse();
+    return { users: rows, audit, pending: D().villagers.filter((v) => !v.deletedAt && v.verification === 'pending').length };
+  }
+
+  function decideUser(id, { decision, reason }, actor) {
+    const v = store.get('villagers', id);
+    if (!v || v.deletedAt) throw err(404, 'NOT_FOUND');
+    const whyText = String(reason || '').trim().slice(0, 200);
+    if (!whyText) throw err(400, 'REASON_REQUIRED');
+    if (decision === 'approve') {
+      v.verification = 'verified';
+      v.verifiedAt = nowIso();
+      v.verifyReason = whyText;
+      v.name = v.name || (v.claim && v.claim.name) || 'Resident';
+      const phone = decPhone(v.phoneEnc || '');
+      if (phone && v.ward) {
+        addResident({
+          name: v.name, phone, ward: v.ward,
+          houseNo: v.claim && v.claim.houseNo, voterId: v.claim && v.claim.voterId, aadhaarLast4: v.claim && v.claim.aadhaarLast4,
+        });
+      }
+    } else if (decision === 'reject') {
+      v.verification = 'rejected';
+      v.verifyReason = whyText;
+      v.verifiedAt = null;
+    } else throw err(400, 'BAD_DECISION');
+    store.audit(actor, `verify.${decision}`, 'villager', v.id, { reason: whyText });
+    store.touch();
+    return userRow(v, 'secretary');
+  }
+
+  function usersCsv(role) {
+    const rows = listUsers({ role }).users;
+    const head = 'name,phone,ward,verification,signed_up,requests,votes';
+    const body = rows.map((u) => [u.name, u.phone, u.ward, u.verification, u.createdAt, u.requests, u.votes].map(csvCell).join(','));
+    return `${head}\n${body.join('\n')}\n`;
+  }
+  const csvCell = (v) => {
+    const s = String(v == null ? '' : v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+
+  function advanceNeed(id, { stage, note, photo }, actor) {
+    const g = store.get('groups', id);
+    if (!g) throw err(404, 'NOT_FOUND');
+    if (stage === 'verified') {
+      g.verifiedAt = nowIso();
+      g.history.push({ status: 'verified', at: g.verifiedAt });
+      const u = publishUpdate(g.id, { template: 'ST-01', note: note || 'The panchayat verified this need.' }, actor);
+      store.audit(actor, 'need.verified', 'group', g.id);
+      return { group: groupView(g), update: u };
+    }
+    if (stage === 'in_progress') {
+      const u = publishUpdate(id, { template: 'ST-05', note: note || '' }, actor);
+      return { group: groupView(g), update: u };
+    }
+    if (stage === 'done') {
+      if (photo) saveProof(g, photo);
+      const u = publishUpdate(id, { template: 'ST-06', note: note || 'The work is complete.' }, actor);
+      return { group: groupView(g), update: u, proof: g.proof || null };
+    }
+    throw err(400, 'BAD_STAGE');
+  }
+
+  function saveProof(g, dataUrl) {
+    const m = /^data:(image\/[\w.+-]+);base64,(.+)$/.exec(dataUrl || '');
+    if (!m) throw err(400, 'BAD_PHOTO');
+    const buf = Buffer.from(m[2], 'base64');
+    if (!buf.length || buf.length > 1500000) throw err(413, 'TOO_LARGE');
+    const ext = m[1].includes('png') ? 'png' : 'jpg';
+    g.proof = { url: store.saveBuffer(`${g.id}-proof.${ext}`, buf), at: nowIso() };
+  }
+
+  function similarNeed(v, object) {
+    if (!object) return null;
+    const hit = ranked({ status: 'open', ward: v.ward }).find((g) => g.object === object);
+    if (!hit) return null;
+    return { groupId: hit.id, title: hit.title, ward: hit.ward, object: hit.object, people: hit.why.D, votes: hit.why.Y };
+  }
+
+  async function sahayakTurn(v, body) {
+    assertVerified(v);
+    const lang = LANGS.includes(body.lang) ? body.lang : v.lang;
+    if (body.action === 'join') {
+      const cast = vote(v, { groupId: body.groupId, value: 'yes', channel: 'app' });
+      return { step: 'done', joined: true, vote: cast, say: { en: 'Your voice is added to this need.', te: 'మీ మాట ఈ అవసరానికి కలిసింది.', hi: 'आपकी बात इस ज़रूरत में जुड़ गई।' }[lang], clips: ['VP-13'], captions: true };
+    }
+    if (body.action === 'file') {
+      const slots = body.slots || {};
+      const transcript = [slots.problem, slots.landmark, slots.since, slots.howMany].filter(Boolean).join('. ');
+      const draft = await createDraft(v, {
+        transcript, lang, topicPicture: slots.object, idempotencyKey: body.idempotencyKey || `sahayak-${v.id}-${slots.object || 'need'}`,
+      });
+      const sent = draft.status === 'confirmed' ? draft : await confirm(v, draft.id, {});
+      return { step: 'done', ticket: sent, say: { en: `Sent. Your request number is ${sent.number}.`, te: `పంపించాము. మీ సంఖ్య ${sent.number}.`, hi: `भेज दिया। आपका नंबर ${sent.number} है।` }[lang], clips: catalog.clips.sent(sent.number, sent.others || 0) };
+    }
+    const spoken = await sahayak.turn({ lang, ward: v.ward, transcript: body.transcript, slots: body.slots, step: body.step });
+    if (spoken.step === 'confirm') spoken.duplicate = similarNeed(v, spoken.slots && spoken.slots.object);
+    return spoken;
+  }
+
   return {
     registerVillager, ensureVillager, setProfile, logoutVillager, villagerByToken, publicVillager, recordConsent, declined, hasConsent,
+    addResident, importResidents, editResident, submitClaim, listUsers, decideUser, usersCsv, advanceNeed, sahayakTurn,
     createDraft, confirm, discard, setPicture, requestView, myRequests, openNeeds, vote, deleteMe, markHeard,
     ranked, groupView, groupDetail, addToAgenda, removeFromAgenda, agenda, decide, previewUpdate, publishUpdate,
     reviewQueue, recategorise, mergeRequest, splitRequest, mergeGroups, moderate, summary, recentUpdates, exportCsv, logEvent, audienceOf,

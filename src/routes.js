@@ -127,6 +127,8 @@ function register(router, { store, svc, reseed, startedAt }) {
   });
   router.get('/api/me', (req, res) => send(res, 200, { villager: svc.publicVillager(villagerOf(req)) }));
   router.post('/api/me', (req, res, { body }) => send(res, 200, svc.setProfile(villagerOf(req), body)));
+  router.post('/api/me/verify', (req, res, { body }) => send(res, 200, svc.submitClaim(villagerOf(req), body)));
+  router.post('/api/sahayak', async (req, res, { body }) => send(res, 200, await svc.sahayakTurn(villagerOf(req), body)));
   router.post('/api/consents', (req, res, { body }) => send(res, 200, svc.recordConsent(villagerOf(req), body)));
   router.post('/api/consents/declined', (req, res) => send(res, 200, svc.declined()));
   router.post('/api/requests', async (req, res, { body }) => send(res, 200, await svc.createDraft(villagerOf(req), body)));
@@ -206,6 +208,47 @@ function register(router, { store, svc, reseed, startedAt }) {
     send(res, 200, svc.exportCsv(), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="kondapur-requests.csv"' });
   });
   router.get('/api/admin/audit', (req, res) => { official(req, ['secretary']); send(res, 200, { audit: store.data.audit.slice(-100).reverse() }); });
+  router.get('/api/admin/users', (req, res, { query }) => {
+    const s = official(req);
+    if (s.role === 'secretary') store.note(actorOf(s), 'users.reveal', 'villagers', 'list', { q: query.get('q') || '' });
+    send(res, 200, svc.listUsers({ q: query.get('q'), ward: query.get('ward'), status: query.get('status'), role: s.role }));
+  });
+  router.post('/api/admin/users/:id/decision', (req, res, { params, body }) => {
+    const s = official(req);
+    send(res, 200, svc.decideUser(params.id, body, actorOf(s)));
+  });
+  router.get('/api/admin/users.csv', (req, res) => {
+    const s = official(req);
+    store.note(actorOf(s), 'users.export', 'villagers', 'csv', { role: s.role });
+    send(res, 200, svc.usersCsv(s.role), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="kondapur-users.csv"' });
+  });
+  router.get('/api/admin/residents/template.csv', (req, res) => {
+    official(req);
+    const csv = 'name,phone,ward,voter_id,house_no,aadhaar_last4\nExample Resident,9800000000,1,TS000001,1-1,1234\n';
+    send(res, 200, csv, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="resident-roll-template.csv"' });
+  });
+  router.post('/api/admin/residents', (req, res, { body }) => {
+    const s = official(req);
+    const row = svc.addResident(body);
+    store.audit(actorOf(s), 'residents.add', 'resident', row.id, { ward: row.ward });
+    send(res, 200, row);
+  });
+  router.post('/api/admin/residents/upload', (req, res, { body }) => {
+    const s = official(req);
+    const out = svc.importResidents(body.csv || '');
+    store.audit(actorOf(s), 'residents.upload', 'resident', 'csv', out);
+    send(res, 200, out);
+  });
+  router.post('/api/admin/residents/:id', (req, res, { params, body }) => {
+    const s = official(req);
+    const row = svc.editResident(params.id, body);
+    store.audit(actorOf(s), 'residents.edit', 'resident', row.id);
+    send(res, 200, row);
+  });
+  router.post('/api/admin/groups/:id/stage', (req, res, { params, body }) => {
+    const s = official(req);
+    send(res, 200, svc.advanceNeed(params.id, body, actorOf(s)));
+  });
 
   /* ---------- missed-call / IVR simulator (F5). No telephony vendor in R1. ---------- */
   router.post('/api/ivr/webhook/missed-call', (req, res, { body }) => send(res, 200, ivr.missed(body)));

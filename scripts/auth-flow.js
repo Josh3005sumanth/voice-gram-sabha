@@ -60,6 +60,9 @@ async function main() {
     await staff.fill('[data-testid=staff-pass]', 'padma-demo');
     await staff.click('[data-testid=signin]');
     await staff.waitForFunction(() => /Ranked needs/.test(document.querySelector('h1')?.textContent || ''));
+    await staff.evaluate(async () => {
+      await fetch('/api/admin/residents', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Asha', phone: '9001234567', ward: 4, houseNo: '4-2' }) });
+    });
     const before = await staff.locator('body').innerText();
     if (before.includes('Handpump repair')) throw new Error('seed already has a Handpump repair group');
 

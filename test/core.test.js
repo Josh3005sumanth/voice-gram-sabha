@@ -106,6 +106,7 @@ test('one person counts once, a second vote replaces the first, and delete keeps
   const store = tmp();
   seed(store);
   const svc = createService(store);
+  svc.addResident({ name: 'Test Resident', phone: '9000000099', ward: 3, houseNo: '3-9', voterId: 'TS99' });
   const reg = svc.registerVillager({ phone: '9000000099', lang: 'te', ward: 3 });
   const v = svc.villagerByToken(reg.token);
   svc.recordConsent(v, { purpose: 'intake', granted: true, method: 'tap' });
@@ -137,6 +138,7 @@ test('agenda, decision and spoken update reach the villager in their language', 
   const store = tmp();
   seed(store);
   const svc = createService(store);
+  svc.addResident({ name: 'Hindi Resident', phone: '9000000088', ward: 3, houseNo: '3-8' });
   const reg = svc.registerVillager({ phone: '9000000088', lang: 'hi', ward: 3 });
   const v = svc.villagerByToken(reg.token);
   svc.recordConsent(v, { purpose: 'intake', granted: true });

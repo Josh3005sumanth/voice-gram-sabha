@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const TABLES = ['villagers', 'consents', 'requests', 'groups', 'votes', 'updates', 'deliveries', 'audit', 'events'];
+const TABLES = ['villagers', 'consents', 'requests', 'groups', 'votes', 'updates', 'deliveries', 'audit', 'events', 'residents'];
 const EMPTY = () => ({ gp: null, counters: { declines: 0 }, seq: {}, rev: 1, sessions: [], staff: [], otps: [], ...Object.fromEntries(TABLES.map((t) => [t, []])) });
 
 class Store {
@@ -68,9 +68,15 @@ class Store {
   }
 
   audit(actor, action, entity, entityId, detail) {
+    this.note(actor, action, entity, entityId, detail);
+    this.touch();
+  }
+
+  /** Write an audit row without bumping the live revision (a read must not refresh the page). */
+  note(actor, action, entity, entityId, detail) {
     this.data.audit.push({ id: this.id('a'), actor, action, entity, entityId, detail: detail || null, ts: new Date().toISOString() });
     if (this.data.audit.length > 5000) this.data.audit.splice(0, 1000);
-    this.touch();
+    if (!this._timer) this._timer = setTimeout(() => this.flush(), 120);
   }
 
   /** Save a base64 data URL (MediaRecorder output) under media/. Returns metadata or null. */

@@ -10,6 +10,8 @@
     if (g.myVote) {
       body = '<div class="res"><div class="res__bar"><i style="width:' + g.votes.yesPct + '%"></i></div><div class="res__row"><span class="mine"><i>' + I('check', 14, 3.2) + '</i><span style="font-family:' + fontOf(L()) + '">' +
         esc(t(g.myVote === 'yes' ? 'my_vote_yes' : 'my_vote_no')) + '</span></span><span class="pct">' + g.votes.yesPct + '% yes · ' + g.votes.total + ' votes</span></div></div>';
+    } else if (g.canVote === false) {
+      body = '<p class="pnote" style="margin:12px 0 0">' + esc(t('cannot_vote')) + '</p>';
     } else {
       var q = on ? '<div class="q"><button class="v-play v-play--solid v-play--sm" data-act="hear" data-id="' + g.id + '" aria-label="Hear the question">' + I(A.state().speaking ? 'pause' : 'play', 20, 2.6) + '</button>' +
         '<div style="flex:1"><b style="font-family:' + fontOf(L()) + '">' + esc(t('q_first')) + '</b><small>' + esc(h('q_first')) + '</small></div>' +
@@ -62,6 +64,7 @@
   function findNeed(id) { return (needs || []).filter(function (x) { return x.id === id; })[0]; }
   function listenVote(g, force) { listenYesNo(function () { castVote(g.id, 'yes', 'voice'); }, function () { castVote(g.id, 'no', 'voice'); }, { force: force }); }
   function castVote(id, value, method) {
+    if (!S.villager || S.villager.verification !== 'verified') return show('verify');
     stopListening();
     A.stop();
     var g = findNeed(id);
@@ -129,7 +132,7 @@
         '<div class="v-player"><button class="v-play v-play--solid v-play--sm" data-act="upd" aria-label="Play the update">' + I('play', 20, 2.6) + '</button><span class="bars">' + wave(31, 30, 6, 26) + '</span><time>' + mmss(seqDur(u.clips)) + '</time></div></div>' : '';
       var tl = r.timeline.map(function (s, i) {
         var st = C.STATUS[s.st] || {};
-        var lbl = st.label || { en: s.key };
+        var lbl = s.label || st.label || { en: s.key };
         var when = s.at ? dateShort(s.at) : s.plannedAt ? 'from ' + dateShort(s.plannedAt) : '';
         return '<li class="' + (s.state === 'now' ? 'now' : s.state === 'next' ? 'next' : '') + '"><span class="dot">' + I(st.icon || 'circle', 22, 2.4) + '</span><span class="lbl"><b style="font-family:' + fontOf(L()) + '">' + esc(lbl[L()] || lbl.en) + '</b><span>' + esc(lbl.en + (when ? ' · ' + when : '')) + '</span></span>' +
           '<button class="v-play v-play--sm' + (s.state === 'now' ? ' v-play--solid' : '') + '" data-act="step" data-i="' + i + '" aria-label="Hear: ' + esc(lbl.en) + '">' + I('play', 18, 2.6) + '</button></li>';
@@ -171,7 +174,7 @@
         var r = curReq();
         var s = r.timeline[Number(el.getAttribute('data-i'))];
         var u = r.updates.filter(function (x) { return x.template === s.st; })[0];
-        speak(u ? updateItems(u) : [s.st]);
+        speak(u ? updateItems(u) : (s.st ? [s.st] : [{ text: (s.label && (s.label[L()] || s.label.en)) || s.key, lang: L() }]));
       },
       all: function () {
         var r = curReq();

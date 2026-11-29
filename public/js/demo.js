@@ -46,6 +46,7 @@
     say(1, '#' + top.rank + ' ' + top.title.en + ' · score ' + top.why.score + '. ' + top.why.text);
 
     var phone = '90000' + String(Date.now()).slice(-5);
+    await api('/api/admin/residents', { body: { name: 'Neighbour', phone: phone, ward: 3, houseNo: '3-20' } });
     var otp = await api('/api/auth/otp', { body: { phone: phone } });
     await api('/api/auth/otp/verify', { body: { phone: phone, otp: otp.otp, lang: 'te', ward: 3 } });
     await api('/api/consents', { body: { purpose: 'intake', granted: true, method: 'voice', lang: 'te' } });

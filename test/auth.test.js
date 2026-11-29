@@ -38,6 +38,7 @@ test('a ticket survives a new store on the same directory, and OTP is one-time',
   auth.requestOtp(store, digits);
   const again = store.data.otps.filter((o) => o.phone === digits && o.exp > Date.now()).pop();
   const svc = createService(store);
+  svc.addResident({ name: 'Ward Four', phone: digits, ward: 4, houseNo: '4-1', aadhaarLast4: '2468' });
   const opened = svc.ensureVillager({ phone: digits, lang: 'te', ward: 4 });
   const v = svc.villagerByToken(opened.token);
   svc.recordConsent(v, { purpose: 'intake', granted: true, method: 'otp' });
