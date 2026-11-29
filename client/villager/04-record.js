@@ -4,7 +4,8 @@
   SCREENS.home = {
     n: '03', warm: true,
     render: function () {
-      var unheard = (myReqs || []).reduce(function (n, r) { return n + r.updates.filter(function (u) { return u.new; }).length; }, 0);
+      var unheard = (S.inbox || []).filter(function (u) { return u.new; }).length;
+      if (!unheard) unheard = (myReqs || []).reduce(function (n, r) { return n + (r.updates || []).filter(function (u) { return u.new; }).length; }, 0);
       var toVote = (needs || []).filter(function (x) { return !x.myVote; }).length;
       var nReq = myReqs ? myReqs.length : 0;
       var ver = (S.villager && S.villager.verification) || 'none';
@@ -12,6 +13,7 @@
       return appbar() +
         '<div class="hello">' + I('sun', 20, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('hello')) + '</span></div>' +
         '<button class="verify-chip" data-act="verify" data-testid="verify-state" data-state="' + esc(ver) + '">' + I(ver === 'verified' ? 'shield-check' : 'shield', 16, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(chip) + '</span></button>' +
+        (unheard ? '<button class="verify-chip" data-act="inbox" data-testid="inbox-badge">' + I('bell', 16, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('inbox')) + ' · ' + unheard + '</span></button>' : '') +
         title('home', { size: 34 }) +
         '<button class="v-btn v-btn--outline sahayak-open" data-act="sahayak" data-testid="sahayak">' + I('message-circle', 22, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('sahayak')) + '</span></button>' +
         '<div class="mic-zone"><div class="v-mic-wrap"><span class="halo halo--3"></span><span class="halo halo--2"></span><span class="halo halo--1"></span>' +
@@ -37,10 +39,18 @@
       needs: function () { show('needs'); },
       sahayak: function () { if (!verified()) return show('verify'); show('sahayak'); },
       verify: function () { show('verify'); },
+      inbox: function () { show('inbox'); },
     },
   };
 
-  function sig() { return JSON.stringify([(myReqs || []).map(function (r) { return [r.id, r.updates.length]; }), (needs || []).length]); }
+  function sig() {
+    return JSON.stringify([
+      (myReqs || []).map(function (r) { return [r.id, (r.updates || []).length, r.groupStatus]; }),
+      (needs || []).length,
+      (S.inbox || []).map(function (u) { return [u.id, u.new]; }),
+      S.villager && S.villager.verification,
+    ]);
+  }
   function refreshMine() {
     if (!S.authed) return Promise.resolve(false);
     var had = myReqs !== null;
@@ -48,6 +58,8 @@
     return Promise.all([
       api('/api/me/requests').then(function (r) { myReqs = r.requests; }),
       api('/api/votes/open').then(function (r) { needs = r.needs; }),
+      api('/api/me/updates').then(function (r) { S.inbox = r.updates || []; }).catch(function () { S.inbox = S.inbox || []; }),
+      api('/api/me').then(function (r) { S.villager = r.villager; if (r.villager.ward) S.ward = r.villager.ward; save(); }),
     ]).then(function () { return had && before !== sig(); }).catch(function (e) {
       if (e.status === 401) { S.authed = false; save(); route(); }
       return false;
@@ -197,7 +209,8 @@
         card += '<hr><div class="mine"><button class="v-play v-play--sm" data-act="mine" aria-label="Play my recording">' + I('play', 22, 2.6) + '</button><span class="lbl" style="font-family:' + fontOf(L()) + '">' + esc(t('my_voice')) +
           '<small>' + esc(h('my_voice')) + '</small></span><span class="bars">' + bars(rec.levels, 22, 6, 28) + '</span><time>' + mmss(rec.durationS) + '</time></div>';
       }
-      var pics = low ? '<div class="or">' + esc(t('pick_or')) + '</div><div class="pics pics--row">' + pictureButtons() + '</div><div style="flex:1;min-height:12px"></div>' : '<div style="flex:1"></div>';
+      var words = '<label class="type-need"><span style="font-family:' + fontOf(L()) + '">' + esc(t('your_words')) + '</span><textarea id="edit-words" data-testid="edit-words" rows="3">' + esc(draft.transcript || '') + '</textarea><small>' + esc(h('your_words')) + '</small></label>';
+      var pics = (low ? '<div class="or">' + esc(t('pick_or')) + '</div><div class="pics pics--row">' + pictureButtons() + '</div>' : '') + words + '<div style="flex:1;min-height:12px"></div>';
       return appbar() + title('confirm', { size: 34, style: 'margin:16px 0 22px' }) + '<div class="v-card v-card--raised rb">' + card + '</div>' + pics + sayhint('say_yn') +
         '<div class="v-footer">' + btn('again', 'v-btn--xl v-btn--outline', I('rotate-ccw', 24, 2.6), t('again'), ' style="flex:.8"') + btn('yes', 'v-btn--xl v-btn--ok', I('check', 26, 3), t('yes')) + '</div>' + homeInd();
     },
@@ -213,7 +226,9 @@
       yes: function (el) {
         if (el) el.disabled = true;
         A.stop(); stopListening();
-        api('/api/requests/' + draft.id + '/confirm', { body: {} }).then(function (r) { draft = r; show('sent', {}, { noHash: true }); }).catch(function (e) {
+        var words = (document.getElementById('edit-words') || {}).value;
+        var saveWords = words != null ? api('/api/requests/' + draft.id + '/text', { body: { transcript: words } }) : Promise.resolve(draft);
+        saveWords.then(function (r) { draft = r; return api('/api/requests/' + draft.id + '/confirm', { body: {} }); }).then(function (r) { draft = r; myReqs = null; show('sent', {}, { noHash: true }); }).catch(function (e) {
           if (el) el.disabled = false;
           if (e.network) {
             O.put({ id: draft.id + '-c', confirmId: draft.id, createdAt: new Date().toISOString(), lang: L(), ward: draft.ward, durationS: mine && mine.durationS });
@@ -253,9 +268,10 @@
         '<div class="v-card v-card--raised ticket"><div class="ticket__top"><div class="ticket__lbl" style="flex:1"><b style="font-family:' + fontOf(L()) + '">' + esc(t('your_no')) + '</b><span>' + esc(h('your_no')) + '</span></div>' +
         '<div class="ticket__no num" data-testid="req-number">' + esc(draft && draft.number) + '</div><button class="v-play v-play--solid" data-act="num" aria-label="Hear number again">' + I('volume-2', 24, 2.4) + '</button></div>' +
         '<div class="ticket__cut"></div><div class="crowd">' + crowd + '</div></div>' +
-        '<div class="path" style="margin-top:24px">' + path + '</div><div style="flex:1"></div>' + footer1('home', I('house', 24, 2.4), t('home_btn')) + homeInd();
+        '<div class="path" style="margin-top:24px">' + path + '</div><div style="flex:1"></div>' +
+        '<div class="v-footer">' + btn('my', 'v-btn--xl v-btn--outline', I('ticket', 24, 2.4), t('my_list'), ' data-testid="see-mine"') + btn('home', 'v-btn--xl v-btn--primary', I('house', 24, 2.4), t('home_btn')) + '</div>' + homeInd();
     },
     enter: function () { myReqs = myReqs || null; },
     prompt: function () { return draft && draft.sent ? draft.sent : ['GEN-02']; },
-    act: { num: function () { if (draft) A.play(C.clips.number(draft.number)); }, home: function () { show('home'); } },
+    act: { num: function () { if (draft) A.play(C.clips.number(draft.number)); }, home: function () { show('home'); }, my: function () { show('my'); } },
   };

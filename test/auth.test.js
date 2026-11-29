@@ -57,3 +57,13 @@ test('a ticket survives a new store on the same directory, and OTP is one-time',
   assert.equal(svc2.myRequests(back)[0].number, sent.number);
   assert.ok(again);
 });
+
+test('an expired code is reported separately from a wrong code', () => {
+  const store = new Store(fs.mkdtempSync(path.join(os.tmpdir(), 'vgs-otp-')));
+  seed(store);
+  const { digits, code } = auth.requestOtp(store, '9001110099');
+  const row = store.data.otps.find((o) => o.phone === digits);
+  row.exp = Date.now() - 1000;
+  assert.throws(() => auth.checkOtp(store, digits, code), (e) => e.code === 'OTP_EXPIRED' && /expired/.test(e.message));
+  assert.equal(auth.checkOtp(store, digits, '000000'), null);
+});

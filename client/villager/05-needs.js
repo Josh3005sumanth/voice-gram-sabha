@@ -93,21 +93,44 @@
         var u = r.updates[0];
         var st = statusOf(r);
         var info = C.STATUS[st.st] || { label: { en: '' }, icon: 'inbox' };
-        return '<button class="v-card need myreq" data-act="open" data-id="' + r.id + '"><div class="need__top">' + ico(r.tone, r.icon, 32, 2) + '<div class="need__t"><b style="font-family:' + fontOf(L()) + '">' + esc((r.groupTitle && r.groupTitle[L()]) || r.title[L()]) + '</b>' +
-          '<div class="need__meta"><span>' + I('ticket', 15, 2.4) + esc(t('no_n', { n: r.number })) + '</span><span>' + I(info.icon, 15, 2.4) + esc(info.label[L()] || info.label.en) + '</span></div></div>' +
+        return '<button class="v-card need myreq" data-act="open" data-id="' + r.id + '" data-testid="my-request" data-number="' + esc(r.number || '') + '"><div class="need__top">' + ico(r.tone, r.icon, 32, 2) + '<div class="need__t"><b style="font-family:' + fontOf(L()) + '">' + esc((r.groupTitle && r.groupTitle[L()]) || (r.title && (r.title[L()] || r.title.en)) || '') + '</b>' +
+          '<div class="need__meta"><span>' + I('ticket', 15, 2.4) + esc(r.joined ? t('joined') : t('no_n', { n: r.number })) + '</span><span>' + I(info.icon, 15, 2.4) + esc(info.label[L()] || info.label.en) + '</span></div></div>' +
           (u && u.new ? '<span class="upd__new">' + esc(t('new')) + '</span>' : '<span class="chev">' + I('chevron-right', 24, 2.4) + '</span>') + '</div></button>';
       }).join('');
       return head + '<div class="list">' + cards + '</div><div style="flex:1"></div>' + dataLink() + homeInd();
     },
     enter: function () {
-      refreshMine().then(function () {
-        if (cur.name !== 'my') return;
-        if (myReqs && myReqs.length === 1) return show('req', { id: myReqs[0].id }, { replace: true });
-        rerender();
-      });
+      refreshMine().then(function () { if (cur.name === 'my') rerender(); });
     },
     prompt: function () { return ['VP-16']; },
     act: { open: function (el) { show('req', { id: el.getAttribute('data-id') }); }, mic: function () { show('home'); }, data: function () { show('data'); } },
+  };
+
+  SCREENS.inbox = {
+    n: '09',
+    render: function () {
+      var items = (S.inbox || []).filter(function (u) { return u.new; });
+      var cards = items.length ? items.map(function (u) {
+        var title = (u.title && (u.title[L()] || u.title.en)) || u.text || '';
+        return '<button class="v-card need myreq" data-act="open" data-id="' + esc(u.id) + '" data-testid="inbox-item"><div class="need__top"><div class="need__t"><b style="font-family:' + fontOf(L()) + '">' + esc(title) + '</b>' +
+          '<div class="need__meta"><span>' + esc((C.STATUS[u.template] || {})[L()] || u.text) + '</span></div></div><span class="upd__new">' + esc(t('new')) + '</span></div>' +
+          (u.proof ? '<img class="proof" alt="" src="' + esc(u.proof) + '">' : '') +
+          (u.note ? '<p class="upd__note">' + esc(u.note) + '</p>' : '') + '</button>';
+      }).join('') : '<div class="v-card empty"><h2 style="font-family:' + fontOf(L()) + '">' + esc(t('no_inbox')) + '</h2></div>';
+      return back(t('inbox'), h('inbox')) + '<div class="list" data-testid="inbox">' + cards + '</div>' + homeInd();
+    },
+    enter: function () { refreshMine().then(function () { if (cur.name === 'inbox') rerender(); }); },
+    prompt: function () { return ['VP-16']; },
+    act: {
+      open: function (el) {
+        var id = el.getAttribute('data-id');
+        var u = (S.inbox || []).filter(function (x) { return x.id === id; })[0];
+        if (!u) return;
+        var req = (myReqs || []).filter(function (r) { return r.groupId === u.groupId || (r.updates || []).some(function (x) { return x.id === id; }); })[0];
+        if (req && !String(req.id).startsWith('vote-')) show('req', { id: req.id });
+        else speak(updateItems(u));
+      },
+    },
   };
 
   function updateItems(u) {
@@ -130,6 +153,7 @@
       var u = r.updates[0];
       var upd = u ? '<div class="upd"><div class="upd__top">' + (u.new ? '<span class="upd__new">' + esc(t('new')) + '</span>' : '') + '<span class="upd__who">' + esc(u.author) + ' · ' + dateShort(u.ts) + '</span></div>' +
         '<h3 style="font-family:' + fontOf(L()) + '">' + esc((C.STATUS[u.template] || {})[L()] || u.text) + '</h3>' + (u.note ? '<p class="upd__note">' + esc(u.note) + '</p>' : '') +
+        (u.proof ? '<img class="proof" data-testid="proof" alt="Photo of the finished work" src="' + esc(u.proof) + '">' : '') +
         '<div class="v-player"><button class="v-play v-play--solid v-play--sm" data-act="upd" aria-label="Play the update">' + I('play', 20, 2.6) + '</button><span class="bars">' + wave(31, 30, 6, 26) + '</span><time>' + mmss(seqDur(u.clips)) + '</time></div></div>' : '';
       var tl = r.timeline.map(function (s, i) {
         var st = C.STATUS[s.st] || {};
@@ -139,7 +163,7 @@
           '<button class="v-play v-play--sm' + (s.state === 'now' ? ' v-play--solid' : '') + '" data-act="step" data-i="' + i + '" aria-label="Hear: ' + esc(lbl.en) + '">' + I('play', 18, 2.6) + '</button></li>';
       }).join('');
       return head + '<div class="v-card head">' + ico(r.tone, r.icon, 34, 2) + '<div style="flex:1"><b style="font-family:' + fontOf(L()) + '">' + esc((r.groupTitle && r.groupTitle[L()]) || r.title[L()]) + '</b>' +
-        '<div class="chips"><span class="v-chip v-chip--sm" style="background:var(--terracotta-100);color:var(--terracotta-800)">' + I('ticket', 15, 2.4) + esc(t('no_n', { n: r.number })) + '</span>' + wardChip(r.ward, true) + '</div></div></div>' +
+        '<div class="chips"><span class="v-chip v-chip--sm" style="background:var(--terracotta-100);color:var(--terracotta-800)">' + I('ticket', 15, 2.4) + esc(r.joined ? t('joined') : t('no_n', { n: r.number })) + '</span>' + wardChip(r.ward, true) + '</div></div></div>' +
         upd + '<div class="tlwrap"><ol class="v-tl">' + tl + '</ol></div><div style="flex:1"></div>' + footer1('all', I('list-music', 24, 2.4), t('hear_all')) + homeInd();
     },
     enter: function () {

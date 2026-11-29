@@ -293,6 +293,16 @@ function createService(store) {
     return r;
   }
 
+  function editDraft(v, id, transcript) {
+    const r = ownDraft(v, id);
+    if (r.status !== 'draft') throw err(409, 'NOT_DRAFT');
+    const text = String(transcript || '').trim().slice(0, 500);
+    r.transcript = text;
+    if (text) r.summary = text.slice(0, 180);
+    store.touch();
+    return requestView(r, v.lang);
+  }
+
   function setPicture(v, id, object) {
     const r = ownDraft(v, id);
     if (!OBJECTS[object]) throw err(400, 'BAD_OBJECT');
@@ -400,16 +410,44 @@ function createService(store) {
       note: u.note ? (u.noteLocal && u.noteLocal[lang]) || u.note : null,
       clips: u.clips[lang] || u.clips.en, noteAudio: (u.noteAudio && u.noteAudio[lang]) || null,
       author: u.author, ts: u.ts, heard, new: !heard, groupId: g.id, workDate: u.workDate || null,
+      proof: u.template === 'ST-06' && g.proof ? g.proof.url : null,
     };
   }
 
   function myRequests(v) {
     const mine = D().requests.filter((r) => r.villagerId === v.id && r.status === 'confirmed').sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-    return mine.map((r) => {
+    const raised = mine.map((r) => {
       const g = store.get('groups', r.groupId);
       const ups = D().updates.filter((u) => u.groupId === g.id).sort((a, b) => (a.ts < b.ts ? 1 : -1)).map((u) => updateView(u, v.lang, v.id));
       return { ...requestView(r, v.lang), groupTitle: g.title, groupStatus: g.status, timeline: timelineFor(g, r), updates: ups, people: why(g).D };
     });
+    const raisedGroups = new Set(mine.map((r) => r.groupId));
+    const seen = new Set();
+    const joined = [];
+    for (const vote of D().votes.filter((x) => x.villagerId === v.id)) {
+      if (seen.has(vote.groupId) || raisedGroups.has(vote.groupId)) continue;
+      seen.add(vote.groupId);
+      const g = store.get('groups', vote.groupId);
+      if (!g) continue;
+      const o = OBJECTS[g.object] || OBJECTS.other;
+      const ups = D().updates.filter((u) => u.groupId === g.id).sort((a, b) => (a.ts < b.ts ? 1 : -1)).map((u) => updateView(u, v.lang, v.id));
+      joined.push({
+        id: `vote-${g.id}`, joined: true, number: null, status: 'confirmed', ward: g.ward, topic: g.topic, object: g.object,
+        icon: o.icon, tone: TOPICS[g.topic].tone, title: g.title, groupTitle: g.title, groupStatus: g.status,
+        timeline: timelineFor(g, { createdAt: vote.ts }), updates: ups, people: why(g).D, need: o.need, groupId: g.id,
+      });
+    }
+    return raised.concat(joined);
+  }
+
+  function myUpdates(v) {
+    return D().deliveries.filter((d) => d.villagerId === v.id).map((d) => {
+      const u = store.get('updates', d.updateId);
+      if (!u) return null;
+      const g = store.get('groups', u.groupId);
+      const view = updateView(u, v.lang, v.id);
+      return { ...view, title: g ? g.title : null };
+    }).filter(Boolean).sort((a, b) => (a.ts < b.ts ? 1 : -1));
   }
 
   function openNeeds(v) {
@@ -1098,7 +1136,7 @@ function createService(store) {
     registerVillager, ensureVillager, setProfile, logoutVillager, villagerByToken, publicVillager, recordConsent, declined, hasConsent,
     viewSettings, updateSettings, changeStaffPassword, addStaffAccount, revokeSessions, setPrefs,
     addResident, importResidents, editResident, submitClaim, listUsers, decideUser, usersCsv, advanceNeed, sahayakTurn,
-    createDraft, confirm, discard, setPicture, requestView, myRequests, openNeeds, vote, deleteMe, markHeard,
+    createDraft, confirm, discard, setPicture, editDraft, requestView, myRequests, myUpdates, openNeeds, vote, deleteMe, markHeard,
     ranked, groupView, groupDetail, addToAgenda, removeFromAgenda, agenda, decide, previewUpdate, publishUpdate,
     reviewQueue, recategorise, mergeRequest, splitRequest, mergeGroups, moderate, summary, recentUpdates, exportCsv, logEvent, audienceOf,
     _phone: { phoneHash, encPhone, decPhone, maskPhone },

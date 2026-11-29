@@ -1,0 +1,371 @@
+#!/usr/bin/env node
+'use strict';
+/* Phone journeys for /app. No API keys. Mobile Chrome, 390 and 360, slow 3G on first open.
+ *   node scripts/villager-e2e.js
+ *   LIVE=1 node scripts/villager-e2e.js   also opens the public v2 site for the first screen
+ */
+const { spawn } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..');
+const PORT = Number(process.env.E2E_PORT || 4212);
+const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+const shots = [];
+
+function start() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vgs-ve2e-'));
+  const child = spawn(process.execPath, ['server.js'], {
+    cwd: ROOT,
+    env: { ...process.env, PORT: String(PORT), DATA_DIR: dir, SARVAM_API_KEY: '', OPENROUTER_API_KEY: '', OLLAMA_BASE_URL: '', OLLAMA_URL: '', SMS_WEBHOOK_URL: '' },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('server timeout')), 20000);
+    child.stdout.on('data', (d) => { if (String(d).includes('on http')) { clearTimeout(t); resolve(child); } });
+  });
+}
+
+async function throttle(page, slow) {
+  const client = await page.context().newCDPSession(page);
+  await client.send('Network.emulateNetworkConditions', slow
+    ? { offline: false, downloadThroughput: 50 * 1024, uploadThroughput: 50 * 1024, latency: 400 }
+    : { offline: false, downloadThroughput: -1, uploadThroughput: -1, latency: 0 });
+}
+
+async function shot(page, name) {
+  const file = path.join(os.tmpdir(), `vgs-strip-${shots.length}-${name}.png`);
+  await page.screenshot({ path: file });
+  shots.push(file);
+  console.log('shot', name);
+}
+
+async function noOverflow(page, label) {
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+  if (!wide) throw new Error('horizontal scroll on ' + label);
+}
+
+async function unlock(page) {
+  await page.goto(`http://127.0.0.1:${PORT}/app`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-act=go]', { timeout: 25000 });
+  await page.click('[data-act=go]');
+  await page.waitForFunction(() => document.body.dataset.screen === 'lang');
+}
+
+async function consent(page) {
+  await page.click('[data-act=yes]');
+  await page.waitForTimeout(400);
+  await page.click('[data-act=yes]');
+  await page.waitForFunction(() => document.body.dataset.screen === 'phone');
+}
+
+async function dial(page, digits, act) {
+  for (const d of String(digits)) await page.click(`[data-act=${act || 'key'}][data-k="${d}"]`);
+}
+
+async function signPhone(page, phone) {
+  await page.waitForFunction(() => document.body.dataset.screen === 'phone');
+  await dial(page, phone);
+  await page.click('[data-act=ok]');
+  await page.waitForSelector('[data-testid=demo-otp]');
+}
+
+async function enterOtp(page, code) {
+  await dial(page, code);
+  await page.click('[data-testid=otp-ok]');
+}
+
+async function main() {
+  const { chromium } = require(process.env.PLAYWRIGHT_PATH || '/tmp/pw/node_modules/playwright');
+  const server = await start();
+  const browser = await chromium.launch({
+    channel: 'chrome', headless: true,
+    args: ['--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'],
+  });
+  const base = { viewport: { width: 390, height: 844 }, userAgent: UA, isMobile: true, hasTouch: true };
+  try {
+    const ctx = await browser.newContext(base);
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(25000);
+    await throttle(page, true);
+    await page.goto(`http://127.0.0.1:${PORT}/app`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.waking, [data-act=go]');
+    await page.waitForSelector('[data-act=go]');
+    await shot(page, 'start');
+    await noOverflow(page, 'start-390');
+    await page.click('[data-act=go]');
+    await page.waitForFunction(() => document.body.dataset.screen === 'lang');
+    await shot(page, 'lang');
+    const telugu = await page.locator('.lang__name').first().innerText();
+    if (!/తెలుగు|Telugu/.test(telugu)) throw new Error('language tiles missing: ' + telugu);
+    await page.click('[data-act=pick][data-lang=en]');
+    await page.click('[data-act=ok]');
+    await consent(page);
+    await throttle(page, false);
+
+    await page.setViewportSize({ width: 360, height: 740 });
+    await noOverflow(page, 'phone-360');
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    // Wrong code, then resend, then the new code.
+    await signPhone(page, '9800002777');
+    await shot(page, 'otp');
+    const wait = await page.locator('[data-testid=otp-wait]').innerText();
+    if (!/Resend in/.test(wait)) throw new Error('resend timer missing: ' + wait);
+    await enterOtp(page, '000000');
+    await page.waitForSelector('[data-testid=otp-err]');
+    const wrong = await page.locator('[data-testid=otp-err]').innerText();
+    if (!/Wrong code/.test(wrong)) throw new Error('wrong-code copy: ' + wrong);
+    await page.evaluate(() => { const s = window.__vgs.state(); s.otpSentAt = Date.now() - 30000; });
+    await page.evaluate(() => { const b = document.querySelector('[data-testid=otp-wait]'); if (b) b.textContent = '0'; });
+    await page.waitForTimeout(600);
+    await page.waitForSelector('[data-testid=otp-resend]');
+    const previous = await page.getAttribute('[data-testid=demo-otp]', 'data-code');
+    await page.click('[data-testid=otp-resend]');
+    await page.waitForFunction((old) => {
+      const el = document.querySelector('[data-testid=demo-otp]');
+      return el && el.getAttribute('data-code') && el.getAttribute('data-code') !== old;
+    }, previous);
+    const code = await page.getAttribute('[data-testid=demo-otp]', 'data-code');
+    await enterOtp(page, code);
+    await page.waitForFunction(() => document.body.dataset.screen === 'ward');
+    await page.click('[data-act=pick][data-w="2"]');
+    await page.click('[data-act=ok]');
+    await page.waitForFunction(() => document.body.dataset.screen === 'home');
+    await shot(page, 'home-new');
+
+    // Session survives a reload. Sign out returns to the phone pad.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('[data-act=go]');
+    await page.click('[data-act=go]');
+    await page.waitForFunction(() => document.body.dataset.screen === 'home', null, { timeout: 15000 });
+    await page.click('button[aria-label="Settings"]');
+    await page.waitForSelector('[data-testid=app-settings]');
+    await page.click('[data-act=signout]');
+    await page.waitForFunction(() => document.body.dataset.screen === 'phone');
+
+    // Pending claim, secretary approves, the phone updates without a reload.
+    await signPhone(page, '9800002777');
+    const code2 = await page.getAttribute('[data-testid=demo-otp]', 'data-code');
+    await enterOtp(page, code2);
+    await page.waitForFunction(() => document.body.dataset.screen === 'home');
+    await page.click('[data-testid=verify-state]');
+    await page.waitForSelector('[data-testid=verify-name]');
+    await page.fill('[data-testid=verify-name]', 'Neeharika');
+    await page.fill('[data-testid=verify-house]', '2-77');
+    await page.click('[data-testid=verify-send]');
+    await page.waitForFunction(() => document.querySelector('[data-testid=verify-card]')?.getAttribute('data-state') === 'pending');
+    await shot(page, 'pending');
+
+    const admin = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const staff = await admin.newPage();
+    await staff.goto(`http://127.0.0.1:${PORT}/admin`, { waitUntil: 'domcontentloaded' });
+    await staff.fill('[data-testid=staff-user]', 'anil');
+    await staff.fill('[data-testid=staff-pass]', 'anil-demo');
+    await staff.click('[data-testid=signin]');
+    await staff.waitForFunction(() => /Ranked needs/.test(document.querySelector('h1')?.textContent || ''));
+    await staff.evaluate(async () => {
+      const list = await fetch('/api/admin/users?q=9800002777', { credentials: 'include' }).then((r) => r.json());
+      const row = list.users.find((u) => u.phone === '9800002777');
+      if (!row) throw new Error('pending user missing');
+      await fetch('/api/admin/users/' + row.id + '/decision', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ decision: 'approve', reason: 'House 2-77 is on the ward roll' }) });
+    });
+    await page.waitForFunction(() => document.querySelector('[data-testid=verify-card]')?.getAttribute('data-state') === 'verified', null, { timeout: 12000 });
+
+    // Rejected, with the reason on the phone.
+    const other = await browser.newContext(base);
+    const rejected = await other.newPage();
+    await unlock(rejected);
+    await rejected.click('[data-act=pick][data-lang=en]');
+    await rejected.click('[data-act=ok]');
+    await consent(rejected);
+    await signPhone(rejected, '9800002778');
+    await enterOtp(rejected, await rejected.getAttribute('[data-testid=demo-otp]', 'data-code'));
+    await rejected.waitForFunction(() => document.body.dataset.screen === 'ward');
+    await rejected.click('[data-act=pick][data-w="4"]');
+    await rejected.click('[data-act=ok]');
+    await rejected.waitForFunction(() => document.body.dataset.screen === 'home');
+    await rejected.click('[data-testid=verify-state]');
+    await rejected.fill('[data-testid=verify-name]', 'Someone Else');
+    await rejected.fill('[data-testid=verify-house]', '9-99');
+    await rejected.click('[data-testid=verify-send]');
+    await rejected.waitForFunction(() => document.querySelector('[data-testid=verify-card]')?.getAttribute('data-state') === 'pending');
+    await staff.evaluate(async () => {
+      const list = await fetch('/api/admin/users?q=9800002778', { credentials: 'include' }).then((r) => r.json());
+      const row = list.users.find((u) => u.phone === '9800002778');
+      await fetch('/api/admin/users/' + row.id + '/decision', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ decision: 'reject', reason: 'House number does not match the ward roll' }) });
+    });
+    await rejected.waitForFunction(() => document.querySelector('[data-testid=verify-card]')?.getAttribute('data-state') === 'rejected', null, { timeout: 12000 });
+    const why = await rejected.locator('[data-testid=verify-card]').innerText();
+    if (!/does not match/.test(why)) throw new Error('rejection reason missing: ' + why);
+    await shot(rejected, 'rejected');
+    await rejected.click('[data-act=home]');
+    await rejected.click('[data-act=needs]');
+    await rejected.waitForSelector('.need, .pnote');
+    const blocked = await rejected.locator('body').innerText();
+    if (!/verified resident|cannot|వార్డు/.test(blocked) && !/Voting needs/.test(blocked)) throw new Error('unverified vote was not explained');
+
+    // Verified resident: mic blocked, type a need, edit, fail once, retry, see the number.
+    const lak = await browser.newContext({ ...base, permissions: [] });
+    const v = await lak.newPage();
+    await unlock(v);
+    await v.click('[data-act=pick][data-lang=en]');
+    await v.click('[data-act=ok]');
+    await consent(v);
+    await signPhone(v, '9876500012');
+    await enterOtp(v, await v.getAttribute('[data-testid=demo-otp]', 'data-code'));
+    await v.waitForFunction(() => document.body.dataset.screen === 'home');
+    const state = await v.getAttribute('[data-testid=verify-state]', 'data-state');
+    if (state !== 'verified') throw new Error('Lakshmi should be verified, got ' + state);
+    await shot(v, 'verified-home');
+
+    await v.evaluate(() => { window.MediaRecorder = undefined; if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = undefined; });
+    await v.click('[data-act=mic]');
+    await v.waitForSelector('[data-testid=type-need]');
+    await shot(v, 'mic-fallback');
+    await v.fill('[data-testid=type-need]', 'The clinic on the temple road has had no doctor');
+    await v.route('**/api/requests', (route) => route.abort());
+    await v.click('[data-testid=type-send]');
+    await v.waitForFunction(() => document.body.dataset.screen === 'offline');
+    await shot(v, 'offline');
+    await v.unroute('**/api/requests');
+    await v.click('[data-act=retry]');
+    await v.waitForFunction(() => document.body.dataset.screen === 'my' || document.body.dataset.screen === 'confirm' || document.body.dataset.screen === 'sent', null, { timeout: 20000 });
+    if (await v.evaluate(() => document.body.dataset.screen) === 'confirm') {
+      await v.fill('[data-testid=edit-words]', 'The clinic on the temple road has had no doctor for a month');
+      await shot(v, 'confirm');
+      await v.click('[data-act=yes]');
+      await v.waitForSelector('[data-testid=req-number]');
+    }
+    if (await v.evaluate(() => document.body.dataset.screen) === 'sent') {
+      const num = await v.locator('[data-testid=req-number]').innerText();
+      if (!/^\d+$/.test(num.trim())) throw new Error('ticket number missing: ' + num);
+      await shot(v, 'sent');
+      await v.click('[data-testid=see-mine]');
+    }
+    await v.waitForSelector('[data-testid=my-request]');
+    await shot(v, 'my-requests');
+    const listed = await v.locator('[data-testid=my-request]').count();
+    if (!listed) throw new Error('my requests stayed empty');
+
+    // Sahayak, no keys: handpump in ward 3 is already open, so this adds a voice.
+    await v.click('[data-act=back]').catch(() => {});
+    if (await v.evaluate(() => document.body.dataset.screen) !== 'home') await v.evaluate(() => window.__vgs.go('home'));
+    await v.waitForFunction(() => document.body.dataset.screen === 'home');
+    const before = await v.evaluate(async () => {
+      const g = await fetch('/api/votes/open', { credentials: 'include' }).then((r) => r.json());
+      const pump = g.needs.find((n) => /handpump|Handpump|చేతి/i.test((n.title && n.title.en) || ''));
+      return pump ? pump.votes.yes : null;
+    });
+    await v.click('[data-testid=sahayak]');
+    for (const line of ['The handpump is broken', 'near the temple', 'two months', 'ten houses']) {
+      await v.fill('[data-testid=sahayak-say]', line);
+      await v.click('[data-testid=sahayak-send]');
+      await v.waitForTimeout(250);
+    }
+    await v.waitForSelector('[data-testid=sahayak-join]', { timeout: 15000 });
+    await shot(v, 'sahayak-join');
+    await v.click('[data-testid=sahayak-join]');
+    await v.waitForFunction(() => /added|కలిసింది|जुड़/.test(document.body.innerText));
+    const after = await v.evaluate(async () => {
+      const g = await fetch('/api/votes/open', { credentials: 'include' }).then((r) => r.json());
+      const pump = g.needs.find((n) => /handpump|Handpump/i.test((n.title && n.title.en) || ''));
+      return pump ? pump.votes.yes : null;
+    });
+    if (!(after > before)) throw new Error('vote did not land: ' + before + ' -> ' + after);
+
+    const dash = await admin.newPage();
+    await dash.goto(`http://127.0.0.1:${PORT}/admin#/needs`, { waitUntil: 'domcontentloaded' });
+    await dash.waitForFunction(() => /Ranked needs/.test(document.querySelector('h1')?.textContent || ''));
+    await v.evaluate(() => window.__vgs.go('needs'));
+    await v.waitForSelector('.need');
+    await shot(v, 'needs');
+    const voted = await v.locator('body').innerText();
+    if (!/Your vote: yes|మీ ఓటు/.test(voted)) throw new Error('vote result not shown');
+
+    // Staff move the clinic need. The phone grows a badge without a reload.
+    await staff.evaluate(async () => {
+      const mine = await fetch('/api/admin/users?q=9876500012', { credentials: 'include' }).then((r) => r.json());
+      const who = mine.users.find((u) => /Lakshmi/.test(u.name));
+      const groups = await fetch('/api/admin/groups?status=all', { credentials: 'include' }).then((r) => r.json());
+      const clinic = groups.groups.find((g) => g.object === 'clinic' && g.ward === 3);
+      if (!clinic) throw new Error('clinic need missing');
+      const id = clinic.id;
+      await fetch('/api/admin/agenda', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ groupId: id }) });
+      await fetch('/api/admin/login', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'padma', password: 'padma-demo' }) });
+      await fetch('/api/admin/agenda/' + id + '/decision', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ decision: 'approve' }) });
+      await fetch('/api/admin/groups/' + id + '/stage', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ stage: 'in_progress', assignee: 'Raju', workDate: '2026-12-02' }) });
+      const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+      await fetch('/api/admin/groups/' + id + '/stage', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ stage: 'done', note: 'Door replaced', photo: png }) });
+      return who && who.id;
+    });
+    await v.evaluate(() => window.__vgs.go('home'));
+    await v.waitForSelector('[data-testid=inbox-badge]', { timeout: 15000 });
+    await shot(v, 'badge');
+    await v.click('[data-testid=inbox-badge]');
+    await v.waitForSelector('[data-testid=inbox]');
+    await shot(v, 'inbox');
+
+    // Settings persist.
+    await v.evaluate(() => window.__vgs.go('settings'));
+    await v.waitForSelector('[data-testid=app-settings]');
+    await v.selectOption('[name=textSize]', 'lg');
+    await v.selectOption('[name=lang]', 'te');
+    await v.locator('[name=speed]').fill('1.3');
+    await v.uncheck('[name=replayIntro]');
+    await shot(v, 'settings');
+    await v.click('[data-testid=save-prefs]');
+    await v.waitForFunction(() => document.body.dataset.screen === 'home');
+    const applied = await v.evaluate(() => ({
+      text: document.documentElement.dataset.text,
+      rate: document.documentElement.dataset.rate,
+      lang: document.documentElement.lang,
+    }));
+    if (applied.text !== 'lg' || Number(applied.rate) !== 1.3 || applied.lang !== 'te') throw new Error('settings did not apply ' + JSON.stringify(applied));
+    await v.reload({ waitUntil: 'domcontentloaded' });
+    await v.click('[data-act=go]');
+    await v.waitForFunction(() => document.body.dataset.screen === 'home');
+    const again = await v.evaluate(() => document.documentElement.dataset.text + ':' + document.documentElement.dataset.rate);
+    if (again !== 'lg:1.3') throw new Error('settings did not persist ' + again);
+    await noOverflow(v, 'home-te');
+
+    if (process.env.LIVE === '1') await liveSmoke(browser);
+
+    await stitch();
+    console.log('villager e2e ok', shots.length, 'frames');
+  } finally {
+    await browser.close().catch(() => {});
+    server.kill('SIGTERM');
+  }
+}
+
+async function liveSmoke(browser) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: UA, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(40000);
+  await throttle(page, true);
+  const health = await page.evaluate(async () => {
+    const r = await fetch('https://voice-gram-sabha-v2.onrender.com/api/health');
+    return r.json();
+  }).catch(() => null);
+  await page.goto('https://voice-gram-sabha-v2.onrender.com/app', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.waking, [data-act=go]', { timeout: 40000 });
+  await page.waitForSelector('[data-act=go]', { timeout: 40000 });
+  await page.screenshot({ path: path.join(ROOT, 'docs/screenshots/live-app-start-390.png') });
+  console.log('live start ok', health && health.version, health && health.commit);
+}
+
+async function stitch() {
+  const { chromium } = require(process.env.PLAYWRIGHT_PATH || '/tmp/pw/node_modules/playwright');
+  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  const page = await browser.newPage({ viewport: { width: 420, height: 900 } });
+  const imgs = shots.map((f) => 'data:image/png;base64,' + fs.readFileSync(f).toString('base64'));
+  await page.setContent('<!doctype html><body style="margin:0;background:#1c1916">' + imgs.map((src) => '<img src="' + src + '" style="width:390px;display:block;margin:0 auto 8px">').join('') + '</body>');
+  const out = path.join(ROOT, 'docs/screenshots/villager-e2e-strip.png');
+  await page.screenshot({ path: out, fullPage: true });
+  await browser.close();
+  console.log('strip', out);
+}
+
+main().catch((err) => { console.error(err); process.exit(1); });

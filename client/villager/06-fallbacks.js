@@ -34,6 +34,8 @@
         title(k, { style: 'margin:14px 0 16px' }) +
         '<div class="v-card guide"><div class="url"><span class="lk">' + I('lock', 15, 2.6) + '</span>' + esc(location.host) + '</div><span style="color:var(--ink-600)">' + I('arrow-right', 20, 2.4) + '</span><div class="tog">' + I('mic', 18, 2.4) + '<span class="sw"></span></div></div>' +
         '<div style="padding:12px 20px 0;display:flex">' + btn('retry', 'v-btn--primary', I('refresh-cw', 22, 2.6), t('try_again')) + '</div>' +
+        '<label class="type-need"><span style="font-family:' + fontOf(L()) + '">' + esc(t('type_need')) + '</span><textarea id="type-need" data-testid="type-need" rows="3"></textarea></label>' +
+        '<div style="padding:8px 20px 0;display:flex">' + btn('typed', 'v-btn--yes', I('check', 22, 2.6), t('send_words'), ' data-testid="type-send"') + '</div>' +
         '<div class="or">' + esc(t('pick_or')) + '</div><div class="pics">' + pictureButtons(true) + '</div>' + homeInd();
     },
     prompt: function () { return ['VP-31']; },
@@ -46,14 +48,8 @@
           startRecording();
         }).catch(function () { speak(['VP-31']); });
       },
-      pic: function (el) {
-        mine = null;
-        show('processing', {}, { noHash: true });
-        api('/api/requests', { body: { topicPicture: el.getAttribute('data-o'), lang: L(), idempotencyKey: uid() } }).then(function (r) {
-          draft = r;
-          setTimeout(function () { if (cur.name === 'processing') show('confirm', {}, { noHash: true }); }, 900);
-        }).catch(function (e) { if (e.network) return show('offline', {}, { noHash: true }); failed(e); });
-      },
+      typed: function () { fileWithoutMic({ transcript: (document.getElementById('type-need') || {}).value || '' }); },
+      pic: function (el) { fileWithoutMic({ topicPicture: el.getAttribute('data-o') }); },
     },
   };
 
@@ -66,6 +62,27 @@
     prompt: function (p) { return [p.key && /^VP-\d/.test(p.key) && A.text(p.key) ? p.key : 'VP-32']; },
     act: { retry: function () { startRecording(); }, home: function () { show('home'); } },
   };
+  function fileWithoutMic(extra) {
+    if (!verified()) return show('verify');
+    var text = String(extra.transcript || '').trim();
+    if (!extra.topicPicture && text.length < 3) return;
+    mine = null;
+    var key = uid();
+    var item = { id: key, createdAt: new Date().toISOString(), lang: L(), ward: S.ward, transcript: text, topicPicture: extra.topicPicture || null, durationS: 0 };
+    show('processing', {}, { noHash: true });
+    O.put(item).then(function () {
+      if (navigator.onLine === false) { var e = new Error('offline'); e.network = true; throw e; }
+      return api('/api/requests', { body: { transcript: text, topicPicture: extra.topicPicture, lang: L(), idempotencyKey: key, recordedAt: item.createdAt }, timeout: 30000 });
+    }).then(function (r) {
+      O.remove(key);
+      draft = r;
+      setTimeout(function () { if (cur.name === 'processing') show('confirm', {}, { noHash: true }); }, 700);
+    }).catch(function (e) {
+      if (e.network) return show('offline', {}, { noHash: true });
+      O.remove(key);
+      failed(e);
+    });
+  }
   function failed(e) {
     if (window.console) console.warn('[vgs]', e);
     track('error', { code: e && e.message, screen: cur.name });
@@ -158,7 +175,16 @@
     var slow = setTimeout(function () {
       $screen.innerHTML = '<div class="waking"><img src="/img/icon.svg" width="80" height="80" alt=""><p style="font-family:' + fontOf(lang) + '">' + esc(C.t('waking', lang)) + '</p><small>' + esc(C.helper('waking')) + '</small></div>';
     }, 1500);
-    var metaP = api('/api/meta', { timeout: 20000 }).then(function (m) { S.meta = m; if (typeof applyPersonal === 'function') applyPersonal(S.villager && S.villager.prefs, m.settings); }).catch(function () { /* offline or waking */ });
+    function loadMeta(left) {
+      return api('/api/meta', { timeout: 20000 }).then(function (m) {
+        S.meta = m; S.metaError = false;
+        if (typeof applyPersonal === 'function') applyPersonal(S.villager && S.villager.prefs, m.settings);
+      }).catch(function () {
+        if (left > 0) return new Promise(function (resolve) { setTimeout(resolve, 1500); }).then(function () { return loadMeta(left - 1); });
+        S.metaError = true;
+      });
+    }
+    var metaP = loadMeta(3);
     var meP = api('/api/me').then(function (r) {
       S.authed = true;
       S.villager = r.villager;
@@ -172,7 +198,7 @@
       show('start', {}, { noHash: true });
       if (A.warm) A.warm();
     });
-    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    if ('serviceWorker' in navigator && window.isSecureContext) {
       navigator.serviceWorker.register('/sw.js').catch(function () { /* ignore */ });
     }
   }

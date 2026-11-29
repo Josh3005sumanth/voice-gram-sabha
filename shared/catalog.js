@@ -335,6 +335,18 @@
     sahayak_join: { te: 'ఈ అవసరానికి నా మాట కలపండి', hi: 'इस ज़रूरत में मेरी बात जोड़ें', en: 'Add my voice to this' },
     sahayak_new: { te: 'కొత్త విన్నపం పంపండి', hi: 'नई अर्ज़ी भेजें', en: 'File a new request' },
     cannot_vote: { te: 'ఓటు వేయడానికి మీ వార్డు ధృవీకరణ కావాలి', hi: 'वोट के लिए अपने वार्ड की पुष्टि चाहिए', en: 'Voting needs a verified resident of this ward' },
+    resend: { te: 'కోడ్ మళ్ళీ పంపండి', hi: 'कोड फिर भेजें', en: 'Resend code' },
+    resend_in: { te: '{n} సెకన్లలో మళ్ళీ', hi: '{n} सेकंड में फिर', en: 'Resend in {n}s' },
+    otp_wrong: { te: 'కోడ్ తప్పు. మళ్ళీ ప్రయత్నించండి.', hi: 'कोड गलत है. फिर कोशिश करें.', en: 'Wrong code. Try again.' },
+    otp_expired: { te: 'కోడ్ గడువు ముగిసింది. కొత్తది అడగండి.', hi: 'कोड की अवधि खत्म. नया माँगें.', en: 'That code expired. Ask for a new one.' },
+    your_words: { te: 'మీ మాటలు', hi: 'आपके शब्द', en: 'Your words', h: 'Edit this before you send' },
+    type_need: { te: 'లేదా మీ అవసరం టైప్ చేయండి', hi: 'या अपनी ज़रूरत लिखें', en: 'Or type what you need' },
+    send_words: { te: 'ఈ మాటలు పంపండి', hi: 'ये शब्द भेजें', en: 'Send these words' },
+    inbox: { te: 'కొత్త సమాచారం', hi: 'नई खबर', en: 'New updates', h: 'Spoken updates from the panchayat' },
+    no_inbox: { te: 'కొత్త సమాచారం లేదు', hi: 'कोई नई खबर नहीं', en: 'No new updates' },
+    joined: { te: 'మీ ఓటు కలిసింది', hi: 'आपका वोट जुड़ा', en: 'Your vote is added' },
+    my_list: { te: 'నా విన్నపాలు', hi: 'मेरी अर्ज़ियाँ', en: 'My requests' },
+    reconnect: { te: 'మళ్ళీ కలపండి', hi: 'फिर जोड़ें', en: 'Try connecting again', h: 'The panchayat line did not answer' },
   };
   function t(key, lang, vars) {
     const e = UI[key];

@@ -48,6 +48,7 @@ Checked on 29 Nov 2026 against the 33-row plan in [docs/product/04-prd.md](produ
 | QA-38 | Pass | Marking the need done stores a PNG proof and queues a spoken update for the people on that need. The group leaves the open ranking. |
 | QA-39 | Pass (browser) | Screenshots at 390 and 1440: Users, verified and pending states, Sahayak captions and the speaking avatar. `docs/screenshots/users-*.png`, `verify-*.png`, `sahayak-*.png`. |
 | QA-40 | Pass | Settings persist per panchayat and per villager. Defaults keep the handpump at 68.4. A higher medium urgency raises the street-tap score. Safety still forces urgency 2, so the handpump stays 68.4. A secretary cannot change ranking. Auto-verify off leaves a new roll match unverified and keeps Lakshmi verified. Spoken updates can be switched off. Screenshots: `settings-1440.png`, `settings-390.png`, `app-settings-390.png`. |
+| QA-41 | Pass | Console Settings at 1024 looked unstyled because the villager service worker (scope `/`) served `/css/*` cache-first, so Brave kept a stylesheet from before Settings existed. CSS and JS are now network-first, the cache name changes with the release, and stylesheet URLs carry `?v=`. No horizontal overflow at 1440, 1280, 1024, or 390. Screenshots: `settings-fixed-1024.png`, `settings-fixed-390.png`. |
 
 ## Loop that was proved
 

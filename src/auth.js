@@ -100,14 +100,22 @@ function checkOtp(store, phone, otp) {
   const code = String(otp || '').replace(/\D/g, '');
   const list = store.data.otps || [];
   const row = [...list].reverse().find((o) => o.phone === digits && o.exp > Date.now() && o.tries < 5);
-  if (!row || hashToken(code) !== row.codeHash) {
-    if (row) row.tries += 1;
+  if (row && hashToken(code) === row.codeHash) {
+    row.exp = 0;
     store.touch();
-    return null;
+    return digits;
   }
-  row.exp = 0;
-  store.touch();
-  return digits;
+  if (row) row.tries += 1;
+  const expired = [...list].reverse().find((o) => o.phone === digits && o.exp !== 0 && o.exp <= Date.now());
+  if (expired && hashToken(code) === expired.codeHash) {
+    store.touch();
+    const e = new Error('That code expired. Ask for a new one.');
+    e.status = 401;
+    e.code = 'OTP_EXPIRED';
+    throw e;
+  }
+  if (row) store.touch();
+  return null;
 }
 
 module.exports = {

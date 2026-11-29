@@ -13,7 +13,8 @@
         '<div class="start">' +
         '<div class="v-mic-wrap"><span class="halo halo--3"></span><span class="halo halo--2"></span><span class="halo halo--1"></span>' +
         '<button class="v-mic" data-act="go" aria-label="Tap to start">' + I('volume-2', 64, 2.2) + '</button></div>' +
-        '<div>' + lines + '<p class="start__h">' + esc(h('start')) + '</p></div></div>' +
+        '<div>' + lines + '<p class="start__h">' + esc(h('start')) + '</p>' +
+        (S.metaError ? '<p class="pnote" data-testid="reconnect">' + esc(t('reconnect')) + '</p>' : '') + '</div></div>' +
         '<div class="v-footer"><button class="v-btn v-btn--xl v-btn--primary" data-act="go"><span style="font-family:' + fontOf(L()) + '">' + esc(t('start')) +
         '</span><span class="v-btn__ic">' + I('arrow-right', 24, 2.6) + '</span></button></div>' + homeInd();
     },
@@ -121,7 +122,9 @@
         '<p class="pnote">' + I('lock', 14, 2.4) + ' Only the panchayat sees your number</p><div style="flex:1"></div>' +
         '<div class="keypad">' + keys + '</div>' + homeInd();
     },
-    enter: function () { S.typing = S.typing || S.phone || ''; },
+    enter: function () {
+      if (!S.typing && S.phone) { S.typing = S.phone; rerender(); }
+    },
     prompt: function () { return ['VP-04']; },
     act: {
       key: function (el) {
@@ -141,6 +144,8 @@
         api('/api/auth/otp', { body: { phone: S.phone } }).then(function (r) {
           S.demoOtp = r.otp || '';
           S.otp = '';
+          S.otpErr = '';
+          S.otpSentAt = Date.now();
           show('otp');
         }).catch(function (e) { if (el) el.disabled = false; failed(e); });
       },
@@ -159,13 +164,28 @@
         return '<button class="key num" data-act="key" data-k="' + k + '">' + k + '</button>';
       }).join('');
       var demo = S.demoOtp ? '<p class="pnote" data-testid="demo-otp" data-code="' + esc(S.demoOtp) + '">' + I('info', 14, 2.4) + ' Demo code <b class="num">' + esc(S.demoOtp) + '</b>. No SMS provider, so it is also in the server log.</p>' : '<p class="pnote">' + I('phone', 14, 2.4) + ' We sent a code by SMS</p>';
+      var left = Math.max(0, 20 - Math.floor((Date.now() - (S.otpSentAt || Date.now())) / 1000));
+      var resend = left
+        ? '<p class="pnote" data-testid="otp-wait">' + esc(t('resend_in', { n: left })) + '</p>'
+        : '<div class="v-footer" style="padding-top:0"><button class="v-btn v-btn--outline" data-act="resend" data-testid="otp-resend" type="button"><span style="font-family:' + fontOf(L()) + '">' + esc(t('resend')) + '</span></button></div>';
       return back('Enter the code', '6 digits') + trail(2) +
         '<div class="phone-ico">' + I('shield-check', 34, 2.2) + '</div>' +
-        '<div class="pdigits num" aria-label="One time code">' + boxes + '</div>' + demo +
-        (S.otpErr ? '<p class="pnote" style="color:var(--no-700)">' + esc(S.otpErr) + '</p>' : '') +
+        '<div class="pdigits num" aria-label="One time code">' + boxes + '</div>' + demo + resend +
+        (S.otpErr ? '<p class="pnote" data-testid="otp-err" style="color:var(--no-700)">' + esc(S.otpErr) + '</p>' : '') +
         '<div style="flex:1"></div><div class="keypad">' + keys + '</div>' + homeInd();
     },
-    enter: function () { S.otp = S.otp || ''; },
+    enter: function () {
+      S.otp = S.otp || '';
+      S.otpSentAt = S.otpSentAt || Date.now();
+      var iv = setInterval(function () {
+        if (cur.name !== 'otp') return;
+        var left = 20 - Math.floor((Date.now() - S.otpSentAt) / 1000);
+        var el = document.querySelector('[data-testid=otp-wait]');
+        if (left > 0 && el) el.textContent = t('resend_in', { n: left });
+        else if (left <= 0 && el) rerender();
+      }, 500);
+      return function () { clearInterval(iv); };
+    },
     prompt: function () { return ['VP-04']; },
     act: {
       key: function (el) {
@@ -189,9 +209,19 @@
         }).catch(function (e) {
           if (el) el.disabled = false;
           S.otp = '';
-          S.otpErr = e.message === 'BAD_OTP' ? 'Wrong code. Try again.' : 'Could not sign in.';
+          S.otpErr = e.message === 'OTP_EXPIRED' ? t('otp_expired') : e.message === 'BAD_OTP' ? t('otp_wrong') : t('error');
           rerender();
         });
+      },
+      resend: function (el) {
+        if (el) el.disabled = true;
+        api('/api/auth/otp', { body: { phone: S.phone } }).then(function (r) {
+          S.demoOtp = r.otp || '';
+          S.otp = '';
+          S.otpErr = '';
+          S.otpSentAt = Date.now();
+          rerender();
+        }).catch(function (e) { if (el) el.disabled = false; S.otpErr = t('error'); rerender(); });
       },
     },
   };
@@ -240,6 +270,17 @@
         '<div style="flex:1"></div><div class="v-footer">' + btn('home', 'v-btn--xl v-btn--outline', I('house', 22, 2.2), t('hello')) + '</div>' + homeInd();
     },
     prompt: function () { return ['VP-04b']; },
+    enter: function () {
+      var iv = setInterval(function () {
+        api('/api/me').then(function (r) {
+          var prev = S.villager && S.villager.verification;
+          S.villager = r.villager;
+          save();
+          if (cur.name === 'verify' && r.villager.verification !== prev) rerender();
+        }).catch(function () { /* keep the last state */ });
+      }, 3000);
+      return function () { clearInterval(iv); };
+    },
     act: {
       home: function () { show('home'); },
       send: function (el) {
