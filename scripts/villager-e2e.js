@@ -344,6 +344,7 @@ async function main() {
     await noOverflow(v, 'home-te');
 
     if (process.env.LIVE === '1') await liveSmoke(browser);
+    await reviewQueue(browser);
 
     await stitch();
     console.log('villager e2e ok', shots.length, 'frames');
@@ -351,6 +352,69 @@ async function main() {
     await browser.close().catch(() => {});
     server.kill('SIGTERM');
   }
+}
+
+async function reviewQueue(browser) {
+  const ctx = await browser.newContext({ viewport: { width: 1024, height: 900 } });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(20000);
+  await page.goto(`http://127.0.0.1:${PORT}/admin`, { waitUntil: 'domcontentloaded' });
+  await page.fill('[data-testid=staff-user]', 'padma');
+  await page.fill('[data-testid=staff-pass]', 'padma-demo');
+  await page.click('[data-testid=signin]');
+  await page.waitForFunction(() => /Ranked needs/.test(document.querySelector('h1')?.textContent || ''));
+  await page.click('[data-act=nav][data-v=review]');
+  await page.waitForSelector('[data-testid=review-panel]');
+  const rows = page.locator('[data-testid=review-row]');
+  const n = await rows.count();
+  if (n < 2) throw new Error('review queue has too few rows: ' + n);
+  await rows.nth(1).click();
+  const num = await page.locator('[data-testid=review-panel] b').first().innerText();
+  const rowNum = await rows.nth(1).locator('b').first().innerText();
+  if (!num.includes(rowNum.replace('#', ''))) throw new Error('panel did not follow the row ' + num + ' vs ' + rowNum);
+  const box = rows.nth(1).locator('input[type=checkbox]');
+  if (!(await box.isChecked())) throw new Error('checkbox and highlight disagree');
+  if (await rows.nth(0).locator('input[type=checkbox]').isChecked()) throw new Error('the other row stayed checked');
+  await page.click('[data-testid=play-clip]');
+  await page.waitForTimeout(300);
+  const playing = await page.locator('[data-testid=play-clip]').innerText();
+  const note = await page.locator('[data-testid=clip-note], #toast').first().innerText().catch(() => '');
+  if (!/Stop|No recording|could not be played|read aloud/.test(playing + ' ' + note)) throw new Error('play clip gave no state: ' + playing + ' / ' + note);
+  await page.screenshot({ path: path.join(ROOT, 'docs/screenshots/review-queue-fixed-1024.png') });
+  page.once('dialog', (d) => d.accept('Needs a second listen'));
+  await page.click('[data-testid=review-flag]');
+  await page.waitForSelector('[data-testid=rtab-flagged]');
+  await page.click('[data-testid=rtab-flagged]');
+  await page.waitForFunction(() => /Needs a second listen|Flagged/.test(document.body.innerText));
+  await page.click('[data-testid=rtab-needs]');
+  await page.waitForSelector('[data-testid=review-row]');
+  const count = await page.locator('[data-testid=review-row]').count();
+  let found = false;
+  for (let i = 0; i < count; i++) {
+    await page.locator('[data-testid=review-row]').nth(i).click();
+    if (await page.locator('[data-testid=review-merge]').count()) { found = true; break; }
+  }
+  if (!found) throw new Error('no request had a group to merge into');
+  const before = await page.locator('[data-testid=rtab-needs] span').innerText();
+  await page.click('[data-testid=review-merge]');
+  await page.waitForFunction(() => /Merged/.test(document.querySelector('#toast')?.textContent || ''));
+  const toast = await page.locator('#toast').innerText();
+  if (!/Merged/.test(toast) || !/Undo/.test(toast)) throw new Error('merge toast: ' + toast);
+  await page.screenshot({ path: path.join(ROOT, 'docs/screenshots/review-queue-after-merge-1024.png') });
+  const after = await page.locator('[data-testid=rtab-needs] span').innerText();
+  if (Number(after) >= Number(before)) throw new Error('needs count did not drop ' + before + ' -> ' + after);
+  const sec = await browser.newContext({ viewport: { width: 1024, height: 900 } });
+  const anil = await sec.newPage();
+  await anil.goto(`http://127.0.0.1:${PORT}/admin`, { waitUntil: 'domcontentloaded' });
+  await anil.fill('[data-testid=staff-user]', 'anil');
+  await anil.fill('[data-testid=staff-pass]', 'anil-demo');
+  await anil.click('[data-testid=signin]');
+  await anil.click('[data-act=nav][data-v=review]');
+  await anil.waitForSelector('[data-testid=review-done]');
+  await anil.click('[data-testid=review-done]');
+  await anil.waitForSelector('#toast');
+  if (!/Marked reviewed/.test(await anil.locator('#toast').innerText())) throw new Error('secretary could not mark reviewed');
+  console.log('review queue ok');
 }
 
 async function liveSmoke(browser) {

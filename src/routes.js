@@ -223,10 +223,11 @@ function register(router, { store, svc, reseed, startedAt }) {
   router.post('/api/admin/updates/preview', (req, res, { body }) => { official(req); send(res, 200, svc.previewUpdate(body.groupId, body)); });
   router.post('/api/admin/updates', (req, res, { body }) => { const s = official(req); send(res, 200, svc.publishUpdate(body.groupId, body, s.role === 'sarpanch' ? `Sarpanch ${s.name}` : `Secretary ${s.name}`)); });
   router.get('/api/admin/review', (req, res, { query }) => { official(req); send(res, 200, svc.reviewQueue(query.get('tab') || 'needs')); });
-  router.post('/api/admin/requests/:id/recategorise', (req, res, { params, body }) => { const s = official(req, ['secretary']); send(res, 200, svc.recategorise(params.id, body, actorOf(s))); });
-  router.post('/api/admin/requests/:id/merge', (req, res, { params, body }) => { const s = official(req, ['secretary']); send(res, 200, svc.mergeRequest(params.id, body.groupId, actorOf(s))); });
-  router.post('/api/admin/requests/:id/split', (req, res, { params }) => { const s = official(req, ['secretary']); send(res, 200, svc.splitRequest(params.id, actorOf(s))); });
-  router.post('/api/admin/requests/:id/:action', (req, res, { params }) => { const s = official(req, ['secretary']); send(res, 200, svc.moderate(params.id, params.action, actorOf(s))); });
+  router.post('/api/admin/requests/:id/recategorise', (req, res, { params, body }) => { const s = official(req); send(res, 200, svc.recategorise(params.id, body, actorOf(s))); });
+  router.post('/api/admin/requests/:id/merge', (req, res, { params, body }) => { const s = official(req); send(res, 200, svc.mergeRequest(params.id, body.groupId, actorOf(s))); });
+  router.post('/api/admin/requests/:id/restore', (req, res, { params, body }) => { const s = official(req); send(res, 200, svc.restoreRequest(params.id, body, actorOf(s))); });
+  router.post('/api/admin/requests/:id/split', (req, res, { params }) => { const s = official(req); send(res, 200, svc.splitRequest(params.id, actorOf(s))); });
+  router.post('/api/admin/requests/:id/:action', (req, res, { params, body }) => { const s = official(req); send(res, 200, svc.moderate(params.id, params.action, actorOf(s), body || {})); });
   router.get('/api/admin/export/requests.csv', (req, res) => {
     official(req, ['secretary']);
     send(res, 200, svc.exportCsv(), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="kondapur-requests.csv"' });

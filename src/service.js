@@ -653,13 +653,13 @@ function createService(store) {
   function reviewQueue(tab = 'needs') {
     const today = new Date(istMidnight());
     let list = D().requests.filter((r) => r.status === 'confirmed');
-    if (tab === 'needs') list = list.filter((r) => r.review && (r.review.state === 'needs' || r.review.state === 'flagged'));
+    if (tab === 'needs') list = list.filter((r) => r.review && r.review.state === 'needs');
     else if (tab === 'low') list = list.filter((r) => r.confidence < REVIEW_LOW && (!r.review || r.review.state !== 'reviewed'));
     else if (tab === 'flagged') list = list.filter((r) => r.review && r.review.state === 'flagged');
     else if (tab === 'reviewed') list = list.filter((r) => r.review && r.review.state === 'reviewed' && Date.parse(r.review.at) >= today.getTime());
     list.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
     const counts = {
-      needs: D().requests.filter((r) => r.status === 'confirmed' && r.review && ['needs', 'flagged'].includes(r.review.state)).length,
+      needs: D().requests.filter((r) => r.status === 'confirmed' && r.review && r.review.state === 'needs').length,
       low: D().requests.filter((r) => r.status === 'confirmed' && r.confidence < REVIEW_LOW && (!r.review || r.review.state !== 'reviewed')).length,
       flagged: D().requests.filter((r) => r.status === 'confirmed' && r.review && r.review.state === 'flagged').length,
       reviewed: D().requests.filter((r) => r.review && r.review.state === 'reviewed' && Date.parse(r.review.at) >= today.getTime()).length,
@@ -693,7 +693,7 @@ function createService(store) {
     if (object) { r.object = object; r.topic = OBJECTS[object].topic; }
     if (ward) r.ward = Number(ward);
     if (r.status === 'confirmed' && (r.object !== before.object || r.ward !== before.ward)) { r.groupId = null; attachToGroup(r); cleanupGroup(before.groupId); }
-    if (actor !== 'llm') reviewed(r, actor);
+    if (actor !== 'llm') { r.confidence = 1; reviewed(r, actor); }
     store.audit(actor, 'request.recategorise', 'request', r.id, { before, after: { object: r.object, ward: r.ward, groupId: r.groupId } });
     return reviewItem(r);
   }
@@ -701,12 +701,27 @@ function createService(store) {
   function mergeRequest(reqId, groupId, actor) {
     const r = store.get('requests', reqId);
     const g = store.get('groups', groupId);
-    if (!r || !g) throw err(404, 'NOT_FOUND');
+    if (!r || !g) throw Object.assign(err(404, 'NOT_FOUND'), { message: 'That request is no longer in the queue.' });
     const before = r.groupId;
+    const previousReview = r.review ? { ...r.review } : null;
     r.groupId = g.id; r.object = g.object; r.topic = g.topic; r.ward = g.ward;
     reviewed(r, actor);
     cleanupGroup(before);
     store.audit(actor, 'request.merge', 'request', r.id, { from: before, into: g.id });
+    return Object.assign(reviewItem(r), { undo: { requestId: r.id, groupId: before, review: previousReview }, people: why(g).D });
+  }
+
+  function restoreRequest(reqId, { groupId, review }, actor) {
+    const r = store.get('requests', reqId);
+    const g = store.get('groups', groupId);
+    if (!r || !g) throw Object.assign(err(404, 'NOT_FOUND'), { message: 'That earlier group is no longer available.' });
+    const current = r.groupId;
+    if (g.mergedInto === 'empty') g.mergedInto = null;
+    r.groupId = g.id;
+    r.object = g.object; r.topic = g.topic; r.ward = g.ward;
+    r.review = review || { state: 'needs', reason: 'restored', at: nowIso(), by: actor };
+    cleanupGroup(current);
+    store.audit(actor, 'request.undo', 'request', r.id, { groupId });
     return reviewItem(r);
   }
 
@@ -715,7 +730,7 @@ function createService(store) {
     if (!r) throw err(404, 'NOT_FOUND');
     const before = r.groupId;
     const o = OBJECTS[r.object] || OBJECTS.other;
-    const g = store.insert('groups', { id: store.id('g'), ward: r.ward, topic: r.topic, object: r.object, title: r.object === 'other' ? { en: r.summary.slice(0, 60), te: o.title.te, hi: o.title.hi } : { ...o.title },
+    const g = store.insert('groups', { id: store.id('g'), ward: r.ward, topic: r.topic, object: r.object, title: r.object === 'other' ? { en: String(r.summary || r.transcript || 'Need').slice(0, 60), te: o.title.te, hi: o.title.hi } : { ...o.title },
       summary: { en: r.translation || r.summary, local: r.transcript, lang: r.lang }, summaryEn: r.translation || r.summary, status: 'open', agenda: null, decision: null,
       history: [{ status: 'received', at: r.createdAt }], linkedGroupId: before, createdAt: nowIso() });
     r.groupId = g.id;
@@ -743,14 +758,15 @@ function createService(store) {
     if (g && !groupRequests(g).length && !g.agenda) g.mergedInto = 'empty';
   }
 
-  function moderate(reqId, action, actor) {
+  function moderate(reqId, action, actor, body) {
     const r = store.get('requests', reqId);
-    if (!r) throw err(404, 'NOT_FOUND');
+    if (!r) throw Object.assign(err(404, 'NOT_FOUND'), { message: 'That request is no longer in the queue.' });
+    const note = body && body.reason ? String(body.reason).trim().slice(0, 200) : '';
     if (action === 'approve') reviewed(r, actor);
-    else if (action === 'flag') reviewed(r, actor, 'flagged', 'flagged_by_secretary');
-    else if (action === 'hide') { r.hidden = true; reviewed(r, actor, r.review ? r.review.state : 'reviewed'); }
+    else if (action === 'flag') reviewed(r, actor, 'flagged', note || 'Flagged for another look');
+    else if (action === 'hide') { r.hidden = true; reviewed(r, actor, r.review ? r.review.state : 'reviewed', note || (r.review && r.review.reason)); }
     else if (action === 'unhide') r.hidden = false;
-    else throw err(400, 'BAD_ACTION');
+    else throw Object.assign(err(400, 'BAD_ACTION'), { message: 'That action is not available.' });
     store.audit(actor, `request.${action}`, 'request', r.id);
     return reviewItem(r);
   }
@@ -1138,7 +1154,7 @@ function createService(store) {
     addResident, importResidents, editResident, submitClaim, listUsers, decideUser, usersCsv, advanceNeed, sahayakTurn,
     createDraft, confirm, discard, setPicture, editDraft, requestView, myRequests, myUpdates, openNeeds, vote, deleteMe, markHeard,
     ranked, groupView, groupDetail, addToAgenda, removeFromAgenda, agenda, decide, previewUpdate, publishUpdate,
-    reviewQueue, recategorise, mergeRequest, splitRequest, mergeGroups, moderate, summary, recentUpdates, exportCsv, logEvent, audienceOf,
+    reviewQueue, recategorise, mergeRequest, restoreRequest, splitRequest, mergeGroups, moderate, summary, recentUpdates, exportCsv, logEvent, audienceOf,
     _phone: { phoneHash, encPhone, decPhone, maskPhone },
   };
 }

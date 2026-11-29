@@ -106,7 +106,7 @@ body[data-app="admin"][data-s="17"] .panel .d-btn { white-space: nowrap; }
   body[data-app="admin"] .d-main { overflow: visible; }
   body[data-app="admin"] .d-kpis, body[data-app="admin"] [data-s="13"] .grid,
   body[data-app="admin"] [data-s="14"] .cols, body[data-app="admin"] [data-s="16"] .cols,
-  body[data-app="admin"] [data-s="17"] .cols { grid-template-columns: 1fr; }
+  body[data-app="admin"][data-s="17"] .cols { grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); }
   body[data-app="admin"][data-s="12"] .wrap { grid-template-columns: 1fr; height: auto; }
   body[data-app="admin"][data-s="12"] .brand { min-height: 320px; }
   body[data-app="admin"][data-s="12"] .float { display: none; }
@@ -251,7 +251,17 @@ html[data-theme="dark"][data-contrast="high"] { --ink-900: #fff; --line-strong: 
   body[data-app="admin"][data-s="20"] .settings-nav { flex-direction: row; overflow-x: auto; gap: 8px; position: sticky; top: 0; padding-bottom: 8px; }
   body[data-app="admin"][data-s="20"] .settings-nav a { white-space: nowrap; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 }
+[data-s="17"] .qi { cursor: pointer; width: 100%; text-align: left; background: transparent; border: 0; color: inherit; }
+[data-s="17"] .qi input.cb { appearance: auto; width: 18px; height: 18px; margin-top: 9px; accent-color: var(--ink-900); box-shadow: none; background: #fff; }
+[data-s="17"] .review-empty { padding: 28px 20px; color: var(--ink-600); font: 500 15px/1.45 var(--font-text); }
+[data-s="17"] .review-note { margin: 8px 0 0; color: var(--ink-700); font: 500 13px/1.4 var(--font-text); }
+[data-s="17"] .review-bulk { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--cream-100); }
+[data-s="17"] .review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+[data-s="17"] .dd select { border: 0; background: transparent; flex: 1; min-width: 0; font: inherit; color: inherit; }
 @media (max-width: 800px) {
+  body[data-app="admin"][data-s="17"] .cols { grid-template-columns: 1fr; }
+  body[data-app="admin"][data-s="17"] .qi { grid-template-columns: 20px 36px minmax(0, 1fr); }
+  body[data-app="admin"][data-s="17"] .conf { display: none; }
   body[data-app="admin"] .d-top { height: auto; min-height: 56px; flex-wrap: wrap; padding: 8px 12px; gap: 8px; }
   body[data-app="admin"] .d-search { flex: 1 1 100%; min-width: 0; max-width: 100%; }
   .settings { grid-template-columns: 1fr; gap: 12px; }

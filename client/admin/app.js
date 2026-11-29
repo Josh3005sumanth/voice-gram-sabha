@@ -9,7 +9,7 @@
   var ui = {
     view: 'needs', rolePick: 'sarpanch', pin: '', pinErr: '',
     ward: '', topic: '', status: 'open', q: '', whyId: null,
-    groupId: null, reviewTab: 'needs', reviewId: null, meet: 0,
+    groupId: null, reviewTab: 'needs', reviewId: null, reviewChecks: [], meet: 0,
     decision: 'approve', note: '', workDate: nextMonday(), preview: null,
     summary: null, groups: [], agenda: null, detail: null, review: null, updates: null,
     rev: 0, updatedAt: 0, busy: false, toast: '',
@@ -45,7 +45,20 @@
     var days = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 86400000));
     return days === 0 ? 'today' : days === 1 ? '1 day ago' : days + ' days ago';
   }
-  function toast(t) { ui.toast = t; render(); setTimeout(function () { if (ui.toast === t) { ui.toast = ''; var el = document.getElementById('toast'); if (el) el.remove(); } }, 3200); }
+  function toast(t, undo) {
+    ui.toast = t;
+    ui.toastUndo = undo || null;
+    render();
+    var wait = undo ? 8000 : 3200;
+    setTimeout(function () { if (ui.toast === t) { ui.toast = ''; ui.toastUndo = null; var el = document.getElementById('toast'); if (el) el.remove(); } }, wait);
+  }
+  function friendly(e) {
+    if (!e || e.code === 'LOGIN' || e.message === 'LOGIN') return null;
+    var map = { FORBIDDEN: "You don't have permission for that.", NOT_FOUND: 'That request is no longer in the queue.', BAD_OBJECT: 'Choose a topic from the list.', BAD_ACTION: 'That action is not available.', BAD_MERGE: 'Those groups cannot be merged.' };
+    if (map[e.code]) return map[e.code];
+    if (e.message && !/^[A-Z0-9_]+$/.test(e.message)) return e.message;
+    return 'That did not save. Please try again.';
+  }
 
   function api(path, opts) {
     opts = opts || {};
@@ -116,7 +129,11 @@
   function shell(inner) {
     return '<div class="d-app">' + side() + '<main class="d-main">' + top() + '<div class="d-content">' + inner + '</div></main></div>' + toastEl();
   }
-  function toastEl() { return ui.toast ? '<div id="toast" role="status" style="position:fixed;bottom:24px;right:24px;background:var(--ink-900);color:#fff;padding:14px 18px;border-radius:14px;font:600 14px/1.4 var(--font-text);z-index:30;max-width:360px">' + esc(ui.toast) + '</div>' : ''; }
+  function toastEl() {
+    if (!ui.toast) return '';
+    return '<div id="toast" role="status" style="position:fixed;bottom:24px;right:24px;background:var(--ink-900);color:#fff;padding:14px 18px;border-radius:14px;font:600 14px/1.4 var(--font-text);z-index:30;max-width:420px;display:flex;gap:12px;align-items:center">' +
+      '<span>' + esc(ui.toast) + '</span>' + (ui.toastUndo ? '<button type="button" data-act="toast-undo" style="background:#fff;color:var(--ink-900);border-radius:8px;padding:6px 10px;font:600 13px/1 var(--font-text)">Undo</button>' : '') + '</div>';
+  }
 
   /* ---------------- login (screen 12) ---------------- */
   function renderLogin() {
@@ -359,30 +376,40 @@
     document.body.dataset.s = '17';
     var r = ui.review || { counts: {}, items: [] };
     var tabs = [['needs', 'Needs a listen'], ['low', 'Low confidence'], ['flagged', 'Flagged'], ['reviewed', 'Reviewed today']].map(function (t) {
-      return '<a href="#/review" class="' + (ui.reviewTab === t[0] ? 'on' : '') + '" data-act="rtab" data-t="' + t[0] + '">' + t[1] + '<span>' + (r.counts[t[0]] || 0) + '</span></a>';
+      return '<a href="#/review" class="' + (ui.reviewTab === t[0] ? 'on' : '') + '" data-act="rtab" data-t="' + t[0] + '" data-testid="rtab-' + t[0] + '">' + t[1] + '<span>' + (r.counts[t[0]] || 0) + '</span></a>';
     }).join('');
     var items = r.items || [];
-    if (!ui.reviewId && items[0]) ui.reviewId = items[0].id;
-    var cur = items.filter(function (x) { return x.id === ui.reviewId; })[0] || items[0];
+    ui.reviewChecks = (ui.reviewChecks || []).filter(function (id) { return items.some(function (it) { return it.id === id; }); });
+    if (!ui.reviewId || !items.some(function (it) { return it.id === ui.reviewId; })) ui.reviewId = items[0] ? items[0].id : null;
+    if (ui.reviewId && ui.reviewChecks.indexOf(ui.reviewId) < 0 && ui.reviewChecks.length === 0) ui.reviewChecks = [ui.reviewId];
+    var cur = items.filter(function (x) { return x.id === ui.reviewId; })[0] || null;
+    var emptyCopy = { needs: 'Nothing is waiting for a listen.', low: 'No low-confidence requests in this tab.', flagged: 'Nothing is flagged.', reviewed: 'Nothing was marked reviewed today.' };
     var list = items.map(function (it) {
-      return '<button class="qi' + (cur && cur.id === it.id ? ' sel' : '') + '" data-act="ritem" data-id="' + it.id + '" type="button"><span class="cb' + (cur && cur.id === it.id ? ' on' : '') + '">' + (cur && cur.id === it.id ? ico('check', 12, 3) : '') + '</span><span class="ico ico--' + esc(it.tone) + '" style="width:36px;height:36px;border-radius:10px">' + ico(it.icon, 18, 2) + '</span><span class="tx"><span class="m"><b>#' + esc(it.number) + '</b> · Ward ' + it.ward + ' · ' + esc(it.lang) + '</span><p>' + esc(it.transcript || it.summary || '(no words)') + '</p><p class="en">' + esc(it.translation || '') + '</p></span><span class="conf"><span class="top"><span>Confidence</span><b>' + Math.round((it.confidence || 0) * 100) + '%</b></span><span class="d-bar"><i style="width:' + Math.round((it.confidence || 0) * 100) + '%;background:var(--terracotta-600)"></i></span></span></button>';
-    }).join('') || '<p style="padding:20px;color:var(--ink-500)">Nothing in this queue.</p>';
+      var on = ui.reviewChecks.indexOf(it.id) >= 0;
+      var open = cur && cur.id === it.id;
+      return '<div class="qi' + (open ? ' sel' : '') + (on ? ' checked' : '') + '" data-act="ritem" data-id="' + it.id + '" data-testid="review-row" role="button" tabindex="0"><input type="checkbox" class="cb" data-act="rcheck" data-id="' + it.id + '"' + (on ? ' checked' : '') + ' aria-label="Select request ' + esc(it.number) + '"><span class="ico ico--' + esc(it.tone) + '" style="width:36px;height:36px;border-radius:10px">' + ico(it.icon, 18, 2) + '</span><span class="tx"><span class="m"><b>#' + esc(it.number) + '</b> · Ward ' + it.ward + ' · ' + esc(it.lang) + (it.object ? ' · ' + esc(it.object) : '') + '</span><p>' + esc(it.transcript || it.summary || '(no words)') + '</p><p class="en">' + esc(it.translation || '') + '</p></span><span class="conf"><span class="top"><span>Confidence</span><b>' + Math.round((it.confidence || 0) * 100) + '%</b></span><span class="d-bar"><i style="width:' + Math.round((it.confidence || 0) * 100) + '%;background:var(--terracotta-600)"></i></span></span></div>';
+    }).join('') || '<p class="review-empty" data-testid="review-empty">' + esc(emptyCopy[ui.reviewTab] || 'Nothing in this queue.') + '</p>';
+    var bulk = ui.reviewChecks.length > 1 ? '<div class="review-bulk" data-testid="review-bulk"><b>' + ui.reviewChecks.length + ' selected</b><button class="d-btn d-btn--sm d-btn--ok" data-act="bulk" data-m="approve">Mark reviewed</button><button class="d-btn d-btn--sm d-btn--secondary" data-act="bulk" data-m="flag">Flag</button></div>' : '';
     var panel = '';
     if (cur) {
       var objs = Object.keys(C.OBJECTS).map(function (k) { return '<option value="' + k + '"' + (cur.object === k ? ' selected' : '') + '>' + esc(C.OBJECTS[k].title.en) + '</option>'; }).join('');
       var wards = [1, 2, 3, 4].map(function (n) { return '<option value="' + n + '"' + (cur.ward === n ? ' selected' : '') + '>Ward ' + n + '</option>'; }).join('');
       var sims = (cur.similar || []).map(function (s) {
-        return '<div class="mg' + (s.similar >= 70 ? ' best' : '') + '"><span class="ico ico--' + esc(s.tone) + '" style="width:32px;height:32px;border-radius:8px">' + ico(s.icon, 16, 2) + '</span><div style="flex:1"><b style="display:block;font:600 13px/1.3 var(--font-text)">' + esc(s.title.en) + '</b><span style="font:500 12px/1 var(--font-text);color:var(--ink-500)">Ward ' + s.ward + ' · ' + s.people + ' people · ' + s.similar + '% similar</span></div><button class="d-btn d-btn--sm d-btn--secondary" data-act="merge" data-id="' + cur.id + '" data-into="' + s.id + '">Merge</button></div>';
-      }).join('') || '<p style="color:var(--ink-500);font-size:13px">No close group.</p>';
-      panel = '<section class="d-card panel"><div class="panel__hd"><b>Request #' + esc(cur.number) + '</b><span class="sp" style="flex:1"></span><span class="d-chip">' + esc(cur.review && cur.review.reason || 'review') + '</span></div>' +
-        '<div class="sec"><h4>Heard as</h4><p style="margin:0;font:500 15px/1.55 var(--font-te)">' + esc(cur.transcript || 'No transcript — listen to the clip or pick a topic.') + '</p>' +
-        (cur.audio ? '<button class="d-btn d-btn--sm d-btn--secondary" style="margin-top:8px" data-act="play" data-url="' + esc(cur.audio.url) + '">' + ico('play', 14, 2.4) + 'Play clip</button>' : '') + '</div>' +
-        '<div class="sec"><h4>Put it in the right place</h4><div class="sel2"><label class="dd"><small>Topic</small><select id="robj" aria-label="Object" style="border:0;background:transparent;flex:1;font:inherit">' + objs + '</select></label><label class="dd"><small>Ward</small><select id="rward" aria-label="Ward" style="border:0;background:transparent;flex:1;font:inherit">' + wards + '</select></label></div>' +
-        '<button class="d-btn d-btn--primary" style="margin-top:10px" data-act="recat" data-id="' + cur.id + '">Save category</button></div>' +
-        '<div class="sec"><h4>Merge into</h4>' + sims + '<button class="d-btn d-btn--secondary" data-act="split" data-id="' + cur.id + '">' + ico('split', 14, 2.2) + 'Split into its own group</button></div>' +
-        '<div class="sec" style="display:flex;gap:8px"><button class="d-btn d-btn--ok" data-act="mod" data-m="approve" data-id="' + cur.id + '">Mark reviewed</button><button class="d-btn d-btn--secondary" data-act="mod" data-m="flag" data-id="' + cur.id + '">Flag</button><button class="d-btn d-btn--ghost" data-act="mod" data-m="hide" data-id="' + cur.id + '">Hide clip</button></div></section>';
-    }
-    $app.innerHTML = shell('<div class="d-pagehead"><div><h1>Review queue</h1><p>Only what the classifier was unsure about. One person still counts once after you merge.</p></div></div><div class="tabs">' + tabs + '</div><div class="cols"><section class="d-card q">' + list + '</section>' + panel + '</div>');
+        return '<div class="mg' + (s.similar >= 70 ? ' best' : '') + '"><span class="ico ico--' + esc(s.tone) + '" style="width:32px;height:32px;border-radius:8px">' + ico(s.icon, 16, 2) + '</span><div style="flex:1"><b style="display:block;font:600 13px/1.3 var(--font-text)">' + esc(s.title.en) + '</b><span style="font:500 12px/1 var(--font-text);color:var(--ink-500)">Ward ' + s.ward + ' · ' + s.people + ' people · ' + s.similar + '% similar</span></div><button class="d-btn d-btn--sm d-btn--secondary" data-act="merge" data-testid="review-merge" data-id="' + cur.id + '" data-into="' + s.id + '">Merge</button></div>';
+      }).join('') || '<p style="color:var(--ink-500);font-size:13px">No close group. Split it out, or save a category first.</p>';
+      var playing = ui.playingUrl && cur.audio && ui.playingUrl === cur.audio.url;
+      var play = cur.audio && cur.audio.url
+        ? '<button class="d-btn d-btn--sm d-btn--secondary" data-testid="play-clip" data-act="play" data-url="' + esc(cur.audio.url) + '" data-text="' + esc(cur.transcript || cur.summary || '') + '">' + ico(playing ? 'square' : 'play', 14, 2.4) + (playing ? 'Stop' : 'Play clip') + '</button>'
+        : '<button class="d-btn d-btn--sm d-btn--secondary" data-testid="play-clip" data-act="noclip" data-msg="No recording for #' + esc(cur.number) + '. This was filed as a voice note without an audio clip.">' + ico('play', 14, 2.4) + 'Play clip</button>';
+      panel = '<section class="d-card panel" data-testid="review-panel"><div class="panel__hd"><b>Request #' + esc(cur.number) + '</b><span class="sp" style="flex:1"></span><span class="d-chip">' + esc(cur.review && cur.review.reason || 'review') + '</span></div>' +
+        '<div class="sec"><h4>Heard as</h4><p style="margin:0;font:500 15px/1.55 var(--font-te)">' + esc(cur.transcript || cur.summary || 'No words yet. Listen, or pick a topic.') + '</p><div style="margin-top:8px">' + play + '</div>' +
+        (ui.clipNote ? '<p class="review-note" data-testid="clip-note">' + esc(ui.clipNote) + '</p>' : '') + '</div>' +
+        '<div class="sec"><h4>Put it in the right place</h4><div class="sel2"><label class="dd"><small>Topic</small><select id="robj" data-testid="review-topic" aria-label="Topic">' + objs + '</select></label><label class="dd"><small>Ward</small><select id="rward" data-testid="review-ward" aria-label="Ward">' + wards + '</select></label></div>' +
+        '<button class="d-btn d-btn--primary" style="margin-top:10px" data-act="recat" data-testid="review-save" data-id="' + cur.id + '">Save category</button></div>' +
+        '<div class="sec"><h4>Merge into</h4>' + sims + '<button class="d-btn d-btn--secondary" data-act="split" data-testid="review-split" data-id="' + cur.id + '">' + ico('split', 14, 2.2) + 'Split into its own group</button></div>' +
+        '<div class="sec review-actions"><button class="d-btn d-btn--ok" data-act="mod" data-m="approve" data-testid="review-done" data-id="' + cur.id + '">Mark reviewed</button><button class="d-btn d-btn--secondary" data-act="mod" data-m="flag" data-testid="review-flag" data-id="' + cur.id + '">Flag</button><button class="d-btn d-btn--ghost" data-act="mod" data-m="hide" data-id="' + cur.id + '">Hide clip</button></div></section>';
+    } else panel = '<section class="d-card panel"><p class="review-empty">Select a request to review it.</p></section>';
+    $app.innerHTML = shell('<div class="d-pagehead"><div><h1>Review queue</h1><p>Sarpanch and secretary can both clear this queue. J and K move, R marks reviewed, F flags. One person still counts once after a merge.</p></div></div><div class="tabs">' + tabs + '</div>' + bulk + '<div class="cols"><section class="d-card q">' + list + '</section>' + panel + '</div>');
   }
 
   /* ---------------- impact + settings ---------------- */
@@ -776,7 +803,8 @@
       var req = path ? api(path, { body: { decision: ui.decision, note: ui.note, workDate: ui.workDate } })
         : api('/api/admin/updates', { body: { groupId: ui.groupId, template: DECISIONS.filter(function (d) { return d[0] === ui.decision; })[0][1], note: ui.note, workDate: ui.workDate } });
       req.then(function (r) { toast('Spoken update sent to ' + ((r.update && r.update.audience) || r.audience || 0) + ' villagers.'); go('group', ui.groupId); });
-    } else if (act === 'play') { var a = new Audio(el.getAttribute('data-url')); a.play(); }
+    } else if (act === 'play') playReviewClip(el);
+    else if (act === 'noclip') { ui.clipNote = el.getAttribute('data-msg') || 'No recording for this request.'; toast(ui.clipNote); }
     else if (act === 'hear') {
       var lang = ui.previewLang || 'te';
       var text = (ui.preview && ui.preview.text[lang]) || '';
@@ -798,17 +826,26 @@
         var a = document.createElement('a'); a.href = url; a.download = 'kondapur-requests.csv'; a.click();
         URL.revokeObjectURL(url);
       });
-    } else if (act === 'rtab') { ui.reviewTab = el.getAttribute('data-t'); ui.reviewId = null; loadReview().then(render); }
-    else if (act === 'ritem') { ui.reviewId = el.getAttribute('data-id'); render(); }
-    else if (act === 'recat') {
-      api('/api/admin/requests/' + el.getAttribute('data-id') + '/recategorise', { body: { object: document.getElementById('robj').value, ward: Number(document.getElementById('rward').value) } }).then(function () { toast('Recategorised. Counts stay one per person.'); loadReview().then(render); });
-    } else if (act === 'merge') {
-      api('/api/admin/requests/' + el.getAttribute('data-id') + '/merge', { body: { groupId: el.getAttribute('data-into') } }).then(function () { toast('Merged. That person still counts once.'); loadReview().then(render); });
-    } else if (act === 'split') {
-      api('/api/admin/requests/' + el.getAttribute('data-id') + '/split', { body: {} }).then(function () { toast('Split into its own group.'); loadReview().then(render); });
-    } else if (act === 'mod') {
-      api('/api/admin/requests/' + el.getAttribute('data-id') + '/' + el.getAttribute('data-m'), { body: {} }).then(function () { loadReview().then(render); });
-    }     else if (act === 'stage') {
+    } else if (act === 'rtab') { ui.reviewTab = el.getAttribute('data-t'); ui.reviewId = null; ui.reviewChecks = []; ui.clipNote = ''; loadReview().then(render); }
+    else if (act === 'rcheck') {
+      e.preventDefault();
+      var cid = el.getAttribute('data-id');
+      var has = ui.reviewChecks.indexOf(cid) >= 0;
+      ui.reviewChecks = has ? ui.reviewChecks.filter(function (x) { return x !== cid; }) : ui.reviewChecks.concat([cid]);
+      ui.reviewId = cid;
+      render();
+    } else if (act === 'ritem') {
+      ui.reviewId = el.getAttribute('data-id');
+      ui.reviewChecks = [ui.reviewId];
+      ui.clipNote = '';
+      render();
+    } else if (act === 'recat') reviewRecat(el.getAttribute('data-id'));
+    else if (act === 'merge') reviewMerge(el.getAttribute('data-id'), el.getAttribute('data-into'));
+    else if (act === 'split') reviewCall(el.getAttribute('data-id'), 'split', {}, 'Split into its own group.');
+    else if (act === 'mod') reviewModerate([el.getAttribute('data-id')], el.getAttribute('data-m'));
+    else if (act === 'bulk') reviewModerate(ui.reviewChecks.slice(), el.getAttribute('data-m'));
+    else if (act === 'toast-undo') reviewUndo();
+    else if (act === 'stage') {
       var body = { stage: el.getAttribute('data-stage'), note: (document.getElementById('work-note') || {}).value || '' };
       var who = document.getElementById('work-who');
       var when = document.getElementById('work-date');
@@ -893,10 +930,100 @@
     if (e.target.getAttribute('data-act') === 'topic') { ui.topic = e.target.value; loadGroups().then(render); }
     if (e.target.getAttribute('data-act') === 'status') { ui.status = e.target.value; loadGroups().then(render); }
   });
+  var reviewAudio = null;
+  function playReviewClip(el) {
+    var url = el.getAttribute('data-url');
+    var words = el.getAttribute('data-text') || '';
+    if (!url) { ui.clipNote = 'No recording for this request.'; toast(ui.clipNote); return; }
+    if (reviewAudio && ui.playingUrl === url && !reviewAudio.paused) {
+      reviewAudio.pause(); ui.playingUrl = null; render(); return;
+    }
+    if (reviewAudio) reviewAudio.pause();
+    reviewAudio = new Audio(url);
+    ui.playingUrl = url;
+    ui.clipNote = '';
+    render();
+    reviewAudio.play().then(function () {
+      reviewAudio.onended = function () { ui.playingUrl = null; if (ui.view === 'review') render(); };
+    }).catch(function () {
+      ui.playingUrl = null;
+      if (window.speechSynthesis && words) {
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance(words));
+        ui.clipNote = 'The recording would not play, so the words are being read aloud.';
+      } else ui.clipNote = 'This clip could not be played.';
+      toast(ui.clipNote);
+    });
+  }
+  function reviewNext(id) {
+    var items = (ui.review && ui.review.items) || [];
+    var i = items.findIndex(function (x) { return x.id === id; });
+    var n = items[i + 1] || items[i - 1];
+    return n && n.id !== id ? n.id : null;
+  }
+  function afterReview(id) {
+    ui.reviewId = reviewNext(id);
+    ui.reviewChecks = ui.reviewId ? [ui.reviewId] : [];
+    return refresh();
+  }
+  function reviewRecat(id) {
+    var topic = document.getElementById('robj');
+    var ward = document.getElementById('rward');
+    api('/api/admin/requests/' + id + '/recategorise', { body: { object: topic ? topic.value : '', ward: ward ? Number(ward.value) : null } }).then(function () {
+      toast('Category saved. It is marked reviewed and the counts moved with it.');
+      return afterReview(id);
+    }).catch(function (e) { var m = friendly(e); if (m) toast(m); });
+  }
+  function reviewMerge(id, into) {
+    api('/api/admin/requests/' + id + '/merge', { body: { groupId: into } }).then(function (r) {
+      ui.undo = r.undo || null;
+      toast('Merged. The group now has ' + (r.people || 0) + ' people. That person still counts once.', r.undo);
+      return afterReview(id);
+    }).catch(function (e) { var m = friendly(e); if (m) toast(m); });
+  }
+  function reviewUndo() {
+    var undo = ui.undo || ui.toastUndo;
+    if (!undo) return;
+    api('/api/admin/requests/' + undo.requestId + '/restore', { body: { groupId: undo.groupId, review: undo.review } }).then(function () {
+      ui.undo = null; ui.toastUndo = null;
+      toast('Merge undone. The request is back in the queue.');
+      ui.reviewTab = 'needs'; ui.reviewId = undo.requestId; ui.reviewChecks = [undo.requestId];
+      return refresh();
+    }).catch(function (e) { var m = friendly(e); if (m) toast(m); });
+  }
+  function reviewCall(id, action, body, message) {
+    api('/api/admin/requests/' + id + '/' + action, { body: body || {} }).then(function () {
+      toast(message);
+      return afterReview(id);
+    }).catch(function (e) { var m = friendly(e); if (m) toast(m); });
+  }
+  function reviewModerate(ids, action) {
+    if (!ids.length) return;
+    var reason = '';
+    if (action === 'flag') {
+      reason = window.prompt('Why flag this? Leave it blank to flag without a note.', '');
+      if (reason === null) return;
+    }
+    var messages = { approve: 'Marked reviewed.', flag: 'Flagged.', hide: 'Clip hidden from the shared list.' };
+    var chain = Promise.resolve();
+    ids.forEach(function (id) {
+      chain = chain.then(function () { return api('/api/admin/requests/' + id + '/' + action, { body: { reason: reason } }); });
+    });
+    chain.then(function () { toast(messages[action] || 'Saved.'); return afterReview(ids[0]); }).catch(function (e) { var m = friendly(e); if (m) toast(m); });
+  }
   document.addEventListener('keydown', function (e) {
     if (S.authed) {
-      if (e.key === '/' && document.activeElement && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+      var typing = document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'SELECT');
+      if (e.key === '/' && !typing) {
         var q = document.getElementById('q'); if (q) { e.preventDefault(); q.focus(); }
+      }
+      if (ui.view === 'review' && !typing) {
+        var items = (ui.review && ui.review.items) || [];
+        var idx = items.findIndex(function (x) { return x.id === ui.reviewId; });
+        if (e.key === 'j' || e.key === 'ArrowDown') { e.preventDefault(); if (items[idx + 1]) { ui.reviewId = items[idx + 1].id; ui.reviewChecks = [ui.reviewId]; render(); } }
+        else if (e.key === 'k' || e.key === 'ArrowUp') { e.preventDefault(); if (items[idx - 1]) { ui.reviewId = items[idx - 1].id; ui.reviewChecks = [ui.reviewId]; render(); } }
+        else if (e.key === 'r' && ui.reviewId) { e.preventDefault(); reviewModerate([ui.reviewId], 'approve'); }
+        else if (e.key === 'f' && ui.reviewId) { e.preventDefault(); reviewModerate([ui.reviewId], 'flag'); }
       }
       return;
     }
