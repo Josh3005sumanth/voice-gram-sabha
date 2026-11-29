@@ -155,12 +155,13 @@
     Promise.all([metaP, A.setLang(lang)]).then(function () {
       clearTimeout(slow);
       show('start', {}, { noHash: true });
+      if (A.warm) A.warm();
     });
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       navigator.serviceWorker.register('/sw.js').catch(function () { /* ignore */ });
     }
   }
   // Test hooks for the end-to-end suite (read-only views of state).
-  window.__vgs = { state: function () { return S; }, audio: A, screen: function () { return cur.name; }, flush: flushOutbox, draft: function () { return draft; } };
+  window.__vgs = { state: function () { return S; }, audio: A, screen: function () { return cur.name; }, flush: flushOutbox, draft: function () { return draft; }, go: show };
   boot();
 })();

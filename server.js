@@ -6,7 +6,24 @@
  *   /admin  panchayat console (demo PIN 1234)   /demo  guided walkthrough
  */
 const http = require('http');
+const fs = require('fs');
 const path = require('path');
+
+// Optional .env next to the app. Real environment variables win. Placeholders are ignored later.
+(function loadEnv(file) {
+  try {
+    if (!fs.existsSync(file)) return;
+    for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+      const t = line.trim();
+      if (!t || t.startsWith('#')) continue;
+      const i = t.indexOf('=');
+      if (i < 1) continue;
+      const k = t.slice(0, i).trim();
+      if (process.env[k] != null && process.env[k] !== '') continue;
+      process.env[k] = t.slice(i + 1).trim().replace(/^['"]|['"]$/g, '');
+    }
+  } catch { /* a missing or unreadable .env just means defaults */ }
+}(path.join(__dirname, '.env')));
 const { Router, send, readJson, serveStatic } = require('./src/http');
 const { Store } = require('./src/store');
 const { seed } = require('./src/seed');
@@ -33,7 +50,7 @@ const svc = createService(store);
 const router = new Router();
 register(router, { store, svc, startedAt, reseed: () => { const r = seed(store); store.data.schema = SCHEMA; store.flush(); return r; } });
 
-const PAGES = { '/': 'landing.html', '/app': 'app.html', '/admin': 'admin.html', '/demo': 'demo.html' };
+const PAGES = { '/': 'landing.html', '/app': 'app.html', '/admin': 'admin.html', '/demo': 'demo.html', '/ivr': 'ivr.html' };
 const SECURITY = {
   'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'microphone=(self), camera=(), geolocation=()',

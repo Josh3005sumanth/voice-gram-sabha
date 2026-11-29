@@ -106,7 +106,9 @@
       startTimer = setTimeout(function () { if (!started) finish(false); }, 4000);
       var watch = setInterval(function () {
         if (done) return clearInterval(watch);
-        if (my !== token) { clearInterval(watch); try { el.pause(); } catch (e) { /* ignore */ } finish(true); }
+        // A newer play() owns the element now. Do not pause it: stop() already did,
+        // and pausing here was cutting off the next prompt a moment after it started.
+        if (my !== token) { clearInterval(watch); finish(true); }
       }, 120);
     });
   }
@@ -127,7 +129,7 @@
       u.onerror = function () { resolve(false); };
       ss.cancel(); ss.speak(u);
       setTimeout(function () { if (!started) { ss.cancel(); resolve(false); } }, 2500);
-      var watch = setInterval(function () { if (my !== token) { clearInterval(watch); ss.cancel(); resolve(true); } }, 150);
+      var watch = setInterval(function () { if (my !== token) { clearInterval(watch); resolve(true); } }, 150);
     });
   }
 
@@ -213,10 +215,21 @@
   function prefetch(ids) {
     (ids || []).forEach(function (id) { if (typeof id === 'string') fetch(clipUrl(id)).catch(function () { /* ignore */ }); });
   }
+  /** Cache the whole prompt pack in the background (service worker + HTTP cache). */
+  function warm() {
+    var ids = Object.keys(manifest[lang] || {});
+    var i = 0;
+    function next() {
+      if (i >= ids.length) return;
+      var id = ids[i++];
+      fetch(clipUrl(id)).catch(function () { /* ignore */ }).then(next);
+    }
+    for (var n = 0; n < 3; n++) next();
+  }
 
   root.VGSAudio = {
     unlock: unlock, isUnlocked: function () { return unlocked; }, setLang: setLang, getLang: function () { return lang; },
-    play: play, stop: stop, replay: replay, sfx: sfx, prefetch: prefetch, clipUrl: clipUrl, clipDur: clipDur,
+    play: play, stop: stop, replay: replay, sfx: sfx, prefetch: prefetch, warm: warm, clipUrl: clipUrl, clipDur: clipDur,
     playUrl: function (url, text) { return play([{ url: url, text: text }], { noReplay: true }); },
     on: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (x) { return x !== fn; }); }; },
     state: function () { return state; }, stats: function () { return stats; }, text: function (id) { return scripts[id] || ''; },

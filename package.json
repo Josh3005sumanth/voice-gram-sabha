@@ -10,6 +10,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "test": "node --test",
-    "reseed": "RESEED=true node server.js"
+    "reseed": "RESEED=true node server.js",
+    "reset": "node scripts/reset.js"
   }
 }

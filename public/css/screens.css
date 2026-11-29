@@ -55,7 +55,7 @@
 
 /* ---- 05-processing ---- */
 [data-s="05"] .spin {position: absolute; inset: 0; animation: rot 1.1s linear infinite;}
-[data-s="05"] @keyframes rot {to { transform: rotate(360deg);}
+@keyframes rot { to { transform: rotate(360deg); } }
 [data-s="05"] .steps {display: flex; justify-content: center; align-items: flex-start; gap: 0; padding: 0 24px;}
 [data-s="05"] .st {width: 92px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;}
 [data-s="05"] .st .c {width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--cream-50); color: var(--ink-300); box-shadow: inset 0 0 0 2px var(--cream-300);}

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#B8431F">
+<title>Lakshmi's story · Voice Gram Sabha</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/components.css">
+<link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+<div class="story">
+  <div class="story__bar"><a href="/"><img src="/img/lockup-horizontal.svg" alt="Voice Gram Sabha"></a><span style="flex:1"></span><a class="btn btn--s" href="/app" style="height:40px">Villager app</a><a class="btn btn--p" href="/admin" style="height:40px">Console · PIN 1234</a></div>
+  <div class="story__wrap">
+    <div class="kick" style="color:var(--terracotta-700);font:600 13px/1 var(--font-text);letter-spacing:.08em;text-transform:uppercase">Guided demo · sample data</div>
+    <h1>Lakshmi speaks. The Gram Sabha hears her.</h1>
+    <p style="font:400 18px/1.6 var(--font-text);color:var(--ink-600);max-width:640px">Kondapur, Siddipet. Lakshmi is 58, Ward 3, and does not read. Her handpump request is already number 12 in the sample. This walkthrough resets that sample, then runs the same loop a new neighbour would: speak, get a number, land on the ranked agenda, and hear the decision.</p>
+    <div class="row">
+      <button class="btn btn--p" id="play" type="button">Play the story</button>
+      <button class="btn btn--s" id="reset" type="button">Reset sample data</button>
+      <a class="btn btn--s" href="/ivr">Missed-call keypad</a>
+    </div>
+    <div id="steps" style="margin-top:22px"></div>
+  </div>
+</div>
+<script src="/js/demo.js"></script>
+</body>
+</html>

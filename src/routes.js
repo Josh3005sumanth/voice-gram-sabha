@@ -12,12 +12,14 @@ const ai = require('./ai');
 const catalog = require('../shared/catalog');
 const { createTts } = require('./tts');
 const { version, build } = require('./version');
+const { createIvr } = require('./ivr');
 
 const ROOT = path.join(__dirname, '..');
 const audioManifest = () => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'audio', 'manifest.json'), 'utf8')); } catch { return { langs: {} }; } };
 
 function register(router, { store, svc, reseed, startedAt }) {
   const tts = createTts(store);
+  const ivr = createIvr(svc);
   const sessions = new Map(); // official session token -> {role, name, exp}
   const pinFails = new Map(); // ip -> {n, until}
   const PIN = () => String(process.env.ADMIN_PIN || '1234');
@@ -128,6 +130,8 @@ function register(router, { store, svc, reseed, startedAt }) {
   router.post('/api/admin/logout', (req, res) => { sessions.delete(req.headers['x-session'] || ''); send(res, 200, { ok: true }); });
   router.get('/api/admin/rev', (req, res) => { official(req); send(res, 200, { rev: store.data.rev }); });
   router.get('/api/admin/summary', (req, res) => { official(req); send(res, 200, svc.summary()); });
+  router.get('/api/admin/updates', (req, res) => { official(req); send(res, 200, { updates: svc.recentUpdates() }); });
+  router.get('/api/admin/impact', (req, res) => { official(req); send(res, 200, svc.summary()); });
   router.get('/api/admin/groups', (req, res, { query }) => {
     official(req);
     send(res, 200, { groups: svc.ranked({ ward: query.get('ward'), topic: query.get('topic'), status: query.get('status') || 'open', q: query.get('q') }), rev: store.data.rev });
@@ -150,6 +154,10 @@ function register(router, { store, svc, reseed, startedAt }) {
     send(res, 200, svc.exportCsv(), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="kondapur-requests.csv"' });
   });
   router.get('/api/admin/audit', (req, res) => { official(req, ['secretary']); send(res, 200, { audit: store.data.audit.slice(-100).reverse() }); });
+
+  /* ---------- missed-call / IVR simulator (F5). No telephony vendor in R1. ---------- */
+  router.post('/api/ivr/webhook/missed-call', (req, res, { body }) => send(res, 200, ivr.missed(body)));
+  router.post('/api/ivr/webhook/flow', async (req, res, { body }) => send(res, 200, await ivr.flow(body)));
 
   /* ---------- demo ---------- */
   router.post('/api/demo/reset', (req, res) => {

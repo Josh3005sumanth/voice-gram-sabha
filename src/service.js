@@ -402,14 +402,14 @@ function createService(store) {
     return { meeting: D().gp.nextMeeting, items, decided: items.filter((g) => !OPEN.includes(g.status) || g.decision).length };
   }
 
-  function decide(id, { decision, note }, actor) {
+  function decide(id, { decision, note, workDate }, actor) {
     const g = store.get('groups', id);
     if (!g) throw err(404, 'NOT_FOUND');
     const template = DECISION_STATUS[decision];
     if (!template) throw err(400, 'BAD_DECISION');
-    g.decision = { value: decision, note: note || '', at: nowIso(), by: actor };
+    g.decision = { value: decision, note: note || '', workDate: workDate || null, at: nowIso(), by: actor };
     store.audit(actor, 'decision', 'group', g.id, { decision });
-    const u = publishUpdate(g.id, { template, note }, actor);
+    const u = publishUpdate(g.id, { template, note, workDate }, actor);
     return { group: groupView(g), update: u };
   }
 
@@ -612,6 +612,14 @@ function createService(store) {
     };
   }
 
+  function recentUpdates(limit = 30) {
+    return [...D().updates].sort((a, b) => (a.ts < b.ts ? 1 : -1)).slice(0, limit).map((u) => {
+      const g = store.get('groups', u.groupId);
+      const view = updateView(u, 'en');
+      return { ...view, groupTitle: g ? g.title : null, ward: g ? g.ward : null, object: g ? g.object : null, icon: g ? (OBJECTS[g.object] || OBJECTS.other).icon : 'megaphone' };
+    });
+  }
+
   function exportCsv() {
     const esc = (s) => `"${String(s == null ? '' : s).replace(/"/g, '""')}"`;
     const rows = [['request_no', 'date', 'ward', 'topic', 'object', 'urgency', 'group', 'group_status', 'language', 'channel', 'transcript', 'translation', 'confidence', 'stt_engine']];
@@ -638,7 +646,7 @@ function createService(store) {
     registerVillager, villagerByToken, publicVillager, recordConsent, declined, hasConsent,
     createDraft, confirm, discard, setPicture, requestView, myRequests, openNeeds, vote, deleteMe, markHeard,
     ranked, groupView, groupDetail, addToAgenda, removeFromAgenda, agenda, decide, previewUpdate, publishUpdate,
-    reviewQueue, recategorise, mergeRequest, splitRequest, mergeGroups, moderate, summary, exportCsv, logEvent, audienceOf,
+    reviewQueue, recategorise, mergeRequest, splitRequest, mergeGroups, moderate, summary, recentUpdates, exportCsv, logEvent, audienceOf,
     _phone: { phoneHash, encPhone, decPhone, maskPhone },
   };
 }
