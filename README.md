@@ -1,10 +1,22 @@
 # Voice Gram Sabha
 
-**Live:** [https://voice-gram-sabha-v2.onrender.com](https://voice-gram-sabha-v2.onrender.com) — this becomes the main URL after the branch merges.
+Villagers speak a need in Telugu, Hindi, or English. The sarpanch gets one ranked list, and everyone hears the decision back.
 
-**Demo video:** &lt;YouTube link coming&gt;
+**Live:** [https://voice-gram-sabha-v2.onrender.com](https://voice-gram-sabha-v2.onrender.com)
+
+**Demo video:** `<YouTube link coming>`
 
 **Pitch deck:** [docs/pitch/Voice-Gram-Sabha-Pitch.pdf](docs/pitch/Voice-Gram-Sabha-Pitch.pdf)
+
+**Demo logins**
+
+| Who | Where | Sign in |
+|---|---|---|
+| Lakshmi, Ward 3 | [/app](https://voice-gram-sabha-v2.onrender.com/app) | Phone **9876500012**. The 6-digit code is on the screen. |
+| Sarpanch Padma | [/admin](https://voice-gram-sabha-v2.onrender.com/admin) | **padma** / **padma-demo** (or tap Fill sarpanch) |
+| Secretary Anil | [/admin](https://voice-gram-sabha-v2.onrender.com/admin) | **anil** / **anil-demo** |
+
+App version **2.15.0**. No API keys. `docker compose up` serves port 3000.
 
 ### 60-second judge path
 
@@ -89,7 +101,7 @@ Urgency is the median of the people in the group (low 1, medium 1.5, high 2), un
 
 From the same console: open a group and play the clips people agreed to share, build the agenda, run meeting mode on a projector, record a decision, and post the spoken update. The secretary can recategorise, merge, split, and export a CSV with no phone numbers.
 
-The gear opens Settings. It stores the panchayat profile, languages and voice, ranking weights, verification, notifications, staff, appearance, and a demo reset. Ranking weights are sarpanch-only. Adding a staff account is secretary-only. Theme, text size, voice speed, and auto-verify apply as soon as they are saved. The villager app has its own Settings, from the profile icon, for language, text size, voice speed, spoken updates, ward, and sign-out.
+The gear opens Settings. It stores the panchayat profile, languages and voice, ranking weights, verification, notifications, staff, appearance, and a demo reset. Ranking weights are sarpanch-only. A secretary can add another secretary. Only the sarpanch can add a sarpanch. Theme, text size, voice speed, and auto-verify apply as soon as they are saved. The villager app has its own Settings, from the profile icon, for language, text size, voice speed, spoken updates, ward, and sign-out.
 
 ## How it is built
 
@@ -104,12 +116,12 @@ src/ivr.js         Keypad state machine (no telephone vendor in this release).
 shared/catalog.js  Topics, prompts and UI strings in te / hi / en.
 public/audio       322 recordings per language, plus beeps and a chime.
 public/js          Villager app, console, recorder, playback, offline outbox.
-design/ui          Approved screens. public/css is generated from them.
+design/ui          Approved screens the CSS was first drawn from.
 ```
 
 Tickets and accounts are a JSON file in `data/` (Docker volume `vgs-data`), so a container restart keeps them. The Render free tier disk is ephemeral: a new deploy or a spin-down starts again from the Kondapur sample.
 
-Staff sign in with a username and a scrypt password. The seeded accounts are `padma` / `padma-demo` (sarpanch) and `anil` / `anil-demo` (secretary). Both can review the queue and move a need along the legal steps. Only the sarpanch records the Gram Sabha decision, changes ranking weights, resets the sample, and signs every staff session out. Only the secretary exports the request CSV and adds a staff account. Villagers sign in with a phone number and a one-time code. Both sessions are httpOnly cookies.
+Staff sign in with a username and a scrypt password. The seeded accounts are `padma` / `padma-demo` (sarpanch) and `anil` / `anil-demo` (secretary). Both can review the queue and move a need along the legal steps. Only the sarpanch records the Gram Sabha decision, rejects a need, changes ranking weights, resets the sample, signs every staff session out, and adds another sarpanch. Only the secretary exports the full phone CSV. A secretary can add another secretary, not a sarpanch. Villagers sign in with a phone number and a one-time code. Both sessions are httpOnly cookies.
 
 **Ward roll.** Kondapur ships with the anonymous sample plus 40 named residents (Saritha, Venkatesh, Padmavathi, Srinivas, and others), ten in each ward. Most are verified. Six are waiting on the secretary and two were rejected with a reason. A few of them raised the leaking street tap in Ward 1 and voted on it. The handpump score stays 68.4. Phones for these people are in the `98000021xx` demo range. Lakshmi remains `9876500012`. The roll stores name, phone, ward, voter ID or house number, and only the last 4 digits of Aadhaar. Staff upload a CSV from the Users page (a template is on that page) or add a row. On sign-in the phone and ward are matched to the roll:
 
@@ -133,7 +145,7 @@ Product writing, including the acceptance tests this rebuild was checked against
 - [docs/product/05-ux-and-voice-spec.md](docs/product/05-ux-and-voice-spec.md)
 - [docs/product/06-technical-spec.md](docs/product/06-technical-spec.md)
 - [docs/product/03-user-journey-maps.md](docs/product/03-user-journey-maps.md)
-- [docs/QA.md](docs/QA.md) — pass / fail for the 33-row checklist
+- [docs/QA.md](docs/QA.md) — pass / fail against the product checklist
 
 The approved screens are in [design/ui](design/ui). Brand marks are in [brand](brand) and copied into `public/img` for the favicon, PWA and headers.
 
