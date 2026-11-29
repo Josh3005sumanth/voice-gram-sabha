@@ -255,9 +255,12 @@ body[data-app="admin"] { overflow-x: clip; }
   body[data-app="admin"][data-s="13"] .grid,
   body[data-app="admin"][data-s="16"] .cols,
   body[data-app="admin"] .users-grid { grid-template-columns: minmax(0, 1fr); }
-  body[data-app="admin"] .d-pagehead { flex-wrap: wrap; align-items: flex-start; }
+  body[data-app="admin"] .d-pagehead { flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+  body[data-app="admin"] .d-pagehead > div:first-child { flex: 1 0 100%; width: 100%; max-width: 100%; }
+  body[data-app="admin"] .d-pagehead p { max-width: none; white-space: normal; }
   body[data-app="admin"] .d-pagehead .sp { display: none; }
-  body[data-app="admin"] .d-pagehead .d-btn { min-height: 44px; }
+  body[data-app="admin"] .d-pagehead .d-btn,
+  body[data-app="admin"] .d-pagehead .d-chip { min-height: 44px; }
   body[data-app="admin"][data-s="13"] .filters,
   body[data-app="admin"][data-s="19"] .filters { flex-wrap: wrap; }
   body[data-app="admin"][data-s="13"] .wards,
@@ -453,6 +456,7 @@ html[data-theme="dark"][data-contrast="high"] { --ink-900: #fff; --select-bg: #f
 .roll-field > span { font: 600 13px/1.2 var(--font-display); color: var(--ink-800); }
 .roll-field input, .roll-field select { height: 44px; border: 0; border-radius: 12px; background: var(--field-bg); box-shadow: inset 0 0 0 1px var(--line-strong); padding: 0 12px; font: 500 15px/1 var(--font-text); color: var(--ink-900); width: 100%; box-sizing: border-box; }
 input::placeholder, textarea::placeholder { color: var(--ink-500); opacity: 1; }
+select, option { background-color: var(--field-bg); color: var(--ink-900); }
 .roll-field small { font: 500 12px/1.4 var(--font-text); color: var(--ink-500); }
 .roll-err { min-height: 0; font: 600 12px/1.3 var(--font-text); color: var(--no-700); font-style: normal; }
 .roll-err:empty { display: none; }

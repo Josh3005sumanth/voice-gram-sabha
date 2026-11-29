@@ -163,7 +163,7 @@ svg { display: block; flex-shrink: 0; }
 .d-main { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
 .d-top { height: 64px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; padding: 0 32px; border-bottom: 1px solid var(--line); background: var(--topbar); color: var(--ink-800); }
 .d-search { flex: 0 0 340px; height: 40px; border-radius: var(--r-sm); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); display: flex; align-items: center; gap: 10px; padding: 0 12px; color: var(--ink-500); font-size: 14px; }
-.d-search kbd { margin-left: auto; font: 500 11px/1 var(--font-text); padding: 4px 6px; border-radius: 4px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink-500); }
+.d-search kbd { margin-left: auto; font: 500 11px/1 var(--font-text); padding: 4px 6px; border-radius: 4px; background: var(--cream-200); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink-800); }
 .d-seg { display: inline-flex; padding: 3px; border-radius: var(--r-sm); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .d-seg button { height: 32px; padding: 0 12px; border-radius: 7px; font: 600 13px/1 var(--font-text); background: transparent; color: var(--ink-700); }
 .d-seg button.on { background: var(--select-bg); color: var(--select-fg); }
@@ -210,7 +210,10 @@ svg { display: block; flex-shrink: 0; }
 .d-chip--med { background: var(--warn-50); color: var(--warn-700); box-shadow: inset 0 0 0 1px var(--warn-100); }
 .d-chip--low { background: var(--info-50); color: var(--info-700); box-shadow: inset 0 0 0 1px var(--info-100); }
 .d-chip--ok { background: var(--ok-50); color: var(--ok-700); box-shadow: inset 0 0 0 1px var(--ok-100); }
-.d-chip--brand { background: var(--terracotta-50); color: var(--terracotta-700); box-shadow: inset 0 0 0 1px var(--terracotta-100); }
+.d-chip--no { background: var(--no-50); color: var(--no-700); box-shadow: inset 0 0 0 1px var(--no-100); }
+.d-chip--pending { background: var(--warn-50); color: var(--warn-700); box-shadow: inset 0 0 0 1px var(--warn-100); }
+.d-chip--none { background: var(--info-50); color: var(--info-700); box-shadow: inset 0 0 0 1px var(--info-100); }
+.d-chip--brand, .d-gp .d-chip--brand { background: #FDF1E9; color: #5E200C; box-shadow: inset 0 0 0 1px #F3CDB8; }
 .d-chip .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
 .d-filter { height: 36px; padding: 0 12px; border-radius: var(--r-sm); display: inline-flex; align-items: center; gap: 8px; font: 500 13px/1 var(--font-text); color: var(--ink-800); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); }

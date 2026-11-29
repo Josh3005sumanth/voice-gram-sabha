@@ -609,7 +609,8 @@
     var statuses = [['', 'All'], ['pending', 'Pending'], ['verified', 'Verified'], ['rejected', 'Rejected'], ['none', 'Not on roll']];
     var rows = (data.users || []).slice(0, 80).map(function (u) {
       var actions = u.verification === 'pending' ? '<button class="d-btn d-btn--sm d-btn--primary" data-act="approve" data-id="' + u.id + '">Approve</button><button class="d-btn d-btn--sm d-btn--secondary" data-act="reject" data-id="' + u.id + '">Reject</button>' : '';
-      return '<tr><td>' + esc(u.name) + '</td><td class="num">' + esc(u.phone) + '</td><td>W' + esc(u.ward || '–') + '</td><td><span class="d-chip' + (u.verification === 'verified' ? ' d-chip--ok' : u.verification === 'rejected' ? ' d-chip--no' : '') + '" data-testid="user-status">' + esc(u.verification) + '</span>' +
+      var pill = u.verification === 'verified' ? 'ok' : u.verification === 'rejected' ? 'no' : u.verification === 'pending' ? 'pending' : 'none';
+      return '<tr><td>' + esc(u.name) + '</td><td class="num">' + esc(u.phone) + '</td><td>W' + esc(u.ward || '–') + '</td><td><span class="d-chip d-chip--' + pill + '" data-testid="user-status">' + esc(u.verification || 'not on roll') + '</span>' +
         (u.verification === 'rejected' && u.verifyReason ? '<div class="meta">' + esc(u.verifyReason) + '</div>' : '') + '</td><td>' + ago(u.createdAt) + '</td><td>' + u.requests + '</td><td>' + u.votes + '</td><td>' + actions + '</td></tr>';
     }).join('') || '<tr><td colspan="8" style="padding:20px">No users match.</td></tr>';
     var audit = (data.audit || []).slice(0, 8).map(function (a) {

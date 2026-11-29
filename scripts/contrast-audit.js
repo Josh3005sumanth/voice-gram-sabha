@@ -52,7 +52,8 @@ function scan() {
       if (bg && bg.a >= 0.99) break;
       e = e.parentElement;
     }
-    let acc = { r: 28, g: 36, b: 32, a: 1 };
+    let acc = parse(getComputedStyle(document.body).backgroundColor) || { r: 255, g: 251, b: 245, a: 1 };
+    if (acc.a < 0.98) acc = over(acc, { r: 255, g: 251, b: 245, a: 1 });
     for (let i = layers.length - 1; i >= 0; i--) acc = over(layers[i], acc);
     return acc;
   }
@@ -80,7 +81,7 @@ function scan() {
     seen.add(key);
     const sample = el.textContent.trim().replace(/\s+/g, ' ').slice(0, 42);
     bad.push({ need, got: Math.round(got * 100) / 100, sample, cls: String(el.className || el.tagName).slice(0, 40) });
-    if (bad.length >= 8) break;
+    if (bad.length >= 40) break;
   }
   return bad;
 }
@@ -106,12 +107,11 @@ async function staff(page, view) {
   if (view === 'login') return;
   if (view === 'login' || view === 'dashboard') return;
   if (view === 'meeting') {
+    const side = page.locator('.d-side [data-v=meeting]');
     const btn = page.locator('button[data-v=meeting]').first();
-    if (!(await btn.isVisible())) {
-      await page.click('.d-menu');
-    }
-    if (await page.locator('button[data-v=meeting]').count()) await page.locator('button[data-v=meeting]').first().click();
-    else await page.locator('.d-side [data-v=meeting]').click();
+    if (await side.isVisible()) await side.click();
+    else if (await btn.count() && await btn.isVisible()) await btn.click();
+    else { await page.click('.d-menu'); await side.click(); }
     await page.waitForFunction(() => document.body.dataset.s === '15');
     return;
   }
@@ -155,8 +155,16 @@ async function villager(page, screen) {
   await page.waitForFunction((s) => document.body.dataset.screen === s, screen);
 }
 
+function loadPlaywright() {
+  const paths = [process.env.PLAYWRIGHT_PATH, 'playwright', '/tmp/pw/node_modules/playwright'].filter(Boolean);
+  for (const p of paths) {
+    try { return require(p); } catch (e) { /* try the next place */ }
+  }
+  throw new Error('playwright is not installed');
+}
+
 async function main() {
-  const { chromium } = require('/tmp/pw/node_modules/playwright');
+  const { chromium } = loadPlaywright();
   const server = await start();
   const failures = [];
   let checks = 0;
@@ -166,53 +174,72 @@ async function main() {
       'dark users': path.join(ROOT, 'docs/screenshots/users-phone-dark-412.png'),
       'light users': path.join(ROOT, 'docs/screenshots/users-phone-light-412.png'),
       'dark home': path.join(ROOT, 'docs/screenshots/villager-home-dark-412.png'),
+      appearance: path.join(ROOT, 'docs/screenshots/settings-appearance-412.png'),
     };
+    const counts = { light: 0, dark: 0 };
+    const widths = [412, 1280];
     for (const scheme of ['light', 'dark']) {
-      const ctx = await browser.newContext({
-        viewport: { width: 412, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2,
-        userAgent: UA, colorScheme: scheme,
-      });
-      const page = await ctx.newPage();
-      page.setDefaultTimeout(20000);
-      const jobs = [
-        ['landing', async () => page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'domcontentloaded' })],
-        ['admin login', () => staff(page, 'login')],
-        ['dashboard', () => staff(page, 'dashboard')],
-        ['users', () => staff(page, 'users')],
-        ['review', () => staff(page, 'review')],
-        ['meeting', () => staff(page, 'meeting')],
-        ['settings', () => staff(page, 'settings')],
-      ];
-      page.on('pageerror', (e) => console.log('pageerror', scheme, e.message));
-      for (const [name, go] of jobs) {
-        console.log('check', scheme, name);
-        await go();
-        const bad = await page.evaluate(scan);
-        checks += 1;
-        if (bad.length) failures.push(scheme + ' ' + name + ' ' + JSON.stringify(bad));
-        if (scheme === 'dark' && name === 'users') await page.screenshot({ path: shots['dark users'] });
-        if (scheme === 'light' && name === 'users') await page.screenshot({ path: shots['light users'] });
-      }
-      await ctx.close();
-      const vctx = await browser.newContext({
-        viewport: { width: 412, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2,
-        userAgent: UA, colorScheme: scheme,
-      });
-      const v = await vctx.newPage();
-      v.setDefaultTimeout(20000);
-      await villager(v, 'home');
-      for (const screen of ['home', 'needs', 'settings']) {
-        if (screen !== 'home') {
-          await v.evaluate((s) => window.__vgs.go(s), screen);
-          await v.waitForFunction((s) => document.body.dataset.screen === s, screen);
+      for (const width of widths) {
+        const phone = width < 700;
+        const ctx = await browser.newContext({
+          viewport: { width, height: phone ? 844 : 900 },
+          isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1,
+          userAgent: UA, colorScheme: scheme,
+        });
+        const page = await ctx.newPage();
+        page.setDefaultTimeout(20000);
+        const jobs = [
+          ['landing', async () => page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'domcontentloaded' })],
+          ['admin login', () => staff(page, 'login')],
+          ['dashboard', () => staff(page, 'dashboard')],
+          ['users', () => staff(page, 'users')],
+          ['review', () => staff(page, 'review')],
+          ['meeting', () => staff(page, 'meeting')],
+          ['settings', () => staff(page, 'settings')],
+        ];
+        page.on('pageerror', (e) => console.log('pageerror', scheme, width, e.message));
+        for (const [name, go] of jobs) {
+          console.log('check', scheme, width, name);
+          await go();
+          const bad = await page.evaluate(scan);
+          checks += 1;
+          counts[scheme] += bad.length;
+          if (bad.length) failures.push(scheme + ' ' + width + ' ' + name + ' ' + JSON.stringify(bad));
+          if (width === 412 && scheme === 'dark' && name === 'users') await page.screenshot({ path: shots['dark users'] });
+          if (width === 412 && scheme === 'light' && name === 'users') await page.screenshot({ path: shots['light users'] });
+          if (width === 412 && scheme === 'light' && name === 'settings') {
+            const details = page.locator('#set-appearance');
+            if (await details.evaluate((el) => el.tagName === 'DETAILS' && !el.open).catch(() => false)) {
+              await details.locator('summary').click();
+            }
+            await details.scrollIntoViewIfNeeded();
+            await page.screenshot({ path: shots.appearance });
+          }
         }
-        const bad = await v.evaluate(scan);
-        checks += 1;
-        if (bad.length) failures.push(scheme + ' villager ' + screen + ' ' + JSON.stringify(bad));
-        if (scheme === 'dark' && screen === 'home') await v.screenshot({ path: shots['dark home'] });
+        await ctx.close();
+        const vctx = await browser.newContext({
+          viewport: { width, height: phone ? 844 : 900 },
+          isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1,
+          userAgent: UA, colorScheme: scheme,
+        });
+        const v = await vctx.newPage();
+        v.setDefaultTimeout(20000);
+        await villager(v, 'home');
+        for (const screen of ['home', 'needs', 'settings']) {
+          if (screen !== 'home') {
+            await v.evaluate((s) => window.__vgs.go(s), screen);
+            await v.waitForFunction((s) => document.body.dataset.screen === s, screen);
+          }
+          const bad = await v.evaluate(scan);
+          checks += 1;
+          counts[scheme] += bad.length;
+          if (bad.length) failures.push(scheme + ' ' + width + ' villager ' + screen + ' ' + JSON.stringify(bad));
+          if (width === 412 && scheme === 'dark' && screen === 'home') await v.screenshot({ path: shots['dark home'] });
+        }
+        await vctx.close();
       }
-      await vctx.close();
     }
+    console.log('violations light', counts.light, 'dark', counts.dark);
     let forced = 'skipped';
     try {
       const forcedBrowser = await chromium.launch({
