@@ -1,0 +1,92 @@
+<!-- Secretary review queue | d -->
+<style>
+.tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+.tabs a { padding: 0 2px 12px; font: 600 14px/1 var(--font-text); color: var(--ink-500); text-decoration: none; display: inline-flex; gap: 8px; align-items: center; }
+.tabs a.on { color: var(--ink-900); box-shadow: inset 0 -2px 0 var(--terracotta-600); }
+.tabs a span { min-width: 22px; height: 20px; border-radius: 10px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line-strong); font: 600 11px/20px var(--font-text); text-align: center; padding: 0 6px; color: var(--ink-700); }
+.tabs a.on span { background: var(--terracotta-600); color: #fff; box-shadow: none; }
+.cols { display: grid; grid-template-columns: 1fr 470px; gap: 20px; }
+.q { display: flex; flex-direction: column; overflow: hidden; }
+.qi { display: grid; grid-template-columns: 20px 36px 1fr 150px; gap: 14px; align-items: start; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.qi:last-child { border-bottom: 0; }
+.qi.sel { background: #FFFBF5; box-shadow: inset 3px 0 0 var(--terracotta-600); }
+.cb { width: 18px; height: 18px; border-radius: 5px; box-shadow: inset 0 0 0 1.5px var(--line-strong); background: #fff; margin-top: 9px; }
+.cb.on { background: var(--ink-900); box-shadow: none; display: grid; place-items: center; color: #fff; }
+.qi .tx { min-width: 0; }
+.qi .tx .m { font: 500 12px/1 var(--font-text); color: var(--ink-500); display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+.qi .tx .m b { color: var(--ink-900); font-weight: 600; }
+.qi .tx p { margin: 0; font: 500 14px/1.5 var(--font-te); color: var(--ink-900); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qi .tx p.en { font: 400 13px/1.45 var(--font-text); color: var(--ink-600); }
+.conf { font: 500 12px/1 var(--font-text); color: var(--ink-600); }
+.conf .top { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.conf .top b { font-family: var(--font-num); font-weight: 600; }
+.conf .d-bar { height: 5px; }
+.conf .sug { margin-top: 8px; display: flex; gap: 4px; flex-wrap: wrap; }
+.panel { display: flex; flex-direction: column; overflow: hidden; }
+.panel__hd { padding: 16px 20px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
+.panel__hd b { font: 600 15px/1.2 var(--font-display); }
+.sec { padding: 14px 20px; border-bottom: 1px solid var(--line); }
+.sec h4 { margin: 0 0 10px; font: 600 11px/1 var(--font-text); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-500); display: flex; justify-content: space-between; }
+.cand { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+.cand .ico { width: 30px; height: 30px; border-radius: 8px; }
+.cand b { font: 600 13px/1.2 var(--font-text); flex: 1; }
+.cand .bar { width: 90px; }
+.cand .pct { font: 600 12px/1 var(--font-num); width: 36px; text-align: right; color: var(--ink-700); }
+.sel2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dd { height: 40px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line-strong); background: #fff; display: flex; align-items: center; gap: 8px; padding: 0 12px; font: 500 13px/1 var(--font-text); }
+.dd small { color: var(--ink-500); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.dd span:last-child { margin-left: auto; color: var(--ink-500); }
+.mg { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); margin-bottom: 8px; }
+.mg.best { box-shadow: inset 0 0 0 1.5px var(--info-600); background: var(--info-50); }
+.mg .ico { width: 34px; height: 34px; border-radius: 9px; }
+.mg div b { display: block; font: 600 13px/1.3 var(--font-text); }
+.mg div span { font: 500 12px/1.3 var(--font-text); color: var(--ink-500); }
+.foot { margin-top: auto; padding: 14px 20px; display: flex; gap: 8px; align-items: center; border-top: 1px solid var(--line); background: #FFFCF7; }
+kbd { font: 600 11px/1 var(--font-text); padding: 3px 6px; border-radius: 4px; background: rgba(255,255,255,.2); }
+</style>
+<div class="d-app">
+  {{>side:review:anil}}
+  <main class="d-main">
+    {{>top}}
+    <div class="d-content">
+      <div class="d-pagehead" style="margin-bottom:14px"><div><h1>Review queue</h1><p>Check what the AI wasn't sure about. Villagers are never told they were flagged.</p></div><span class="sp"></span>
+        <button class="d-btn d-btn--secondary">{{i:git-merge:16:2.2}}Merge selected · 2</button><button class="d-btn d-btn--secondary">{{i:download:16:2.2}}Export CSV</button></div>
+      <div class="tabs"><a class="on" href="#">Needs review <span>6</span></a><a href="#">Low confidence <span>4</span></a><a href="#">Flagged <span>1</span></a><a href="#">Reviewed today <span>11</span></a></div>
+      <div class="cols">
+        <section class="d-card q">
+          <div class="qi sel"><span class="cb on">{{i:check:12:3}}</span><button class="d-play">{{i:play:15:2.6}}</button>
+            <div class="tx"><div class="m"><b>Request 31</b>· Telugu · App · 8 min ago</div><p>బడి దగ్గర నీళ్లు నిలుస్తున్నాయి, దోమలు ఎక్కువైనాయి</p><p class="en">Water is standing near the school, mosquitoes have increased.</p></div>
+            <div class="conf"><div class="top">Confidence<b style="color:var(--warn-700)">48%</b></div><div class="d-bar"><i style="width:48%;background:var(--warn-500)"></i></div><div class="sug"><span class="d-chip">Drainage?</span><span class="d-chip">W1?</span></div></div></div>
+          <div class="qi"><span class="cb on">{{i:check:12:3}}</span><button class="d-play d-play--ghost">{{i:play:15:2.6}}</button>
+            <div class="tx"><div class="m"><b>Request 30</b>· Telugu · Missed call · 22 min ago</div><p>స్కూల్ పక్కన మురుగు నీరు నిలిచిపోయింది</p><p class="en">Sewage water has collected next to the school.</p></div>
+            <div class="conf"><div class="top">Confidence<b style="color:var(--warn-700)">57%</b></div><div class="d-bar"><i style="width:57%;background:var(--warn-500)"></i></div><div class="sug"><span class="d-chip">Drainage</span><span class="d-chip">W1</span></div></div></div>
+          <div class="qi"><span class="cb"></span><button class="d-play d-play--ghost">{{i:play:15:2.6}}</button>
+            <div class="tx"><div class="m"><b>Request 29</b>· Hindi · App · 1 h ago</div><p style="font-family:'Noto Sans Devanagari'">राशन की दुकान हफ्ते में सिर्फ एक दिन खुलती है</p><p class="en">The ration shop opens only one day a week.</p></div>
+            <div class="conf"><div class="top">Confidence<b style="color:var(--warn-700)">62%</b></div><div class="d-bar"><i style="width:62%;background:var(--warn-500)"></i></div><div class="sug"><span class="d-chip">Ration</span><span class="d-chip">Ward ?</span></div></div></div>
+          <div class="qi"><span class="cb"></span><button class="d-play d-play--ghost">{{i:play:15:2.6}}</button>
+            <div class="tx"><div class="m"><b>Request 28</b>· Telugu · Missed call · 2 h ago</div><p style="color:var(--ink-500);font-family:var(--font-text);font-style:italic">Couldn't transcribe: loud background noise</p><p class="en">Listen and tag by hand. The voice is kept as the record.</p></div>
+            <div class="conf"><div class="top">Confidence<b style="color:var(--no-600)">12%</b></div><div class="d-bar"><i style="width:12%;background:var(--no-600)"></i></div><div class="sug"><span class="d-chip">Listen</span></div></div></div>
+          <div class="qi"><span class="cb"></span><button class="d-play d-play--ghost">{{i:play:15:2.6}}</button>
+            <div class="tx"><div class="m"><b>Request 26</b>· Telugu · App · 3 h ago</div><p>రోడ్డు మీద గుంతలు, బైక్ మీద వెళ్లలేకపోతున్నాం</p><p class="en">Potholes on the road, we can't go by bike.</p></div>
+            <div class="conf"><div class="top">Confidence<b style="color:var(--ok-700)">71%</b></div><div class="d-bar"><i style="width:71%;background:var(--ok-600)"></i></div><div class="sug"><span class="d-chip">Roads</span><span class="d-chip">W4</span></div></div></div>
+          <div class="qi"><span class="cb"></span><span style="width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--no-50);color:var(--no-600)">{{i:flag:15:2.4}}</span>
+            <div class="tx"><div class="m"><b>Request 24</b>· Telugu · App · 5 h ago</div><p style="color:var(--ink-500);font-family:var(--font-text)">Clip hidden automatically: names a person</p><p class="en">Possible personal attack. Review before anyone hears it.</p></div>
+            <div class="conf"><div class="top">Flagged<b style="color:var(--no-600)">Abuse?</b></div><div class="d-bar"><i style="width:100%;background:var(--no-100)"></i></div><div class="sug"><span class="d-chip d-chip--high">Moderate</span></div></div></div>
+        </section>
+        <section class="d-card panel">
+          <div class="panel__hd"><b>Request 31</b><span class="d-chip d-chip--med"><span class="dot"></span>Low confidence</span><span style="flex:1"></span><span style="font:500 12px/1 var(--font-text);color:var(--ink-500)">1 of 6</span><button class="d-btn d-btn--ghost d-btn--sm" style="padding:0 6px">{{i:chevron-left:16:2.2}}</button><button class="d-btn d-btn--ghost d-btn--sm" style="padding:0 6px">{{i:chevron-right:16:2.2}}</button></div>
+          <div class="sec"><div class="d-player"><button class="d-play">{{i:pause:15:2.6}}</button><span class="d-wave">{{wave:71:64:5:26:22}}</span><time class="num" style="min-width:auto">0:04 / 0:11</time></div></div>
+          <div class="sec"><h4>AI suggestion <span style="text-transform:none;letter-spacing:0;font-weight:500">Not sure between two topics</span></h4>
+            <div class="cand"><span class="ico ico--sanit">{{i:drain:16:2}}</span><b>Sanitation · drainage</b><span class="bar d-bar"><i style="width:48%;background:var(--warn-500)"></i></span><span class="pct">48%</span></div>
+            <div class="cand"><span class="ico ico--health">{{i:heart-pulse:16:2}}</span><b>Health · mosquitoes</b><span class="bar d-bar"><i style="width:31%;background:var(--ink-300)"></i></span><span class="pct">31%</span></div>
+            <div class="sel2" style="margin-top:10px"><div class="dd"><small>Topic</small>Sanitation · drain<span>{{i:chevron-down:14:2.2}}</span></div><div class="dd"><small>Ward</small>Ward 1 · school<span>{{i:chevron-down:14:2.2}}</span></div></div></div>
+          <div class="sec" style="border-bottom:0"><h4>Merge into a group <span style="text-transform:none;letter-spacing:0;font-weight:500">One person still counts once</span></h4>
+            <div class="mg best"><span class="ico ico--sanit">{{i:drain:18:2}}</span><div style="flex:1"><b>Stagnant water near school</b><span>Ward 1 · 3 people · 84% similar</span></div><button class="d-btn d-btn--primary d-btn--sm">{{i:git-merge:14:2.2}}Merge</button></div>
+            <div class="mg"><span class="ico ico--sanit">{{i:drain:18:2}}</span><div style="flex:1"><b>Drain overflow at market</b><span>Ward 4 · 14 people · 61% similar</span></div><button class="d-btn d-btn--secondary d-btn--sm">Merge</button></div>
+            <button class="d-btn d-btn--ghost d-btn--sm" style="padding:0;color:var(--info-600)">{{i:plus:14:2.4}}Start a new group instead</button></div>
+          <div class="foot"><button class="d-btn d-btn--secondary d-btn--sm">{{i:flag:14:2.2}}Flag</button><button class="d-btn d-btn--secondary d-btn--sm">{{i:eye-off:14:2.2}}Hide clip</button><span style="flex:1"></span><button class="d-btn d-btn--primary">{{i:check:16:2.6}}Approve &amp; next <kbd>↵</kbd></button></div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>

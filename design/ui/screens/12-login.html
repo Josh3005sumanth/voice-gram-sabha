@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panchayat login · Voice Gram Sabha</title>
+<link rel="icon" href="../assets/logo/favicon.svg">
+<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="../components.css">
+</head><body>
+<style>
+.wrap { width: 1440px; height: 900px; display: grid; grid-template-columns: 660px 1fr; background: var(--paper); }
+.brand { position: relative; overflow: hidden; background: radial-gradient(120% 90% at 20% 0%, #C9532C 0%, var(--terracotta-600) 45%, #8F3216 100%); color: var(--cream-100); padding: 48px 56px; display: flex; flex-direction: column; }
+.brand__logo { display: flex; align-items: center; gap: 12px; font: 600 20px/1 var(--font-display); }
+.brand__logo img { width: 44px; height: 44px; border-radius: 12px; box-shadow: 0 0 0 2px rgba(255,244,224,.25); }
+.brand h1 { margin: auto 0 0; font: 600 48px/1.1 var(--font-display); letter-spacing: -.02em; max-width: 560px; }
+.brand .te { font: 600 24px/1.5 var(--font-te); color: rgba(255,244,224,.85); margin-top: 14px; }
+.brand p { font: 400 16px/1.6 var(--font-text); color: rgba(255,244,224,.82); max-width: 480px; margin: 18px 0 0; }
+.arcs { position: absolute; right: -180px; top: -120px; width: 620px; height: 620px; }
+.arcs i { position: absolute; border-radius: 50%; border: 1.5px solid rgba(255,244,224,.14); }
+.float { position: absolute; background: rgba(255,251,245,.97); color: var(--ink-900); border-radius: 16px; box-shadow: 0 20px 40px rgba(60,20,8,.28); padding: 14px 16px; display: flex; gap: 12px; align-items: center; }
+.float b { display: block; font: 600 14px/1.3 var(--font-text); }
+.float span { font: 500 12px/1.3 var(--font-text); color: var(--ink-500); }
+.stats { display: flex; gap: 36px; margin-top: 36px; padding-top: 24px; border-top: 1px solid rgba(255,244,224,.2); }
+.stats b { display: block; font: 600 28px/1 var(--font-num); }
+.stats span { font: 500 13px/1.4 var(--font-text); color: rgba(255,244,224,.75); }
+.form { display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+.box { width: 420px; }
+.gp { display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 14px; background: var(--surface); box-shadow: var(--e-0); width: max-content; }
+.gp .ico { width: 40px; height: 40px; border-radius: 10px; }
+.gp b { display: block; font: 600 14px/1.3 var(--font-text); }
+.gp span { font: 500 12px/1.3 var(--font-text); color: var(--ink-500); }
+.box h2 { font: 600 30px/1.2 var(--font-display); letter-spacing: -.015em; margin: 28px 0 8px; }
+.box > p { margin: 0 0 28px; color: var(--ink-600); font-size: 15px; line-height: 1.5; }
+.lbl { font: 600 13px/1 var(--font-text); color: var(--ink-700); margin: 0 0 10px; display: flex; justify-content: space-between; }
+.lbl a { color: var(--info-600); font-weight: 500; text-decoration: none; }
+.roles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 24px; }
+.role { height: 64px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); display: flex; align-items: center; gap: 12px; padding: 0 14px; text-align: left; }
+.role b { display: block; font: 600 14px/1.2 var(--font-text); }
+.role span { font: 500 12px/1.2 var(--font-text); color: var(--ink-500); }
+.role .r { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--paper); color: var(--ink-600); }
+.role.on { box-shadow: inset 0 0 0 2px var(--terracotta-600), 0 4px 12px rgba(184,67,31,.12); }
+.role.on .r { background: var(--terracotta-600); color: #fff; }
+.pin { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+.pin span { height: 68px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); display: grid; place-items: center; }
+.pin span.f::after { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--ink-900); }
+.pin span.cur { box-shadow: inset 0 0 0 2px var(--terracotta-600), 0 0 0 4px var(--terracotta-100); }
+.pin span.cur::after { content: ""; width: 2px; height: 26px; background: var(--terracotta-600); }
+.hint { display: flex; align-items: center; gap: 8px; font: 500 13px/1.4 var(--font-text); color: var(--info-700); background: var(--info-50); border-radius: 10px; padding: 10px 12px; margin: 16px 0 24px; box-shadow: inset 0 0 0 1px var(--info-100); }
+.foot { position: absolute; bottom: 28px; left: 0; right: 0; display: flex; justify-content: center; gap: 24px; font: 500 12px/1 var(--font-text); color: var(--ink-500); align-items: center; }
+.foot span { display: inline-flex; gap: 6px; align-items: center; }
+.topr { position: absolute; top: 28px; right: 40px; display: flex; gap: 12px; align-items: center; }
+</style>
+<div class="wrap">
+  <section class="brand">
+    <div class="arcs"><i style="inset:0"></i><i style="inset:70px"></i><i style="inset:140px"></i><i style="inset:210px"></i></div>
+    <div class="brand__logo"><img src="../assets/logo/icon.svg" alt="">Voice Gram Sabha</div>
+    <div class="float" style="top:140px;right:56px;width:300px"><span class="ico ico--water" style="width:40px;height:40px;border-radius:10px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6.5h8"/><rect x="9" y="6.5" width="6" height="10.5" rx="1.5"/><path d="M15.5 6.5 21 3"/><path d="M9 10H5.5v2"/><path d="M12 17v4"/><path d="M8 21h8"/><path d="M4.4 16.4c0-1 1.1-2.2 1.1-2.2s1.1 1.2 1.1 2.2a1.1 1.1 0 0 1-2.2 0z"/></svg></span><div><b>23 voices · Handpump, Ward 3</b><span>Ranked #1 · high urgency</span></div></div>
+    <div class="float" style="top:226px;right:170px;width:270px"><span class="ico" style="width:40px;height:40px;border-radius:10px;background:var(--ok-50);color:var(--ok-600)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" /> <path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14" /> <path d="M8 6v8" /></svg></span><div><b>Spoken update sent</b><span>31 villagers · Telugu, Hindi</span></div></div>
+    <h1>Many people,<br>one voice.</h1>
+    <div class="te">అందరి మాట, ఒకే గొంతు.</div>
+    <p>Every need your villagers speak, grouped and ranked fairly, ready for the Gram Sabha. Decide, and everyone hears back in their own language.</p>
+    <div class="stats"><div><b class="num">186</b><span>villagers heard<br>this month</span></div><div><b class="num">46%</b><span>of voices are<br>women</span></div><div><b class="num">4 / 4</b><span>wards<br>represented</span></div></div>
+  </section>
+  <section class="form">
+    <div class="topr"><div class="d-seg"><button class="on">EN</button><button class="te">తెలుగు</button></div></div>
+    <div class="box">
+      <div class="gp"><span class="ico ico--brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 18v-7" /> <path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z" /> <path d="M14 18v-7" /> <path d="M18 18v-7" /> <path d="M3 22h18" /> <path d="M6 18v-7" /></svg></span><div><b>Kondapur Gram Panchayat</b><span>Siddipet district · Telangana</span></div></div>
+      <h2>Sign in to the panchayat console</h2>
+      <p>For the sarpanch and panchayat secretary. Villagers never need to sign in.</p>
+      <div class="lbl">I am the</div>
+      <div class="roles">
+        <button class="role on"><span class="r"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 13-8.381 8.38a1 1 0 0 1-3.001-3l8.384-8.381" /> <path d="m16 16 6-6" /> <path d="m21.5 10.5-8-8" /> <path d="m8 8 6-6" /> <path d="m8.5 7.5 8 8" /></svg></span><span><b>Sarpanch</b><span>Runs the Gram Sabha</span></span></button>
+        <button class="role"><span class="r"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1" /> <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /> <path d="M12 11h4" /> <path d="M12 16h4" /> <path d="M8 11h.01" /> <path d="M8 16h.01" /></svg></span><span><b>Secretary</b><span>Records &amp; review</span></span></button>
+      </div>
+      <div class="lbl">4-digit PIN <a href="#">Forgot PIN?</a></div>
+      <div class="pin"><span class="f"></span><span class="f"></span><span class="cur"></span><span></span></div>
+      <div class="hint"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /> <path d="M12 16v-4" /> <path d="M12 8h.01" /></svg><span>Demo mode: use PIN <b class="num">1234</b>. Phone OTP sign-in arrives with the pilot.</span></div>
+      <button class="d-btn d-btn--primary d-btn--lg" style="width:100%;justify-content:center">Sign in<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /> <path d="m12 5 7 7-7 7" /></svg></button>
+    </div>
+    <div class="foot"><span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /> <path d="m9 12 2 2 4-4" /></svg>Consent-logged · DPDP Act 2023</span><span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>Locked after 5 wrong tries</span><span>Help: block office</span></div>
+  </section>
+</div>
+
+</body></html>

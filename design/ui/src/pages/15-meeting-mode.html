@@ -1,0 +1,94 @@
+<!-- Gram Sabha meeting mode | d -->
+<style>
+body { background: #121916; }
+.mm { width: 1440px; height: 900px; background: radial-gradient(90% 70% at 30% 0%, #1F2A25 0%, #121916 70%); color: var(--cream-100); display: flex; flex-direction: column; font-family: var(--font-text); }
+.mm__top { height: 76px; display: flex; align-items: center; gap: 18px; padding: 0 40px; border-bottom: 1px solid rgba(255,244,224,.08); }
+.mm__top img { width: 40px; height: 40px; }
+.mm__title b { display: block; font: 600 18px/1.2 var(--font-display); }
+.mm__title span { font: 500 13px/1.3 var(--font-text); color: rgba(255,244,224,.6); }
+.segs { display: flex; gap: 6px; margin-left: 40px; }
+.segs i { width: 64px; height: 6px; border-radius: 3px; background: rgba(255,244,224,.14); }
+.segs i.on { background: var(--terracotta-600); }
+.mm__clock { margin-left: auto; display: flex; align-items: center; gap: 10px; font: 600 16px/1 var(--font-num); color: rgba(255,244,224,.8); }
+.mm__btn { height: 44px; padding: 0 16px; border-radius: 12px; display: inline-flex; align-items: center; gap: 8px; font: 600 15px/1 var(--font-text); background: rgba(255,244,224,.08); color: var(--cream-100); box-shadow: inset 0 0 0 1px rgba(255,244,224,.12); }
+.mm__body { flex: 1; display: grid; grid-template-columns: 1fr 380px; gap: 28px; padding: 32px 40px 36px; min-height: 0; }
+.stage { display: flex; flex-direction: column; min-width: 0; }
+.kick { display: flex; align-items: center; gap: 10px; font: 600 15px/1 var(--font-text); color: rgba(255,244,224,.65); letter-spacing: .04em; text-transform: uppercase; }
+.mchip { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 17px; background: rgba(255,244,224,.08); font: 600 15px/1 var(--font-text); color: var(--cream-100); text-transform: none; letter-spacing: 0; }
+.mchip--hi { background: rgba(179,38,30,.22); color: #FFB4AB; }
+.stage h1 { margin: 18px 0 6px; font: 600 42px/1.15 var(--font-display); letter-spacing: -.02em; display: flex; align-items: center; gap: 20px; }
+.stage .icob { width: 76px; height: 76px; border-radius: 22px; background: var(--t-water-bg); color: var(--t-water); display: grid; place-items: center; flex-shrink: 0; }
+.stage .te { font: 600 30px/1.4 var(--font-te); color: rgba(255,244,224,.78); margin-left: 96px; }
+.stats { display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 16px; margin: 30px 0 20px; }
+.st { background: rgba(255,244,224,.05); border-radius: 20px; padding: 20px 22px; box-shadow: inset 0 0 0 1px rgba(255,244,224,.08); }
+.st span { font: 500 18px/1.2 var(--font-text); color: rgba(255,244,224,.65); display: flex; gap: 8px; align-items: center; }
+.st b { display: block; font: 600 46px/1 var(--font-num); margin-top: 12px; letter-spacing: -.02em; }
+.st b small { font-size: 20px; font-weight: 500; color: rgba(255,244,224,.6); letter-spacing: 0; }
+.vbar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; margin-top: 14px; gap: 3px; }
+.clipbox { display: flex; align-items: center; gap: 20px; padding: 16px 24px 16px 16px; border-radius: 20px; background: rgba(255,244,224,.05); box-shadow: inset 0 0 0 1px rgba(255,244,224,.08); }
+.clipbox .pl { width: 64px; height: 64px; border-radius: 50%; background: var(--cream-100); color: var(--ink-900); display: grid; place-items: center; flex-shrink: 0; }
+.clipbox .w { flex: 1; display: flex; align-items: center; gap: 3px; height: 44px; }
+.clipbox .w i { flex: 1; border-radius: 2px; background: rgba(255,244,224,.22); }
+.clipbox .w i.p { background: var(--clay-500); }
+.clipbox .lb b { display: block; font: 600 18px/1.2 var(--font-text); }
+.clipbox .lb span { font: 500 14px/1.3 var(--font-text); color: rgba(255,244,224,.6); }
+.decide { margin-top: auto; display: flex; gap: 12px; align-items: center; }
+.dbtn { height: 72px; padding: 0 26px; border-radius: 18px; display: inline-flex; align-items: center; gap: 12px; font: 600 20px/1 var(--font-text); }
+.dbtn--ok { background: var(--ok-600); color: #fff; flex: 1.4; justify-content: center; box-shadow: 0 10px 24px rgba(30,123,74,.35); }
+.dbtn--o { background: rgba(255,244,224,.06); color: var(--cream-100); box-shadow: inset 0 0 0 1.5px rgba(255,244,224,.18); flex: 1; justify-content: center; }
+.dbtn--mic { width: 72px; padding: 0; justify-content: center; background: var(--terracotta-600); color: #fff; }
+.rail { background: rgba(255,244,224,.04); border-radius: 24px; box-shadow: inset 0 0 0 1px rgba(255,244,224,.08); padding: 22px 18px; display: flex; flex-direction: column; }
+.rail h3 { margin: 0 6px 14px; font: 600 15px/1 var(--font-text); color: rgba(255,244,224,.65); letter-spacing: .04em; text-transform: uppercase; display: flex; justify-content: space-between; }
+.ai { display: flex; align-items: center; gap: 14px; padding: 14px 12px; border-radius: 16px; }
+.ai .n { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; font: 700 15px/1 var(--font-num); background: rgba(255,244,224,.08); color: rgba(255,244,224,.8); flex-shrink: 0; }
+.ai b { display: block; font: 600 17px/1.3 var(--font-text); }
+.ai span { font: 500 13px/1.3 var(--font-text); color: rgba(255,244,224,.55); }
+.ai.on { background: rgba(184,67,31,.20); box-shadow: inset 0 0 0 1.5px rgba(230,168,138,.45); }
+.ai.on .n { background: var(--terracotta-600); color: #fff; }
+.ai .s { margin-left: auto; font: 600 12px/1 var(--font-text); padding: 6px 10px; border-radius: 10px; background: rgba(255,244,224,.08); color: rgba(255,244,224,.7); white-space: nowrap; }
+.ai .s--now { background: var(--terracotta-600); color: #fff; }
+.livevote { margin-top: auto; padding: 16px; border-radius: 16px; background: rgba(30,123,74,.16); box-shadow: inset 0 0 0 1px rgba(30,123,74,.4); display: flex; gap: 12px; align-items: center; }
+.livevote b { display: block; font: 600 15px/1.3 var(--font-text); }
+.livevote span { font: 500 13px/1.3 var(--font-text); color: rgba(255,244,224,.65); }
+</style>
+<div class="mm">
+  <div class="mm__top">
+    <img src="../assets/logo/icon.svg" alt="">
+    <div class="mm__title"><b>Gram Sabha · Kondapur</b><span>Tue 1 Dec 2026 · Panchayat office · 142 present</span></div>
+    <div class="segs"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+    <div class="mm__clock">{{i:timer:18:2.2}}Item 1 of 5 · 04:12</div>
+    <button class="mm__btn">{{i:languages:18:2.2}}తెలుగు</button>
+    <button class="mm__btn">{{i:x:18:2.4}}Exit</button>
+  </div>
+  <div class="mm__body">
+    <section class="stage">
+      <div class="kick">Agenda item 1 <span class="mchip">{{i:map-pin:15:2.4}}Ward 3</span><span class="mchip">{{i:droplet:15:2.4}}Drinking water</span><span class="mchip mchip--hi">{{i:zap:15:2.4}}High urgency</span></div>
+      <h1><span class="icob">{{i:handpump:44:1.9}}</span>Handpump broken, temple lane</h1>
+      <div class="te">హనుమాన్ గుడి దగ్గర చేతి పంపు పాడైంది</div>
+      <div class="stats">
+        <div class="st"><span>{{i:users-round:18:2.2}}People raised it</span><b class="num">23</b></div>
+        <div class="st"><span>{{i:vote:18:2.2}}Villagers' votes</span><b class="num">14 <small>yes</small> · 3 <small>no</small></b><div class="vbar"><i style="width:82%;background:var(--ok-600)"></i><i style="width:18%;background:#E36A60"></i></div></div>
+        <div class="st"><span>{{i:venus:18:2.2}}Raised by women</span><b class="num">61%</b></div>
+      </div>
+      <div class="clipbox"><span class="pl">{{i:play:28:2.6}}</span><div class="lb"><b>Hear a villager</b><span>Request 12 · Woman, 58 · shared with consent</span></div><span class="w">{{wave:51:70:8:44:0}}</span><span style="font:600 16px/1 var(--font-num);color:rgba(255,244,224,.7)">0:14</span></div>
+      <blockquote style="margin:22px 0 0;padding:0 0 0 22px;border-left:3px solid var(--clay-500);font:500 21px/1.5 var(--font-text);color:rgba(255,244,224,.88)">“The handpump near our house hasn't worked for two months. We have to go far for water.”<div style="font:500 14px/1.4 var(--font-text);color:rgba(255,244,224,.5);margin-top:8px">Translated from Telugu · Request 12</div></blockquote>
+      <div style="margin-top:auto;display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;font:600 14px/1 var(--font-text);color:rgba(255,244,224,.6);letter-spacing:.04em;text-transform:uppercase"><span>Decision</span><span style="text-transform:none;letter-spacing:0;font-weight:500;display:inline-flex;gap:8px;align-items:center">{{i:megaphone:15:2.2}}Spoken to 31 villagers in their language</span></div>
+      <div class="decide" style="margin-top:0">
+        <button class="dbtn dbtn--ok">{{i:check:26:3}}Approve</button>
+        <button class="dbtn dbtn--o">{{i:search:22:2.4}}Inspect</button>
+        <button class="dbtn dbtn--o">{{i:clock:22:2.4}}Defer</button>
+        <button class="dbtn dbtn--o" style="color:#FFB4AB">{{i:x:22:2.6}}Reject</button>
+        <button class="dbtn dbtn--mic" aria-label="Add a spoken note">{{i:mic:26:2.4}}</button>
+      </div>
+    </section>
+    <aside class="rail">
+      <h3>Today's agenda <span style="text-transform:none;letter-spacing:0">0 of 5 decided</span></h3>
+      <div class="ai on"><span class="n">1</span><div><b>Handpump, temple lane</b><span>Ward 3 · 23 people</span></div><span class="s s--now">Now</span></div>
+      <div class="ai"><span class="n">2</span><div><b>Streetlights, school road</b><span>Ward 1 · 17 people</span></div><span class="s">Next</span></div>
+      <div class="ai"><span class="n">3</span><div><b>Drain overflow, market</b><span>Ward 4 · 14 people</span></div></div>
+      <div class="ai"><span class="n">4</span><div><b>Water at anganwadi</b><span>Ward 2 · 9 people</span></div></div>
+      <div class="ai"><span class="n">5</span><div><b>Road floods, SC colony</b><span>Ward 4 · 8 people</span></div></div>
+      <div class="livevote"><span style="width:40px;height:40px;border-radius:50%;background:var(--ok-600);display:grid;place-items:center;flex-shrink:0">{{i:radio-tower:20:2.2}}</span><div><b>Votes still coming in</b><span>+3 voice votes in the last hour</span></div></div>
+    </aside>
+  </div>
+</div>

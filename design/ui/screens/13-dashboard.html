@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ranked needs dashboard · Voice Gram Sabha</title>
+<link rel="icon" href="../assets/logo/favicon.svg">
+<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="../components.css">
+</head><body>
+<style>
+.grid { display: grid; grid-template-columns: 1fr 284px; gap: 20px; }
+.filters { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.wards { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); }
+.wards button { height: 30px; padding: 0 12px; border-radius: 7px; font: 600 13px/1 var(--font-text); color: var(--ink-600); }
+.wards button.on { background: #fff; color: var(--ink-900); box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--line-strong); }
+.t { table-layout: fixed; }
+.t td { padding: 10px 10px; }
+.t th { padding: 12px 10px; }
+.t tr.sel td { background: #FFFBF5; }
+.t tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--terracotta-600); }
+.need { display: flex; align-items: center; gap: 12px; }
+.need .ico { width: 38px; height: 38px; border-radius: 10px; }
+.need > div { min-width: 0; }
+.need b { display: block; font: 600 14px/1.3 var(--font-text); color: var(--ink-900); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.need .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.need span { font: 500 12px/1.3 var(--font-text); color: var(--ink-500); }
+.need .te { font-family: var(--font-te); font-size: 12px; }
+.ppl { font: 600 14px/1 var(--font-num); display: flex; align-items: center; gap: 6px; }
+.ppl small { color: var(--ink-500); font: 500 12px/1 var(--font-text); }
+.vt .d-bar{width:88px}
+.vt .d-bar { height: 6px; background: var(--no-100); }
+.vt div:last-child { font: 500 11px/1 var(--font-text); color: var(--ink-500); margin-top: 6px; display: flex; justify-content: space-between; }
+.sc .d-bar{width:68px}
+.sc b { font: 600 15px/1 var(--font-num); }
+.sc .d-bar { margin-top: 7px; height: 4px; }
+.sc .d-bar i { background: var(--terracotta-600); }
+.why { padding: 0 16px 14px 64px !important; }
+.whybox { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; background: var(--terracotta-50); box-shadow: inset 0 0 0 1px var(--terracotta-100); font: 500 13px/1.4 var(--font-text); color: var(--ink-700); }
+.whybox .k { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; font-size: 12.5px; border-radius: 13px; background: #fff; box-shadow: inset 0 0 0 1px var(--terracotta-100); font-weight: 600; color: var(--ink-900); }
+.whybox .op { color: var(--ink-500); font-weight: 600; }
+.whybox .eq { margin-left: auto; font: 600 13px/1 var(--font-num); color: var(--terracotta-700); }
+.add { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink-700); background: #fff; }
+.add.on { background: var(--ok-50); color: var(--ok-700); box-shadow: inset 0 0 0 1px var(--ok-100); }
+.inc { padding: 0 20px 4px; }
+.inc__row { padding: 10px 0; }
+.inc__row .top { display: flex; justify-content: space-between; font: 500 13px/1 var(--font-text); color: var(--ink-700); margin-bottom: 8px; }
+.inc__row .top b { font: 600 13px/1 var(--font-num); color: var(--ink-900); }
+.inc__row .d-bar { height: 8px; border-radius: 4px; position: relative; overflow: visible; }
+.inc__row .d-bar i { border-radius: 4px; }
+.inc__row .tgt { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--ink-900); border-radius: 1px; }
+.wardbars { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; align-items: end; height: 76px; padding: 0 20px; }
+.wardbars div { display: flex; flex-direction: column; align-items: center; gap: 6px; font: 500 11px/1 var(--font-text); color: var(--ink-500); }
+.wardbars i { width: 100%; border-radius: 6px 6px 3px 3px; background: var(--clay-500); }
+.note { display: flex; gap: 8px; padding: 12px 20px 16px; font: 500 11.5px/1.4 var(--font-text); color: var(--ink-500); }
+.gs { padding: 16px 20px; display: flex; gap: 14px; align-items: center; }
+.cal { width: 52px; height: 56px; border-radius: 12px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line-strong); text-align: center; flex-shrink: 0; }
+.cal span { display: block; background: var(--terracotta-600); color: #fff; font: 700 10px/18px var(--font-text); letter-spacing: .08em; }
+.cal b { display: block; font: 600 22px/38px var(--font-num); }
+</style>
+<div class="d-app">
+  <aside class="d-side"><div class="d-side__brand"><img src="../assets/logo/icon.svg" alt=""><div><b>Voice Gram Sabha</b><span>Panchayat console</span></div></div><div class="d-gp"><b>Kondapur Gram Panchayat</b><span class="te">కొండాపూర్ గ్రామ పంచాయతీ</span><br><span>Siddipet · Telangana · 4 wards</span></div><div class="d-nav__label">Gram Sabha</div><nav class="d-nav"><a href="#" class="on"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5h10" /> <path d="M11 12h10" /> <path d="M11 19h10" /> <path d="M4 4h1v5" /> <path d="M4 9h2" /> <path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02" /></svg>Ranked needs</a><a href="#" class=""><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v3" /> <path d="M16 2v3" /> <rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M3 9h18" /> <path d="m9 15 2 2 4-4" /></svg>Agenda<span class="cnt cnt--muted">5</span></a><a href="#" class=""><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h20" /> <path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3" /> <path d="m7 21 5-5 5 5" /></svg>Meeting mode</a><div class="d-nav__label">Operations</div><a href="#" class=""><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" /> <path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14" /> <path d="M8 6v8" /></svg>Spoken updates</a><a href="#" class=""><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12" /> <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /></svg>Review queue<span class="cnt">6</span></a><a href="#" class=""><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16" /> <path d="M18 17V9" /> <path d="M13 17V5" /> <path d="M8 17v-3" /></svg>Impact & inclusion</a><a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /></svg>Settings</a></nav><div class="d-side__foot"><div class="d-avatar" style="">PS</div><div><b>Padma Sarpanch</b><span>Sarpanch · Kondapur</span></div><span style="margin-left:auto;color:#7D887F"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1" /> <circle cx="19" cy="12" r="1" /> <circle cx="5" cy="12" r="1" /></svg></span></div></aside>
+  <main class="d-main">
+    <div class="d-top"><div class="d-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></svg>Search needs, wards, request no.<kbd>/</kbd></div><span class="d-live"><i></i>Live · updated 12 s ago</span><span style="flex:1"></span><div class="d-seg"><button class="on">EN</button><button class="te">తెలుగు</button></div><button class="d-btn d-btn--secondary" style="width:40px;padding:0;justify-content:center;position:relative"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0" /> <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></svg><span style="position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:50%;background:var(--terracotta-600);box-shadow:0 0 0 2px #fff"></span></button></div>
+    <div class="d-content">
+      <div class="d-pagehead">
+        <div><h1>Ranked needs</h1><p>What Kondapur is asking for, ranked by people, votes and urgency. No hidden boosts.</p></div>
+        <span class="sp"></span>
+        <button class="d-btn d-btn--secondary"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></svg>Export CSV</button>
+        <button class="d-btn d-btn--secondary"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h20" /> <path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3" /> <path d="m7 21 5-5 5 5" /></svg>Meeting mode</button>
+        <button class="d-btn d-btn--primary"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v3" /> <path d="M16 2v3" /> <rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M3 9h18" /> <path d="m9 15 2 2 4-4" /></svg>Review agenda · 5</button>
+      </div>
+      <div class="d-kpis">
+        <div class="d-card d-kpi"><div class="d-kpi__l"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12" /> <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /></svg>New today</div><div class="d-kpi__v num">9 <small>requests</small></div><div class="d-kpi__s"><span class="up">▲ 3</span> vs yesterday · 2 via missed call</div></div>
+        <div class="d-card d-kpi"><div class="d-kpi__l"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 21a8 8 0 0 0-16 0" /> <circle cx="10" cy="8" r="5" /> <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3" /></svg>People heard</div><div class="d-kpi__v num">186 <small>this month</small></div><div class="d-kpi__s">One person counted once · 4 of 4 wards</div></div>
+        <div class="d-card d-kpi"><div class="d-kpi__l"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15v7" /> <path d="M9 19h6" /> <circle cx="12" cy="9" r="6" /></svg>Women's share</div><div class="d-kpi__v num">46% <small>target 50%</small></div><div class="d-bar" style="height:6px;position:relative;overflow:visible"><i style="width:46%;background:var(--clay-500);border-radius:3px"></i><span style="position:absolute;left:50%;top:-3px;width:2px;height:12px;background:var(--ink-900)"></span></div></div>
+        <div class="d-card d-kpi"><div class="d-kpi__l"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v3" /> <path d="M16 2v3" /> <rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M3 9h18" /> <path d="m9 15 2 2 4-4" /></svg>On the agenda</div><div class="d-kpi__v num">5 <small>items</small></div><div class="d-kpi__s">Gram Sabha Tue 1 Dec · <span class="up">3 votes open</span></div></div>
+      </div>
+      <div class="grid">
+        <section class="d-card" style="overflow:hidden">
+          <div class="filters">
+            <div class="wards"><button class="on">All wards</button><button>Ward 1</button><button>Ward 2</button><button>Ward 3</button><button>Ward 4</button></div>
+            <button class="d-filter">Topic: <b>All</b><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button>
+            <button class="d-filter">Status: <b>Open</b><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button>
+            <span style="flex:1"></span>
+            <button class="d-filter"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5h10" /> <path d="M11 12h10" /> <path d="M11 19h10" /> <path d="M4 4h1v5" /> <path d="M4 9h2" /> <path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02" /></svg>Sort: <b>Score</b></button>
+          </div>
+          <table class="d-table t">
+            <thead><tr><th style="width:54px;padding-left:16px">#</th><th>Need</th><th style="width:52px">Ward</th><th style="width:62px">People</th><th style="width:108px">Votes</th><th style="width:94px">Urgency</th><th style="width:88px">Score</th><th style="width:46px"></th></tr></thead>
+            <tbody>
+              <tr class="sel"><td style="padding-left:16px;border-bottom:0"><span class="rank rank--1">1</span></td>
+                <td style="border-bottom:0"><div class="need"><span class="ico ico--water"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6.5h8"/><rect x="9" y="6.5" width="6" height="10.5" rx="1.5"/><path d="M15.5 6.5 21 3"/><path d="M9 10H5.5v2"/><path d="M12 17v4"/><path d="M8 21h8"/><path d="M4.4 16.4c0-1 1.1-2.2 1.1-2.2s1.1 1.2 1.1 2.2a1.1 1.1 0 0 1-2.2 0z"/></svg></span><div><b>Handpump broken near temple</b><span class="meta"><span class="te">చేతి పంపు రిపేర్</span> · 12 days ago</span></div></div></td>
+                <td style="border-bottom:0">W3</td><td style="border-bottom:0"><span class="ppl">23</span></td>
+                <td style="border-bottom:0" class="vt"><div class="d-bar"><i style="width:82%;background:var(--ok-600)"></i></div><div><span>14 yes</span><span>3 no</span></div></td>
+                <td style="border-bottom:0"><span class="d-chip d-chip--high"><span class="dot"></span>High</span></td>
+                <td style="border-bottom:0" class="sc"><b>68.4</b><div class="d-bar"><i style="width:100%"></i></div></td>
+                <td style="border-bottom:0"><span class="add" style="background:var(--terracotta-600);color:#fff;box-shadow:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /> <path d="M12 5v14" /></svg></span></td></tr>
+              <tr class="sel"><td colspan="8" class="why"><div class="whybox"><b style="color:var(--terracotta-700)">Why #1</b>
+                <span class="k"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 21a8 8 0 0 0-16 0" /> <circle cx="10" cy="8" r="5" /> <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3" /></svg>23 people</span><span class="op">+</span><span class="k"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 12 2 2 4-4" /> <path d="M5 7c0-1.1.9-2 2-2h10a2 2 0 0 1 2 2v12H5V7Z" /> <path d="M22 19H2" /></svg>½ × 11 net yes</span><span class="op">×</span><span class="k"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z" /></svg>High urgency ×2</span><span class="op">×</span><span class="k"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" x2="14" y1="2" y2="2" /> <line x1="12" x2="15" y1="14" y2="11" /> <circle cx="12" cy="14" r="8" /></svg>New this week ×1.2</span><span class="eq">= 68.4</span></div></td></tr>
+              <tr><td style="padding-left:16px"><span class="rank rank--2">2</span></td>
+                <td><div class="need"><span class="ico ico--power"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21h6"/><path d="M9 21V7a4 4 0 0 1 4-4h3"/><path d="M14 5.5h5.5L18.5 8h-3.5z"/><path d="M15.5 11l-.6 1.6M18.5 11l.6 1.6"/></svg></span><div><b>Streetlights out, school road</b><span class="meta"><span class="te">వీధి దీపాలు</span> · 9 days ago</span></div></div></td>
+                <td>W1</td><td><span class="ppl">17</span></td>
+                <td class="vt"><div class="d-bar"><i style="width:86%;background:var(--ok-600)"></i></div><div><span>12 yes</span><span>2 no</span></div></td>
+                <td><span class="d-chip d-chip--med"><span class="dot"></span>Medium</span></td>
+                <td class="sc"><b>39.6</b><div class="d-bar"><i style="width:58%"></i></div></td>
+                <td><span class="add on"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span></td></tr>
+              <tr><td style="padding-left:16px"><span class="rank rank--3">3</span></td>
+                <td><div class="need"><span class="ico ico--sanit"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18"/><path d="M5 7v4a7 7 0 0 0 14 0V7"/><path d="M8.5 7v4M12 7v6M15.5 7v4"/><path d="M3 20c1.5 0 1.5-1 3-1s1.5 1 3 1 1.5-1 3-1 1.5 1 3 1 1.5-1 3-1 1.5 1 3 1"/></svg></span><div><b>Drain overflow at market</b><span class="meta"><span class="te">మురుగు కాలువ</span> · 21 days ago</span></div></div></td>
+                <td>W4</td><td><span class="ppl">14</span></td>
+                <td class="vt"><div class="d-bar"><i style="width:90%;background:var(--ok-600)"></i></div><div><span>9 yes</span><span>1 no</span></div></td>
+                <td><span class="d-chip d-chip--high"><span class="dot"></span>High</span></td>
+                <td class="sc"><b>36.0</b><div class="d-bar"><i style="width:53%"></i></div></td>
+                <td><span class="add on"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span></td></tr>
+              <tr><td style="padding-left:16px"><span class="rank">4</span></td>
+                <td><div class="need"><span class="ico ico--ration"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 22 16 8" /> <path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z" /> <path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z" /> <path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z" /> <path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z" /> <path d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z" /> <path d="M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z" /> <path d="M19.47 9.47 21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z" /></svg></span><div><b>Ration shop shut weekdays</b><span class="meta"><span class="te">రేషన్ దుకాణం</span> · 6 days ago</span></div></div></td>
+                <td>W2</td><td><span class="ppl">18</span></td>
+                <td class="vt"><div class="d-bar"><i style="width:60%;background:var(--ok-600)"></i></div><div><span>6 yes</span><span>4 no</span></div></td>
+                <td><span class="d-chip d-chip--med"><span class="dot"></span>Medium</span></td>
+                <td class="sc"><b>34.2</b><div class="d-bar"><i style="width:50%"></i></div></td>
+                <td><span class="add"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /> <path d="M12 5v14" /></svg></span></td></tr>
+              <tr><td style="padding-left:16px"><span class="rank">5</span></td>
+                <td><div class="need"><span class="ico ico--edu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5" /> <path d="M15 12h.01" /> <path d="M19.38 6.813A9 9 0 0 1 20.8 10.2a2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1" /> <path d="M9 12h.01" /></svg></span><div><b>No water at anganwadi</b><span class="meta"><span class="te">అంగన్‌వాడీలో నీరు లేదు</span> · 4 days ago</span></div></div></td>
+                <td>W2</td><td><span class="ppl">9</span></td>
+                <td class="vt"><div class="d-bar"><i style="width:100%;background:var(--ok-600)"></i></div><div><span>8 yes</span><span>0 no</span></div></td>
+                <td><span class="d-chip d-chip--high"><span class="dot"></span>High</span></td>
+                <td class="sc"><b>31.2</b><div class="d-bar"><i style="width:46%"></i></div></td>
+                <td><span class="add on"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span></td></tr>
+              <tr><td style="padding-left:16px;border-bottom:0"><span class="rank">6</span></td>
+                <td style="border-bottom:0"><div class="need"><span class="ico ico--pension"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17" /> <path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9" /> <path d="m2 16 6 6" /> <circle cx="16" cy="9" r="2.9" /> <circle cx="6" cy="5" r="3" /></svg></span><div><b>Pension delayed 3 months</b><span class="meta"><span class="te">పింఛను ఆలస్యం</span> · 15 days ago</span></div></div></td>
+                <td style="border-bottom:0">W3</td><td style="border-bottom:0"><span class="ppl">11</span></td>
+                <td style="border-bottom:0" class="vt"><div class="d-bar"><i style="width:83%;background:var(--ok-600)"></i></div><div><span>5 yes</span><span>1 no</span></div></td>
+                <td style="border-bottom:0"><span class="d-chip d-chip--med"><span class="dot"></span>Medium</span></td>
+                <td style="border-bottom:0" class="sc"><b>19.5</b><div class="d-bar"><i style="width:29%"></i></div></td>
+                <td style="border-bottom:0"><span class="add"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /> <path d="M12 5v14" /></svg></span></td></tr>
+            </tbody>
+          </table>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-top:1px solid var(--line);font:500 13px/1 var(--font-text);color:var(--ink-500)"><span>Showing 6 of 14 open groups · 186 people</span><a href="#" style="color:var(--info-600);font-weight:600;text-decoration:none;display:inline-flex;gap:4px;align-items:center">View all<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></a></div>
+        </section>
+        <aside style="display:flex;flex-direction:column;gap:20px">
+          <section class="d-card">
+            <div class="d-card__head"><h2>Who is being heard</h2><span class="sp"></span><span class="d-chip">30 days</span></div>
+            <div class="inc" style="margin-top:8px">
+              <div class="inc__row"><div class="top">Women<b>46%</b></div><div class="d-bar"><i style="width:46%;background:var(--clay-500)"></i><span class="tgt" style="left:50%"></span></div></div>
+              <div class="inc__row"><div class="top">Can't read (self-reported)<b>38%</b></div><div class="d-bar"><i style="width:38%;background:var(--info-600)"></i></div></div>
+              <div class="inc__row"><div class="top">Aged 60+<b>21%</b></div><div class="d-bar"><i style="width:21%;background:var(--t-pension)"></i></div></div>
+              <div class="inc__row"><div class="top">Via missed call (basic phone)<b>31%</b></div><div class="d-bar"><i style="width:31%;background:var(--ok-600)"></i></div></div>
+            </div>
+            <div style="padding:10px 20px 8px;font:600 12px/1 var(--font-text);color:var(--ink-600)">People heard by ward</div>
+            <div class="wardbars"><div><i style="height:44px"></i>W1 · 52</div><div><i style="height:34px"></i>W2 · 41</div><div><i style="height:52px;background:var(--terracotta-600)"></i>W3 · 61</div><div><i style="height:26px"></i>W4 · 32</div></div>
+            <div class="note"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /> <path d="m9 12 2 2 4-4" /></svg>Groups under 5 people are hidden to protect privacy.</div>
+          </section>
+          <section class="d-card gs">
+            <div class="cal"><span>DEC</span><b>1</b></div>
+            <div style="flex:1"><b style="font:600 14px/1.3 var(--font-text);display:block">Next Gram Sabha</b><span style="font:500 12px/1.4 var(--font-text);color:var(--ink-500)">Tue 10:00 · Panchayat office</span></div>
+            <span style="color:var(--ink-500)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></span>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+</div>
+
+</body></html>

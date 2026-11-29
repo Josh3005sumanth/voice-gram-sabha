@@ -1,0 +1,42 @@
+<!-- Voice consent | v -->
+<style>
+.shield { width: 168px; height: 168px; margin: 8px auto 0; position: relative; display: grid; place-items: center; }
+.shield .bg { position: absolute; inset: 0; border-radius: 50%; background: var(--cream-200); }
+.shield .bg2 { position: absolute; inset: 22px; border-radius: 50%; background: var(--cream-50); box-shadow: inset 0 0 0 1.5px var(--cream-300); }
+.shield .core { position: relative; width: 84px; height: 84px; border-radius: 28px; background: var(--terracotta-600); color: #fff; display: grid; place-items: center; box-shadow: var(--e-mic); }
+.shield .lock { position: absolute; right: 30px; bottom: 30px; width: 44px; height: 44px; border-radius: 50%; background: var(--ok-600); color: #fff; display: grid; place-items: center; box-shadow: 0 0 0 4px var(--cream-50); }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 0 20px; }
+.fact { background: var(--cream-50); border-radius: 18px; box-shadow: inset 0 0 0 1.5px var(--cream-300); padding: 14px 8px 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.fact .ico { width: 48px; height: 48px; border-radius: 14px; }
+.fact b { font: 700 16px/1.3 var(--font-te); }
+.fact span { font: 500 12px/1.2 var(--font-text); color: var(--ink-600); }
+</style>
+<div class="v-screen">
+  {{>status}}
+  {{>appbar:speaking}}
+  <div class="v-trail">
+    <span class="v-trail__step v-trail__step--done">{{i:check:18:3}}</span><span class="v-trail__line v-trail__line--done"></span>
+    <span class="v-trail__step v-trail__step--now">{{i:hand:20:2.2}}</span><span class="v-trail__line"></span>
+    <span class="v-trail__step">{{i:map-pin:20:2.2}}</span><span class="v-trail__line"></span>
+    <span class="v-trail__step">{{i:mic:20:2.2}}</span>
+  </div>
+  <div class="shield"><span class="bg"></span><span class="bg2"></span><span class="core">{{i:mic:40:2.2}}</span><span class="lock">{{i:shield-check:24:2.4}}</span></div>
+  <div class="v-title" style="margin:14px 0 20px">
+    <h1>మీ గొంతు, మీ ఇష్టం</h1>
+    <p>Your voice, your choice</p>
+  </div>
+  <div class="facts">
+    <div class="fact"><span class="ico ico--brand">{{i:landmark:24:2.2}}</span><b>పంచాయతీకే</b><span>Panchayat only</span></div>
+    <div class="fact"><span class="ico ico--water">{{i:calendar:24:2.2}}</span><b>1 ఏడాది</b><span>Kept 1 year</span></div>
+    <div class="fact"><span class="ico ico--health">{{i:trash-2:24:2.2}}</span><b>తొలగించవచ్చు</b><span>Delete anytime</span></div>
+  </div>
+  <div style="flex:1"></div>
+  <div class="v-prompt" aria-label="Consent message playing"><span class="v-prompt__ic">{{i:volume-2:20:2.4}}</span><span class="bars">{{wave:7:34:6:24:14}}</span><time>0:06 / 0:14</time></div>
+  <div style="height:16px"></div>
+  <div class="v-sayhint"><span class="v-sayhint__mic">{{i:mic:16:2.4}}</span>“అవును” అనండి</div>
+  <div class="v-footer">
+    <button class="v-btn v-btn--xl v-btn--no" style="flex:.8"><span class="v-btn__ic">{{i:x:26:3}}</span>వద్దు</button>
+    <button class="v-btn v-btn--xl v-btn--ok"><span class="v-btn__ic">{{i:check:26:3}}</span>అవును</button>
+  </div>
+  {{>homeind}}
+</div>

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="te"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Offline queued · Voice Gram Sabha</title>
+<link rel="icon" href="../assets/logo/favicon.svg">
+<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="../components.css">
+</head><body>
+<style>
+.ill { position: relative; width: 180px; height: 170px; margin: 8px auto 0; }
+.ill .bg { position: absolute; inset: 0 5px 0; border-radius: 50%; background: var(--cream-200); }
+.ill .phone { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); width: 84px; height: 132px; border-radius: 18px; background: var(--ink-900); padding: 7px; box-shadow: var(--e-2); }
+.ill .phone div { width: 100%; height: 100%; border-radius: 12px; background: var(--cream-50); display: grid; place-items: center; color: var(--terracotta-600); }
+.ill .ok { position: absolute; right: 26px; bottom: 14px; width: 48px; height: 48px; border-radius: 50%; background: var(--ok-600); color: #fff; display: grid; place-items: center; box-shadow: 0 0 0 4px var(--cream-100); }
+.ill .cloud { position: absolute; left: 18px; top: 18px; width: 44px; height: 44px; border-radius: 50%; background: var(--cream-50); color: var(--ink-600); display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px var(--cream-300); }
+.queue { margin: 0 20px; padding: 6px 16px; }
+.queue__h { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1.5px solid var(--cream-200); font: 700 17px/1 var(--font-te); }
+.queue__h span { font: 600 13px/1 var(--font-text); color: var(--ink-600); }
+.qi { display: flex; align-items: center; gap: 12px; padding: 14px 0 12px; }
+.qi .ico { width: 52px; height: 52px; border-radius: 16px; }
+.qi b { display: block; font: 700 18px/1.3 var(--font-te); }
+.qi small { font: 500 13px/1.3 var(--font-text); color: var(--ink-600); }
+.wait { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 8px; border-radius: 16px; background: var(--warn-50); color: var(--warn-700); box-shadow: inset 0 0 0 1.5px var(--warn-100); font: 700 14px/1 var(--font-te); }
+.sync { display: flex; align-items: center; gap: 10px; padding: 12px 0 10px; border-top: 1.5px solid var(--cream-200); font: 500 13px/1.3 var(--font-text); color: var(--ink-600); }
+</style>
+<div class="v-screen">
+  <div class="v-status"><span>9:41</span><span class="v-status__r"><span style="display:flex;gap:4px;align-items:center;color:var(--no-600)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#C9C1B2" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20h.01" /> <path d="M7 20v-4" /> <path d="M12 20v-8" /> <path d="M17 20V8" /> <path d="M22 4v16" /></svg></span><svg width="27" height="13" viewBox="0 0 27 13" aria-hidden="true"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="17" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".45"/></svg></span></div>
+  <header class="v-appbar"><div class="v-appbar__brand"><img src="../assets/logo/icon.svg" alt=""><div class="v-appbar__gp"><b>కొండాపూర్ పంచాయతీ</b><span>Kondapur Gram Panchayat</span></div></div><button class="v-iconbtn v-replay v-replay--speaking" aria-label="Hear again"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></svg></button></header>
+  <div style="display:flex;justify-content:center;margin-top:2px"><span class="v-offline"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057" /> <path d="M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78" /> <path d="m2 2 20 20" /></svg>ఆఫ్‌లైన్ <span style="font:500 13px/1 var(--font-text);opacity:.7">Offline</span></span></div>
+  <div class="ill"><span class="bg"></span><span class="cloud"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h.01" /> <path d="M8.5 16.429a5 5 0 0 1 7 0" /> <path d="M5 12.859a10 10 0 0 1 5.17-2.69" /> <path d="M19 12.859a10 10 0 0 0-2.007-1.523" /> <path d="M2 8.82a15 15 0 0 1 4.177-2.643" /> <path d="M22 8.82a15 15 0 0 0-11.288-3.764" /> <path d="m2 2 20 20" /></svg></span><span class="phone"><div><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10v3" /> <path d="M6 6v11" /> <path d="M10 3v18" /> <path d="M14 8v7" /> <path d="M18 5v13" /> <path d="M22 10v3" /></svg></div></span><span class="ok"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span></div>
+  <div class="v-title" style="margin:16px 0 22px"><h1>ఫోన్‌లో సేవ్ అయింది</h1><p>Saved on your phone · nothing is lost</p></div>
+  <div class="v-card queue">
+    <div class="queue__h">పంపాల్సినవి<span>Waiting to send · 1</span></div>
+    <div class="qi"><span class="ico ico--water"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6.5h8"/><rect x="9" y="6.5" width="6" height="10.5" rx="1.5"/><path d="M15.5 6.5 21 3"/><path d="M9 10H5.5v2"/><path d="M12 17v4"/><path d="M8 21h8"/><path d="M4.4 16.4c0-1 1.1-2.2 1.1-2.2s1.1 1.2 1.1 2.2a1.1 1.1 0 0 1-2.2 0z"/></svg></span><div style="flex:1"><b>చేతి పంపు పాడైంది</b><small>Ward 3 · 0:14 recording</small></div><span class="wait"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22h14" /> <path d="M5 2h14" /> <path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22" /> <path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2" /></svg>వేచి</span></div>
+    <div class="sync"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></svg>Sends by itself when the network returns</div>
+  </div>
+  <div style="flex:1"></div>
+  <div class="v-footer">
+    <button class="v-btn v-btn--xl v-btn--outline" style="flex:.8"><span class="v-btn__ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></svg></span>మళ్ళీ</button>
+    <button class="v-btn v-btn--xl v-btn--primary"><span class="v-btn__ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg></span>హోమ్</button>
+  </div>
+  <div class="v-home-ind"></div>
+</div>
+
+</body></html>

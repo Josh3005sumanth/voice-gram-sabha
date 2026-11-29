@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="te"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home · Voice Gram Sabha</title>
+<link rel="icon" href="../assets/logo/favicon.svg">
+<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="../components.css">
+</head><body>
+<style>
+.hello { text-align: center; font: 600 17px/1 var(--font-te); color: var(--terracotta-700); margin: 18px 0 8px; display: flex; gap: 8px; align-items: center; justify-content: center; }
+.mic-zone { display: grid; place-items: center; margin: 6px 0 0; }
+.tap { text-align: center; margin-top: 2px; font: 600 18px/1 var(--font-te); color: var(--ink-600); display: flex; align-items: center; gap: 8px; justify-content: center; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 20px; }
+.tile { height: 168px; border-radius: 24px; background: var(--cream-50); box-shadow: inset 0 0 0 1.5px var(--cream-300), var(--e-1); padding: 16px; display: flex; flex-direction: column; text-align: left; position: relative; }
+.tile .ico { width: 56px; height: 56px; border-radius: 18px; }
+.tile b { font: 700 20px/1.3 var(--font-te); margin-top: auto; }
+.tile small { font: 500 13px/1.2 var(--font-text); color: var(--ink-600); margin-top: 2px; }
+.tile .badge { position: absolute; top: 16px; right: 14px; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px 0 6px; border-radius: 15px; font: 700 14px/1 var(--font-te); }
+.badge--new { background: var(--terracotta-600); color: #fff; }
+.badge--vote { background: var(--ok-50); color: var(--ok-700); box-shadow: inset 0 0 0 1.5px var(--ok-100); }
+.badge i { width: 20px; height: 20px; border-radius: 50%; background: rgba(255,255,255,.22); display: grid; place-items: center; font-style: normal; }
+.badge--vote i { background: var(--ok-600); color: #fff; font: 700 12px/1 var(--font-num); }
+</style>
+<div class="v-screen v-screen--warm">
+  <div class="v-status"><span>9:41</span><span class="v-status__r"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20h.01" /> <path d="M7 20v-4" /> <path d="M12 20v-8" /> <path d="M17 20V8" /> <path d="M22 4v16" /></svg><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h.01" /> <path d="M2 8.82a15 15 0 0 1 20 0" /> <path d="M5 12.859a10 10 0 0 1 14 0" /> <path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg width="27" height="13" viewBox="0 0 27 13" aria-hidden="true"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="17" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".45"/></svg></span></div>
+  <header class="v-appbar"><div class="v-appbar__brand"><img src="../assets/logo/icon.svg" alt=""><div class="v-appbar__gp"><b>కొండాపూర్ పంచాయతీ</b><span>Kondapur Gram Panchayat</span></div></div><button class="v-iconbtn v-replay v-replay--speaking" aria-label="Hear again"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></svg></button></header>
+  <div class="hello"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /> <path d="M12 2v2" /> <path d="M12 20v2" /> <path d="m4.93 4.93 1.41 1.41" /> <path d="m17.66 17.66 1.41 1.41" /> <path d="M2 12h2" /> <path d="M20 12h2" /> <path d="m6.34 17.66-1.41 1.41" /> <path d="m19.07 4.93-1.41 1.41" /></svg>నమస్కారం</div>
+  <div class="v-title">
+    <h1 style="font-size:34px">మీ అవసరం చెప్పండి</h1>
+    <p>Tell your need · tap the mic</p>
+  </div>
+  <div class="mic-zone">
+    <div class="v-mic-wrap"><span class="halo halo--3"></span><span class="halo halo--2"></span><span class="halo halo--1"></span>
+      <button class="v-mic" aria-label="Tap and speak"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19v3" /> <path d="M19 10v2a7 7 0 0 1-14 0v-2" /> <rect x="9" y="2" width="6" height="13" rx="3" /></svg></button></div>
+  </div>
+  <div style="flex:1"></div>
+  <div class="tiles">
+    <button class="tile"><span class="ico ico--brand"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" /> <path d="M13 5v2" /> <path d="M13 17v2" /> <path d="M13 11v2" /></svg></span><span class="badge badge--new"><i><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></svg></i>కొత్త</span><b>నా విన్నపాలు</b><small>My requests · 2</small></button>
+    <button class="tile"><span class="ico ico--sanit"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 21a8 8 0 0 0-16 0" /> <circle cx="10" cy="8" r="5" /> <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3" /></svg></span><span class="badge badge--vote"><i>3</i>ఓటు</span><b>ఊరి అవసరాలు</b><small>Village needs</small></button>
+  </div>
+  <div style="height:42px"></div>
+  <div class="v-home-ind"></div>
+</div>
+
+</body></html>

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="te"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sent · Voice Gram Sabha</title>
+<link rel="icon" href="../assets/logo/favicon.svg">
+<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="../components.css">
+</head><body>
+<style>
+.done { position: relative; width: 150px; height: 150px; margin: 10px auto 0; display: grid; place-items: center; }
+.done .h1 { position: absolute; inset: 0; border-radius: 50%; background: var(--ok-50); }
+.done .h2 { position: absolute; inset: 18px; border-radius: 50%; background: var(--ok-100); }
+.done .c { position: relative; width: 92px; height: 92px; border-radius: 50%; background: var(--ok-600); color: #fff; display: grid; place-items: center; box-shadow: 0 10px 24px rgba(30,123,74,.35); }
+.conf { position: absolute; border-radius: 3px; }
+.ticket { margin: 0 20px; position: relative; }
+.ticket__top { display: flex; align-items: center; gap: 16px; padding: 18px 20px; }
+.ticket__no { font: 700 76px/1 var(--font-num); color: var(--terracotta-600); letter-spacing: -.03em; }
+.ticket__lbl b { display: block; font: 700 19px/1.3 var(--font-te); }
+.ticket__lbl span { font: 500 13px/1.2 var(--font-text); color: var(--ink-600); }
+.ticket__cut { position: relative; border-top: 2px dashed var(--cream-300); margin: 0 18px; }
+.ticket__cut::before, .ticket__cut::after { content: ""; position: absolute; top: -13px; width: 24px; height: 24px; border-radius: 50%; background: var(--cream-100); box-shadow: inset 0 0 0 1.5px var(--cream-300); }
+.ticket__cut::before { left: -31px; clip-path: inset(0 0 0 50%); } .ticket__cut::after { right: -31px; clip-path: inset(0 50% 0 0); }
+.crowd { display: flex; align-items: center; gap: 14px; padding: 16px 20px; }
+.faces { display: flex; }
+.faces span { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff; margin-left: -10px; box-shadow: 0 0 0 3px var(--cream-50); }
+.faces span:first-child { margin-left: 0; }
+.crowd b { font: 700 18px/1.3 var(--font-te); display: block; }
+.crowd small { font: 500 13px/1.2 var(--font-text); color: var(--ink-600); }
+.path { display: flex; align-items: flex-start; justify-content: center; padding: 0 16px; }
+.path .p { width: 74px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.path .p .c { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--cream-50); box-shadow: inset 0 0 0 2px var(--cream-300); color: var(--ink-600); }
+.path .p--done .c { background: var(--ok-600); color: #fff; box-shadow: none; }
+.path .p b { font: 600 14px/1.2 var(--font-te); color: var(--ink-700); }
+.path .l { flex: 0 0 14px; height: 2px; margin-top: 23px; background: var(--cream-400); }
+</style>
+<div class="v-screen">
+  <div class="v-status"><span>9:41</span><span class="v-status__r"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20h.01" /> <path d="M7 20v-4" /> <path d="M12 20v-8" /> <path d="M17 20V8" /> <path d="M22 4v16" /></svg><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h.01" /> <path d="M2 8.82a15 15 0 0 1 20 0" /> <path d="M5 12.859a10 10 0 0 1 14 0" /> <path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg width="27" height="13" viewBox="0 0 27 13" aria-hidden="true"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="17" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".45"/></svg></span></div>
+  <header class="v-appbar"><div class="v-appbar__brand"><img src="../assets/logo/icon.svg" alt=""><div class="v-appbar__gp"><b>కొండాపూర్ పంచాయతీ</b><span>Kondapur Gram Panchayat</span></div></div><button class="v-iconbtn v-replay v-replay--speaking" aria-label="Hear again"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></svg></button></header>
+  <div class="done"><span class="h1"></span><span class="h2"></span><span class="c"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span>
+    <span class="conf" style="width:10px;height:10px;background:var(--terracotta-600);top:6px;left:8px;transform:rotate(20deg)"></span>
+    <span class="conf" style="width:8px;height:8px;background:var(--warn-500);top:24px;right:-2px;border-radius:50%"></span>
+    <span class="conf" style="width:12px;height:5px;background:var(--clay-500);bottom:18px;left:-6px;transform:rotate(-30deg)"></span>
+    <span class="conf" style="width:7px;height:7px;background:var(--info-600);bottom:4px;right:16px;border-radius:50%"></span>
+    <span class="conf" style="width:11px;height:5px;background:var(--ok-600);top:-4px;right:40px;transform:rotate(40deg)"></span>
+  </div>
+  <div class="v-title" style="margin:12px 0 20px"><h1 style="font-size:34px">పంపించాము!</h1><p>Sent to the panchayat</p></div>
+  <div class="v-card v-card--raised ticket">
+    <div class="ticket__top">
+      <div class="ticket__lbl" style="flex:1"><b>మీ సంఖ్య</b><span>Your request no.</span></div>
+      <div class="ticket__no num">12</div>
+      <button class="v-play v-play--solid" aria-label="Hear number again"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></svg></button>
+    </div>
+    <div class="ticket__cut"></div>
+    <div class="crowd">
+      <div class="faces"><span style="background:#C56A40"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /> <circle cx="12" cy="7" r="4" /></svg></span><span style="background:#1E7B4A"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /> <circle cx="12" cy="7" r="4" /></svg></span><span style="background:#1F5FA8"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /> <circle cx="12" cy="7" r="4" /></svg></span><span style="background:var(--ink-900);font:700 13px/1 var(--font-num)">+7</span></div>
+      <div><b>మరో 7 మంది కూడా</b><small>7 others raised this too</small></div>
+    </div>
+  </div>
+  <div class="path" style="margin-top:24px">
+    <div class="p p--done"><span class="c"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" /> <path d="m21.854 2.147-10.94 10.939" /></svg></span><b>పంపారు</b></div><span class="l"></span>
+    <div class="p"><span class="c"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5h10" /> <path d="M11 12h10" /> <path d="M11 19h10" /> <path d="M4 4h1v5" /> <path d="M4 9h2" /> <path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02" /></svg></span><b>వరుస</b></div><span class="l"></span>
+    <div class="p"><span class="c"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 12 2 2 4-4" /> <path d="M5 7c0-1.1.9-2 2-2h10a2 2 0 0 1 2 2v12H5V7Z" /> <path d="M22 19H2" /></svg></span><b>ఓటు</b></div><span class="l"></span>
+    <div class="p"><span class="c"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" /> <path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14" /> <path d="M8 6v8" /></svg></span><b>సమాచారం</b></div>
+  </div>
+  <div style="flex:1"></div>
+  <div class="v-footer"><button class="v-btn v-btn--xl v-btn--primary"><span class="v-btn__ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg></span>హోమ్</button></div>
+  <div class="v-home-ind"></div>
+</div>
+
+</body></html>

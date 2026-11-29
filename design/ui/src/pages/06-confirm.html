@@ -1,0 +1,41 @@
+<!-- Read-back confirm | v -->
+<style>
+.rb { margin: 0 20px; padding: 24px 20px 20px; text-align: center; }
+.rb .ico { width: 104px; height: 104px; border-radius: 32px; margin: 0 auto; }
+.rb h2 { margin: 18px 0 14px; font: 700 30px/1.3 var(--font-te); }
+.rb .en { font: 500 14px/1 var(--font-text); color: var(--ink-600); margin: -8px 0 16px; }
+.rb .chips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.rb hr { border: 0; border-top: 1.5px dashed var(--cream-300); margin: 20px -20px 16px; }
+.mine { display: flex; align-items: center; gap: 12px; text-align: left; }
+.mine .lbl { font: 700 17px/1.2 var(--font-te); }
+.mine .lbl small { display: block; font: 500 12px/1.3 var(--font-text); color: var(--ink-600); }
+.mine .bars { flex: 1; display: flex; align-items: center; gap: 3px; height: 30px; }
+.mine .bars i { flex: 1; border-radius: 2px; background: var(--cream-400); }
+.mine time { font: 600 14px/1 var(--font-num); color: var(--ink-600); }
+</style>
+<div class="v-screen">
+  {{>status}}
+  {{>appbar:speaking}}
+  <div class="v-title" style="margin:16px 0 22px">
+    <h1 style="font-size:34px">ఇది సరైనదేనా?</h1>
+    <p>Is this right?</p>
+  </div>
+  <div class="v-card v-card--raised rb">
+    <span class="ico ico--water">{{i:handpump:56:1.9}}</span>
+    <h2>చేతి పంపు పాడైంది</h2>
+    <div class="en">Handpump broken</div>
+    <div class="chips">
+      <span class="v-chip">{{i:map-pin:18:2.4}}వార్డు 3</span>
+      <span class="v-chip" style="background:var(--t-water-bg);color:var(--t-water)">{{i:droplet:18:2.4}}<span style="color:var(--ink-900)">తాగునీరు</span></span>
+    </div>
+    <hr>
+    <div class="mine"><button class="v-play v-play--sm">{{i:play:22:2.6}}</button><span class="lbl">నా గొంతు<small>My recording</small></span><span class="bars">{{wave:21:22:6:28}}</span><time>0:14</time></div>
+  </div>
+  <div style="flex:1"></div>
+  <div class="v-sayhint"><span class="v-sayhint__mic">{{i:mic:16:2.4}}</span>“అవును” లేదా “కాదు” అనండి</div>
+  <div class="v-footer">
+    <button class="v-btn v-btn--xl v-btn--outline" style="flex:.8"><span class="v-btn__ic">{{i:rotate-ccw:24:2.6}}</span>మళ్ళీ</button>
+    <button class="v-btn v-btn--xl v-btn--ok"><span class="v-btn__ic">{{i:check:26:3}}</span>అవును</button>
+  </div>
+  {{>homeind}}
+</div>

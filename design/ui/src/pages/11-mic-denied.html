@@ -1,0 +1,40 @@
+<!-- Mic permission denied | v -->
+<style>
+.warn { position: relative; width: 104px; height: 104px; margin: 4px auto 0; }
+.warn .c { width: 104px; height: 104px; border-radius: 50%; background: var(--warn-100); color: var(--warn-700); display: grid; place-items: center; }
+.warn .l { position: absolute; right: -4px; bottom: -2px; width: 40px; height: 40px; border-radius: 50%; background: var(--ink-900); color: #fff; display: grid; place-items: center; box-shadow: 0 0 0 4px var(--cream-100); }
+.guide { margin: 0 20px; padding: 14px; display: flex; align-items: center; gap: 10px; }
+.url { flex: 1; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 22px; background: var(--cream-200); font: 500 13px/1 var(--font-text); color: var(--ink-600); }
+.url .lk { width: 30px; height: 30px; border-radius: 50%; background: var(--terracotta-600); color: #fff; display: grid; place-items: center; box-shadow: 0 0 0 4px var(--terracotta-100); margin-left: -6px; }
+.tog { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 10px; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--cream-300); }
+.tog .sw { width: 40px; height: 24px; border-radius: 12px; background: var(--ok-600); position: relative; }
+.tog .sw::after { content: ""; position: absolute; right: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+.or { display: flex; align-items: center; gap: 12px; margin: 24px 20px 14px; font: 700 16px/1 var(--font-te); color: var(--ink-700); }
+.or::before, .or::after { content: ""; flex: 1; height: 1.5px; background: var(--cream-300); }
+.pics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 0 20px; }
+.pic { height: 112px; border-radius: 18px; background: var(--cream-50); box-shadow: inset 0 0 0 1.5px var(--cream-300); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.pic .ico { width: 48px; height: 48px; border-radius: 14px; }
+.pic b { font: 700 15px/1.1 var(--font-te); }
+</style>
+<div class="v-screen">
+  {{>status}}
+  {{>appbar:speaking}}
+  <div class="warn"><span class="c">{{i:mic-off:48:2.2}}</span><span class="l">{{i:lock:20:2.4}}</span></div>
+  <div class="v-title" style="margin:14px 0 16px"><h1>మైక్ అనుమతి ఇవ్వండి</h1><p>Allow the microphone</p></div>
+  <div class="v-card guide">
+    <div class="url"><span class="lk">{{i:lock:15:2.6}}</span>voicegramsabha.in</div>
+    <span style="color:var(--ink-600)">{{i:arrow-right:20:2.4}}</span>
+    <div class="tog">{{i:mic:18:2.4}}<span class="sw"></span></div>
+  </div>
+  <div style="padding:12px 20px 0;display:flex"><button class="v-btn v-btn--primary">{{i:refresh-cw:22:2.6}}మళ్ళీ ప్రయత్నించండి</button></div>
+  <div class="or">లేదా బొమ్మ నొక్కండి</div>
+  <div class="pics">
+    <button class="pic"><span class="ico ico--water">{{i:handpump:28:2}}</span><b>చేతి పంపు</b></button>
+    <button class="pic"><span class="ico ico--road">{{i:construction:26:2.2}}</span><b>రోడ్డు</b></button>
+    <button class="pic"><span class="ico ico--pension">{{i:hand-coins:26:2.2}}</span><b>పింఛను</b></button>
+    <button class="pic"><span class="ico ico--ration">{{i:wheat:26:2.2}}</span><b>రేషన్</b></button>
+    <button class="pic"><span class="ico ico--health">{{i:heart-pulse:26:2.2}}</span><b>ఆరోగ్యం</b></button>
+    <button class="pic"><span class="ico" style="background:var(--cream-200);color:var(--ink-700)">{{i:more-horizontal:26:2.4}}</span><b>ఇతర</b></button>
+  </div>
+  {{>homeind}}
+</div>
