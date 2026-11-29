@@ -95,7 +95,7 @@ Tickets and accounts are a JSON file in `data/` (Docker volume `vgs-data`), so a
 
 Staff sign in with a username and a scrypt password. The seeded accounts are `padma` / `padma-demo` (sarpanch) and `anil` / `anil-demo` (secretary). A sarpanch cannot export the request CSV or edit the review queue. A secretary cannot record the Gram Sabha decision. Villagers sign in with a phone number and a one-time code. Both sessions are httpOnly cookies.
 
-**Ward roll.** Kondapur ships with a resident roll (name, phone, ward, voter ID or house number, and only the last 4 digits of Aadhaar). Staff upload a CSV from the Users page (a template is on that page) or add a row. On sign-in the phone and ward are matched to the roll:
+**Ward roll.** Kondapur ships with the anonymous sample plus 40 named residents (Saritha, Venkatesh, Padmavathi, Srinivas, and others), ten in each ward. Most are verified. Six are waiting on the secretary and two were rejected with a reason. A few of them raised the leaking street tap in Ward 1 and voted on it. The handpump score stays 68.4. Phones for these people are in the `98000021xx` demo range. Lakshmi remains `9876500012`. The roll stores name, phone, ward, voter ID or house number, and only the last 4 digits of Aadhaar. Staff upload a CSV from the Users page (a template is on that page) or add a row. On sign-in the phone and ward are matched to the roll:
 
 | State | What the villager can do |
 |---|---|

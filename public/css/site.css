@@ -133,3 +133,33 @@ body[data-app="admin"] input.auth { width: 100%; height: 40px; border: 0; border
 [data-s="19"] .wards button { height: 30px; padding: 0 12px; border-radius: 7px; font: 600 13px/1 var(--font-text); color: var(--ink-600); white-space: nowrap; }
 [data-s="19"] .wards button.on { background: #fff; color: var(--ink-900); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
 [data-s="19"] .d-filter { height: 34px; padding: 0 10px; border-radius: 8px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); font: 600 13px/1 var(--font-text); }
+[data-s="19"] #uq { height: 36px; border-radius: 10px; border: 1px solid var(--line); padding: 0 12px; margin-left: auto; font: 500 14px/1 var(--font-text); }
+.users-grid { align-items: start; }
+.audit-card { padding: 24px; }
+.audit-card h2 { margin: 0 0 8px; font: 600 18px/1.3 var(--font-display); }
+.roll-drawer { position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end; }
+.roll-backdrop { position: absolute; inset: 0; border: 0; background: rgba(40, 20, 8, .35); }
+.roll-card { position: relative; width: min(640px, 100%); height: 100%; overflow: auto; background: var(--cream-50); padding: 24px; box-shadow: -16px 0 40px rgba(40, 20, 8, .12); }
+.roll-card__head { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 24px; }
+.roll-card__head h2 { margin: 0; font: 600 28px/1.2 var(--font-display); letter-spacing: -.02em; }
+.roll-card__head p { margin: 8px 0 0; color: var(--ink-600); font: 500 14px/1.5 var(--font-text); max-width: 46ch; }
+.roll-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 16px; }
+.roll-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.roll-field > span { font: 600 13px/1.2 var(--font-display); color: var(--ink-800); }
+.roll-field input, .roll-field select { height: 44px; border: 0; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px var(--line-strong); padding: 0 12px; font: 500 15px/1 var(--font-text); color: var(--ink-900); width: 100%; box-sizing: border-box; }
+.roll-field small { font: 500 12px/1.4 var(--font-text); color: var(--ink-500); }
+.roll-err { min-height: 0; font: 600 12px/1.3 var(--font-text); color: var(--no-700); font-style: normal; }
+.roll-err:empty { display: none; }
+.roll-banner { margin: 0 0 16px; padding: 12px 16px; border-radius: 12px; background: var(--no-50); color: var(--no-700); font: 600 13px/1.4 var(--font-text); }
+.roll-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.roll-actions .sp { flex: 1; }
+.roll-foot { margin: 16px 0 0; font: 500 13px/1.4 var(--font-text); }
+.roll-foot a { color: var(--terracotta-700); }
+@media (max-width: 720px) {
+  .roll-card { width: 100%; padding: 16px; }
+  .roll-grid { grid-template-columns: 1fr; }
+  .roll-card__head h2 { font-size: 24px; }
+  .roll-actions { justify-content: stretch; }
+  .roll-actions .d-btn { flex: 1; justify-content: center; }
+  .roll-actions .sp { display: none; }
+}

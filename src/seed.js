@@ -263,6 +263,90 @@ function seed(store, opts = {}) {
     d.updates.filter((u) => u.groupId === g.id).forEach((u) => { u.ts = at; u.author = 'Sarpanch Padma'; });
     d.deliveries.filter((x) => d.updates.some((u) => u.id === x.updateId && u.groupId === g.id)).forEach((x) => { x.ts = at; if (rand() < 0.7) x.heardAt = at; });
   }
+  /* ---- 40 named sign-ins on top of the anonymous sample ----
+   * Phones are in the 98000021xx demo range. Pending and rejected people are
+   * not on the roll, so a later sign-in does not silently verify them.
+   * Their requests and votes are a new Ward 1 group, so the handpump score stays 68.4.
+   */
+  const EXTRA = [
+    ['Saritha', 'f', 29], ['Venkatesh', 'm', 41], ['Padmavathi', 'f', 54], ['Srinivas', 'm', 36],
+    ['Yadamma', 'f', 67], ['Mallesh', 'm', 44], ['Anjali', 'f', 22], ['Raju', 'm', 31],
+    ['Nagamani', 'f', 61], ['Narsimha', 'm', 58],
+    ['Swathi', 'f', 24], ['Ramesh', 'm', 39], ['Lalitha', 'f', 46], ['Suresh', 'm', 33],
+    ['Sunitha', 'f', 28], ['Mahesh', 'm', 42], ['Bharathi', 'f', 51], ['Kishan', 'm', 27],
+    ['Shyamala', 'f', 63], ['Naveen', 'm', 23],
+    ['Renuka', 'f', 35], ['Praveen', 'm', 30], ['Sujatha', 'f', 48], ['Anjaneyulu', 'm', 56],
+    ['Kavitha', 'f', 26], ['Satyam', 'm', 45], ['Vijaya', 'f', 52], ['Yadaiah', 'm', 64],
+    ['Durga', 'f', 38], ['Bikshapathi', 'm', 49],
+    ['Radha', 'f', 33], ['Shankar', 'm', 40], ['Anitha', 'f', 21], ['Gopal', 'm', 37],
+    ['Swapna', 'f', 25], ['Narayana', 'm', 70], ['Mallamma', 'f', 66], ['Naresh', 'm', 29],
+    ['Aruna', 'f', 43], ['Ravi', 'm', 34],
+  ];
+  // 32 verified, 6 pending, 2 rejected. Ten people in each ward.
+  const EXTRA_STATUS = [
+    'verified', 'verified', 'verified', 'verified', 'verified', 'verified', 'verified', 'pending', 'rejected', 'verified',
+    'verified', 'verified', 'verified', 'verified', 'verified', 'verified', 'pending', 'verified', 'verified', 'pending',
+    'verified', 'verified', 'verified', 'verified', 'pending', 'verified', 'verified', 'verified', 'rejected', 'verified',
+    'verified', 'verified', 'verified', 'verified', 'verified', 'pending', 'verified', 'verified', 'pending', 'verified',
+  ];
+  const REJECT_WHY = {
+    8: 'House number does not match the ward roll',
+    28: 'This phone is already on the roll of a neighbouring village',
+  };
+  const named = EXTRA.map((row, i) => {
+    const [name, gender, age] = row;
+    const ward = Math.floor(i / 10) + 1;
+    const phone = String(9800002101 + i);
+    const status = EXTRA_STATUS[i];
+    const createdAt = iso(now - (status === 'pending' ? (i % 3) : status === 'rejected' ? 4 : 6 + (i % 14)) * DAY);
+    const houseNo = `${ward}-${12 + (i % 10)}`;
+    const voterId = `TS${ward}${String(2101 + i)}`;
+    const aadhaarLast4 = String(4800 + i).slice(-4);
+    const v = {
+      id: store.id('v'), name, gender, age, ward, lang: i % 11 === 0 ? 'hi' : 'te', channel: i % 7 === 0 ? 'ivr' : 'app',
+      phoneHash: svc._phone.phoneHash(phone), phoneEnc: svc._phone.encPhone(phone), phoneMasked: svc._phone.maskPhone(phone),
+      phoneList: `${phone.slice(0, 2)}xxxxx${phone.slice(-3)}`, literate: age < 60, createdAt, tokens: [], sample: true, sampleNamed: true,
+      verification: status, verifiedAt: status === 'verified' ? createdAt : null,
+      verifyReason: status === 'rejected' ? REJECT_WHY[i] : null,
+    };
+    if (status === 'pending') v.claim = { name, ward, houseNo, voterId, aadhaarLast4, at: createdAt };
+    d.villagers.push(v);
+    if (status === 'verified') {
+      d.residents.push({
+        id: store.id('rs'), name, phoneHash: v.phoneHash, phoneEnc: v.phoneEnc, phoneMasked: v.phoneMasked, phoneList: v.phoneList,
+        ward, voterId, houseNo, aadhaarLast4, active: true, createdAt, updatedAt: createdAt,
+      });
+    }
+    return v;
+  });
+  const tap = {
+    id: store.id('g'), ward: 1, topic: 'water', object: 'water',
+    title: { en: 'Street tap leaking', te: 'వీధి కుళాయి లీక్', hi: 'गली का नल टपक रहा है' },
+    summary: { en: 'The street tap on the school road leaks all day. The lane stays wet and children slip.', local: 'బడి రోడ్డు కుళాయి రోజంతా కారుతోంది.', lang: 'te' },
+    summaryEn: 'The street tap on the school road leaks all day.',
+    status: 'open', agenda: null, decision: null, history: [{ status: 'received', at: iso(now - 5 * DAY) }, { status: 'verified', at: iso(now - 2 * DAY) }],
+    linkedGroupId: null, createdAt: iso(now - 5 * DAY), verifiedAt: iso(now - 2 * DAY), sample: true,
+  };
+  d.groups.push(tap);
+  const raisers = named.filter((v) => v.ward === 1 && v.verification === 'verified').slice(0, 4);
+  raisers.forEach((v, i) => {
+    const n = d.seq.num + 1 + i;
+    const createdAt = iso(now - (5 - i) * DAY);
+    d.requests.push({
+      id: store.id('r'), number: n, villagerId: v.id, channel: v.channel, lang: v.lang,
+      audio: null, shareVoice: false, hidden: false,
+      transcript: 'బడి రోడ్డు దగ్గర వీధి కుళాయి రోజంతా కారుతోంది', translation: 'The street tap on the school road leaks all day.', translationSource: 'sample',
+      topic: 'water', object: 'water', ward: 1, urgency: 'medium', safety: false, confidence: 0.91,
+      candidates: [{ object: 'water', topic: 'water', share: 0.91 }],
+      summary: 'Street tap leaking on the school road', engines: { stt: 'sample', translate: 'sample', classify: 'keywords' },
+      groupId: tap.id, status: 'confirmed', review: null, idempotencyKey: null, createdAt, confirmedAt: createdAt, sample: true,
+    });
+  });
+  d.seq.num += raisers.length;
+  const ward1Verified = named.filter((v) => v.ward === 1 && v.verification === 'verified');
+  [ward1Verified[0], ...ward1Verified.slice(4, 7)].filter(Boolean).forEach((v) => {
+    d.votes.push({ id: store.id('vt'), groupId: tap.id, villagerId: v.id, value: 'yes', channel: v.channel, method: 'tap', ts: iso(now - 1 * DAY), sample: true });
+  });
   d.audit = [];
   d.counters.declines = 3;
   store.flush();

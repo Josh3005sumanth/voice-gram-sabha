@@ -105,15 +105,19 @@ async function main() {
 
     await staff.click('[data-act=nav][data-v=users]');
     await staff.waitForSelector('[data-testid=users-table]');
-    await staff.click('[data-act=ustatus][data-s=pending]');
-    await staff.waitForFunction(() => /Ravi/.test(document.body.innerText));
+    await staff.waitForFunction(() => /Saritha/.test(document.body.innerText) && /pending/.test(document.body.innerText));
     await shot(staff, 'users-1440');
+    await staff.click('[data-testid=open-add-resident]');
+    await staff.waitForSelector('[data-testid=add-resident-panel]');
+    await shot(staff, 'add-resident-1440');
     await staff.setViewportSize({ width: 390, height: 844 });
+    await shot(staff, 'add-resident-390');
+    await staff.click('.roll-actions [data-act=close-add]');
+    await staff.waitForTimeout(200);
     await staff.evaluate(() => {
       const el = document.querySelector('[data-testid=users-table]');
       if (el) el.scrollIntoView({ block: 'start' });
     });
-    await staff.waitForTimeout(200);
     await shot(staff, 'users-390');
     const wide = await stranger.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
     console.log('villager 390 overflow', !wide);

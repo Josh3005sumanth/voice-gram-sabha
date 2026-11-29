@@ -92,6 +92,33 @@ test('Sahayak fills the slots without a key and offers to join an open need', as
   assert.equal(joined.vote.value, 'yes');
 });
 
+test('forty named sample residents span every ward without moving the handpump score', () => {
+  const { store, svc } = boot();
+  const named = store.data.villagers.filter((v) => v.sampleNamed);
+  assert.equal(named.length, 40);
+  for (const ward of [1, 2, 3, 4]) assert.equal(named.filter((v) => v.ward === ward).length, 10);
+  assert.equal(named.filter((v) => v.verification === 'verified').length, 32);
+  assert.equal(named.filter((v) => v.verification === 'pending').length, 6);
+  const rejected = named.filter((v) => v.verification === 'rejected');
+  assert.equal(rejected.length, 2);
+  assert.ok(rejected.every((v) => v.verifyReason && v.verifyReason.length > 8));
+  const onRoll = store.data.residents.filter((r) => named.some((v) => v.phoneHash === r.phoneHash));
+  assert.equal(onRoll.length, 32);
+  assert.ok(onRoll.every((r) => /^\d{4}$/.test(r.aadhaarLast4)));
+  assert.equal(JSON.stringify(onRoll).includes('123456789012'), false);
+  const lakshmi = svc.ensureVillager({ phone: '9876500012', lang: 'te', ward: 3 });
+  assert.equal(lakshmi.villager.name, 'Lakshmi');
+  assert.equal(lakshmi.villager.verification, 'verified');
+  const ranked = svc.ranked({ status: 'open' });
+  assert.equal(ranked[0].why.score, 68.4);
+  assert.equal(ranked[0].why.D, 23);
+  assert.ok(named.some((v) => store.data.requests.some((r) => r.villagerId === v.id && r.status === 'confirmed')));
+  assert.ok(named.some((v) => store.data.votes.some((x) => x.villagerId === v.id)));
+  const tap = ranked.find((g) => g.object === 'water' && g.ward === 1);
+  assert.ok(tap);
+  assert.ok(tap.why.score < 68.4);
+});
+
 test('marking a need done stores a photo and queues a spoken update', async () => {
   const { store, svc } = boot();
   const hand = store.data.groups.find((g) => g.object === 'handpump' && g.ward === 3);

@@ -402,25 +402,45 @@
     var statuses = [['', 'All'], ['pending', 'Pending'], ['verified', 'Verified'], ['rejected', 'Rejected'], ['none', 'Not on roll']];
     var rows = (data.users || []).slice(0, 80).map(function (u) {
       var actions = u.verification === 'pending' ? '<button class="d-btn d-btn--sm d-btn--primary" data-act="approve" data-id="' + u.id + '">Approve</button><button class="d-btn d-btn--sm d-btn--secondary" data-act="reject" data-id="' + u.id + '">Reject</button>' : '';
-      return '<tr><td>' + esc(u.name) + '</td><td class="num">' + esc(u.phone) + '</td><td>W' + esc(u.ward || '–') + '</td><td><span class="d-chip' + (u.verification === 'verified' ? ' d-chip--ok' : u.verification === 'rejected' ? ' d-chip--no' : '') + '" data-testid="user-status">' + esc(u.verification) + '</span></td><td>' + ago(u.createdAt) + '</td><td>' + u.requests + '</td><td>' + u.votes + '</td><td>' + actions + '</td></tr>';
+      return '<tr><td>' + esc(u.name) + '</td><td class="num">' + esc(u.phone) + '</td><td>W' + esc(u.ward || '–') + '</td><td><span class="d-chip' + (u.verification === 'verified' ? ' d-chip--ok' : u.verification === 'rejected' ? ' d-chip--no' : '') + '" data-testid="user-status">' + esc(u.verification) + '</span>' +
+        (u.verification === 'rejected' && u.verifyReason ? '<div class="meta">' + esc(u.verifyReason) + '</div>' : '') + '</td><td>' + ago(u.createdAt) + '</td><td>' + u.requests + '</td><td>' + u.votes + '</td><td>' + actions + '</td></tr>';
     }).join('') || '<tr><td colspan="8" style="padding:20px">No users match.</td></tr>';
     var audit = (data.audit || []).slice(0, 8).map(function (a) {
       return '<div style="padding:6px 0;border-top:1px solid var(--line);font:500 13px/1.4 var(--font-text)"><b>' + esc(a.action) + '</b> · ' + esc(a.actor) + (a.detail && a.detail.reason ? ' · ' + esc(a.detail.reason) : '') + '</div>';
     }).join('');
+    var f = ui.roll || {};
+    var fe = ui.rollErr || {};
+    function rollField(id, label, control, help) {
+      return '<label class="roll-field" for="' + id + '"><span>' + label + '</span>' + control +
+        (help ? '<small>' + help + '</small>' : '') + '<em class="roll-err">' + esc(fe[id] || '') + '</em></label>';
+    }
+    var wardOpts = [1, 2, 3, 4].map(function (n) { return '<option value="' + n + '"' + (String(f.ward) === String(n) ? ' selected' : '') + '>Ward ' + n + '</option>'; }).join('');
+    var drawer = ui.addOpen ? '<div class="roll-drawer" data-testid="add-resident-panel"><button class="roll-backdrop" data-act="close-add" aria-label="Close"></button>' +
+      '<section class="roll-card" role="dialog" aria-labelledby="add-resident-title"><div class="roll-card__head"><div><h2 id="add-resident-title">Add a resident</h2><p>They are verified as soon as this phone and ward are on the roll. A matching sign-in can raise a need and vote.</p></div>' +
+      '<button class="d-btn d-btn--secondary" data-act="close-add" aria-label="Close">' + ico('x', 16, 2.2) + '</button></div>' +
+      (fe.form ? '<p class="roll-banner">' + esc(fe.form) + '</p>' : '') +
+      '<div class="roll-grid">' +
+      rollField('r-name', 'Full name', '<input id="r-name" data-testid="roll-name" autocomplete="name" value="' + esc(f.name || '') + '" placeholder="Saritha">', '') +
+      rollField('r-phone', 'Mobile number', '<input id="r-phone" data-testid="roll-phone" inputmode="numeric" maxlength="10" value="' + esc(f.phone || '') + '" placeholder="9800002101">', '10 digits. Use a demo number, not a real one.') +
+      rollField('r-ward', 'Ward', '<select id="r-ward" data-testid="roll-ward">' + wardOpts + '</select>', 'Must match the ward they live in.') +
+      rollField('r-house', 'House number', '<input id="r-house" data-testid="roll-house" value="' + esc(f.house || '') + '" placeholder="1-14">', '') +
+      rollField('r-voter', 'Voter ID', '<input id="r-voter" data-testid="roll-voter" value="' + esc(f.voter || '') + '" placeholder="TS12101">', 'House number or voter ID. Either one is enough.') +
+      rollField('r-aadhaar', 'Aadhaar, last 4', '<input id="r-aadhaar" data-testid="roll-aadhaar" inputmode="numeric" maxlength="4" value="' + esc(f.aadhaar || '') + '" placeholder="4812">', 'Optional. Never type the full 12-digit number.') +
+      '</div><div class="roll-actions"><label class="d-btn d-btn--secondary">Upload CSV<input type="file" accept=".csv,text/csv" data-testid="roll-file" hidden></label>' +
+      '<span class="sp"></span><button class="d-btn d-btn--secondary" data-act="close-add">Cancel</button>' +
+      '<button class="d-btn d-btn--primary" data-act="addroll" data-testid="add-roll">Add resident</button></div>' +
+      '<p class="roll-foot"><a href="/api/admin/residents/template.csv">Download the CSV template</a></p></section></div>' : '';
     $app.innerHTML = shell('<div class="d-pagehead"><div><h1>Users</h1><p>Ward roll and sign-ins. ' + (S.role === 'secretary' ? 'Full phone numbers are visible to the secretary and written to the audit log.' : 'Phone numbers are masked for the sarpanch.') + '</p></div><span class="sp"></span>' +
-      '<a class="d-btn d-btn--secondary" href="/api/admin/residents/template.csv">Roll template</a>' +
-      '<button class="d-btn d-btn--secondary" data-act="usercsv">' + ico('download', 16, 2.2) + 'Export users</button></div>' +
+      '<button class="d-btn d-btn--secondary" data-act="usercsv">' + ico('download', 16, 2.2) + 'Export users</button>' +
+      '<button class="d-btn d-btn--primary" data-act="open-add" data-testid="open-add-resident">' + ico('plus', 16, 2.2) + 'Add resident</button></div>' +
       '<div class="filters"><div class="wards">' + wards + '</div>' +
       statuses.map(function (st) { return '<button type="button" class="d-filter' + (String(ui.userStatus || '') === st[0] ? ' on' : '') + '" data-act="ustatus" data-s="' + st[0] + '">' + st[1] + '</button>'; }).join('') +
-      '<input id="uq" data-testid="user-search" placeholder="Search name or phone" value="' + esc(ui.userQ || '') + '" style="margin-left:auto;height:36px;border-radius:10px;border:1px solid var(--line);padding:0 10px"></div>' +
-      '<div class="grid"><section class="d-card" style="overflow:auto"><table class="d-table t" data-testid="users-table"><thead><tr><th>Name</th><th>Phone</th><th>Ward</th><th>Status</th><th>Signed up</th><th>Requests</th><th>Votes</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></section>' +
-      '<aside style="display:flex;flex-direction:column;gap:16px"><section class="d-card" style="padding:16px"><h2 style="margin:0 0 8px">Add to the roll</h2>' +
-      '<input class="auth" id="r-name" placeholder="Name" data-testid="roll-name"><input class="auth" id="r-phone" placeholder="Phone" data-testid="roll-phone"><input class="auth" id="r-ward" placeholder="Ward" data-testid="roll-ward"><input class="auth" id="r-house" placeholder="House no."><input class="auth" id="r-voter" placeholder="Voter ID"><input class="auth" id="r-aadhaar" placeholder="Aadhaar last 4" maxlength="4">' +
-      '<button class="d-btn d-btn--primary" data-act="addroll" data-testid="add-roll">Add resident</button>' +
-      '<label class="d-btn d-btn--secondary" style="margin-top:8px">Upload CSV<input type="file" accept=".csv,text/csv" data-testid="roll-file" hidden></label></section>' +
-      '<section class="d-card" style="padding:16px"><h2 style="margin:0 0 8px">Audit</h2>' + (audit || '<p>No verification events yet.</p>') + '</section></aside></div>');
+      '<input id="uq" data-testid="user-search" placeholder="Search name or phone" value="' + esc(ui.userQ || '') + '"></div>' +
+      '<div class="grid users-grid"><section class="d-card" style="overflow:auto"><table class="d-table t" data-testid="users-table"><thead><tr><th>Name</th><th>Phone</th><th>Ward</th><th>Status</th><th>Signed up</th><th>Requests</th><th>Votes</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></section>' +
+      '<aside><section class="d-card audit-card"><h2>Audit</h2>' + (audit || '<p>No verification events yet.</p>') + '</section></aside></div>' + drawer);
     var q = document.getElementById('uq');
     if (q) q.addEventListener('input', function () { ui.userQ = q.value; clearTimeout(ui._uqt); ui._uqt = setTimeout(function () { loadUsers().then(render); }, 200); });
+    if (ui.addOpen) { var nameEl = document.getElementById('r-name'); if (nameEl) nameEl.focus(); }
     var file = document.querySelector('[data-testid=roll-file]');
     if (file) file.addEventListener('change', function () {
       var f = file.files && file.files[0];
@@ -433,7 +453,7 @@
     var map = { needs: renderDash, group: renderGroup, agenda: renderAgenda, meeting: renderMeeting, update: renderUpdate, review: renderReview, impact: renderImpact, settings: renderSettings, updates: renderUpdates, users: renderUsers };
     (map[ui.view] || renderDash)();
     var h = document.querySelector('h1');
-    if (h) { h.tabIndex = -1; try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+    if (h && !ui.addOpen) { h.tabIndex = -1; try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
   }
 
   /* ---------------- data ---------------- */
@@ -604,8 +624,31 @@
       var reason = window.prompt(act === 'approve' ? 'Why approve this resident?' : 'Why reject this resident?', act === 'approve' ? 'Lives in this ward' : 'Not on the ward roll');
       if (!reason) return;
       api('/api/admin/users/' + el.getAttribute('data-id') + '/decision', { body: { decision: act, reason: reason } }).then(function () { toast(act === 'approve' ? 'Approved. They can now raise a need and vote.' : 'Rejected.'); loadUsers().then(render); });
-    } else if (act === 'addroll') {
-      api('/api/admin/residents', { body: { name: document.getElementById('r-name').value, phone: document.getElementById('r-phone').value, ward: document.getElementById('r-ward').value, houseNo: document.getElementById('r-house').value, voterId: document.getElementById('r-voter').value, aadhaarLast4: document.getElementById('r-aadhaar').value } }).then(function () { toast('Added to the roll.'); loadUsers().then(render); }).catch(function (e) { toast(e.message); });
+    } else if (act === 'open-add') { ui.addOpen = true; ui.rollErr = {}; ui.roll = ui.roll || { ward: '1' }; renderUsers(); }
+    else if (act === 'close-add') { ui.addOpen = false; renderUsers(); }
+    else if (act === 'addroll') {
+      var roll = {
+        name: (document.getElementById('r-name').value || '').trim(),
+        phone: (document.getElementById('r-phone').value || '').replace(/\D/g, ''),
+        ward: document.getElementById('r-ward').value,
+        house: (document.getElementById('r-house').value || '').trim(),
+        voter: (document.getElementById('r-voter').value || '').trim(),
+        aadhaar: (document.getElementById('r-aadhaar').value || '').replace(/\D/g, ''),
+      };
+      ui.roll = roll;
+      var err = {};
+      if (roll.name.length < 2) err['r-name'] = 'Enter the name as it should appear on the roll.';
+      if (roll.phone.length !== 10) err['r-phone'] = 'Enter a 10-digit mobile number.';
+      if (!roll.ward) err['r-ward'] = 'Choose a ward.';
+      if (!roll.house && !roll.voter) err['r-house'] = 'Add a house number or a voter ID.';
+      if (roll.aadhaar && roll.aadhaar.length !== 4) err['r-aadhaar'] = 'Only the last 4 digits, or leave this blank.';
+      ui.rollErr = err;
+      if (Object.keys(err).length) { renderUsers(); return; }
+      api('/api/admin/residents', { body: { name: roll.name, phone: roll.phone, ward: roll.ward, houseNo: roll.house, voterId: roll.voter, aadhaarLast4: roll.aadhaar } }).then(function () {
+        ui.addOpen = false; ui.roll = { ward: '1' }; ui.rollErr = {};
+        toast('Added to the roll.');
+        loadUsers().then(render);
+      }).catch(function (e) { ui.rollErr = { form: e.message || 'Could not add this resident.' }; renderUsers(); });
     } else if (act === 'usercsv') {
       fetch('/api/admin/users.csv', { credentials: 'include' }).then(function (r) { return r.text(); }).then(function (text) {
         var blob = new Blob([text], { type: 'text/csv' });
