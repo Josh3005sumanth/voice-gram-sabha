@@ -44,7 +44,7 @@ Open:
 | http://localhost:3000/app | Villager app. On a laptop, use a narrow window or a phone. The microphone needs `localhost` or HTTPS. |
 | http://localhost:3000/admin | Panchayat console. Sarpanch **padma** / **padma-demo**. Secretary **anil** / **anil-demo**. |
 | http://localhost:3000/demo | Lakshmi’s story, driven by the real API. Reset is safe and repeatable. |
-| http://localhost:3000/ivr | Missed-call keypad. 1 Telugu / yes, 2 Hindi / no, 3 English / vote, 9 again. |
+| http://localhost:3000/ivr | Missed-call keypad. The demo line **9811100123** is already on the Ward 3 roll. 1 Telugu / yes, 2 Hindi / no, 3 English / vote, 9 again. |
 
 Without Docker:
 

@@ -223,7 +223,13 @@ function register(router, { store, svc, reseed, startedAt }) {
   router.del('/api/admin/agenda/:id', (req, res, { params }) => { const s = official(req); send(res, 200, svc.removeFromAgenda(params.id, actorOf(s))); });
   router.post('/api/admin/agenda/:id/decision', (req, res, { params, body }) => { const s = official(req, ['sarpanch']); send(res, 200, svc.decide(params.id, body, `Sarpanch ${s.name}`)); });
   router.post('/api/admin/updates/preview', (req, res, { body }) => { official(req); send(res, 200, svc.previewUpdate(body.groupId, body)); });
-  router.post('/api/admin/updates', (req, res, { body }) => { const s = official(req); send(res, 200, svc.publishUpdate(body.groupId, body, s.role === 'sarpanch' ? `Sarpanch ${s.name}` : `Secretary ${s.name}`)); });
+  router.post('/api/admin/updates', (req, res, { body }) => {
+    const s = official(req);
+    if (['ST-03', 'ST-04', 'ST-07', 'ST-08'].includes(body.template) && s.role !== 'sarpanch') {
+      return send(res, 403, { error: { code: 'FORBIDDEN', message: "Only the sarpanch can record a Gram Sabha decision. You're signed in as secretary." } });
+    }
+    send(res, 200, svc.publishUpdate(body.groupId, body, s.role === 'sarpanch' ? `Sarpanch ${s.name}` : `Secretary ${s.name}`));
+  });
   router.get('/api/admin/review', (req, res, { query }) => { official(req); send(res, 200, svc.reviewQueue(query.get('tab') || 'needs')); });
   router.post('/api/admin/requests/:id/recategorise', (req, res, { params, body }) => { const s = official(req); send(res, 200, svc.recategorise(params.id, body, actorOf(s))); });
   router.post('/api/admin/requests/:id/merge', (req, res, { params, body }) => { const s = official(req); send(res, 200, svc.mergeRequest(params.id, body.groupId, actorOf(s))); });
@@ -289,8 +295,8 @@ function register(router, { store, svc, reseed, startedAt }) {
     send(res, 200, svc.changeStaffPassword(s.username, body.current, body.next));
   });
   router.post('/api/admin/staff', (req, res, { body }) => {
-    const s = official(req, ['secretary']);
-    send(res, 200, svc.addStaffAccount(body, actorOf(s)));
+    const s = official(req, ['secretary', 'sarpanch']);
+    send(res, 200, svc.addStaffAccount(body, actorOf(s), s.role));
   });
   router.post('/api/admin/sessions/revoke', (req, res) => {
     official(req, ['sarpanch']);
@@ -299,6 +305,9 @@ function register(router, { store, svc, reseed, startedAt }) {
   });
   router.post('/api/admin/groups/:id/stage', (req, res, { params, body }) => {
     const s = official(req);
+    if (body.stage === 'reject' && s.role !== 'sarpanch') {
+      return send(res, 403, { error: { code: 'FORBIDDEN', message: "Only the sarpanch can reject a need. You're signed in as secretary." } });
+    }
     send(res, 200, svc.advanceNeed(params.id, body, actorOf(s)));
   });
 

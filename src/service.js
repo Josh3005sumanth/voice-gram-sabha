@@ -51,7 +51,8 @@ function createService(store) {
   const D = () => store.data;
 
   /* ---------------- helpers ---------------- */
-  const groupRequests = (g) => D().requests.filter((r) => r.groupId === g.id && r.status === 'confirmed');
+  // Spam is pulled out of the rank. A deleted account stays counted; only the voice is removed.
+  const groupRequests = (g) => D().requests.filter((r) => r.groupId === g.id && r.status === 'confirmed' && !r.spam);
   const villager = (id) => store.get('villagers', id);
   const isVerified = (v) => Boolean(v && v.verification === 'verified' && !v.deletedAt);
   // Ranking counts a vote only when that person is a verified resident.
@@ -602,10 +603,30 @@ function createService(store) {
     return { ...t, note, audience: (({ ids, ...rest }) => rest)(audienceOf(g)), number: (groupRequests(g)[0] || {}).number || null };
   }
 
+  function legalStatus(from, to) {
+    if (!to || to === from) return true;
+    const line = ['open', 'on_agenda', 'approved', 'in_progress', 'done'];
+    if (line.indexOf(from) === line.indexOf(to) + 1) return true;
+    const allowed = {
+      on_agenda: ['open'],
+      approved: ['on_agenda'],
+      inspect: ['on_agenda'],
+      deferred: ['on_agenda'],
+      in_progress: ['approved'],
+      done: ['in_progress'],
+      rejected: ['on_agenda', 'approved', 'in_progress', 'inspect', 'deferred'],
+    };
+    return (allowed[to] || []).includes(from);
+  }
+
   function publishUpdate(id, { template, note = '', workDate = null }, actor, opts = {}) {
     const g = store.get('groups', id);
     if (!g) throw err(404, 'NOT_FOUND');
     if (!STATUS[template]) throw err(400, 'BAD_TEMPLATE');
+    const nextStatus = STATUS_FOR_TEMPLATE[template];
+    if (nextStatus && !legalStatus(g.status, nextStatus)) {
+      throw Object.assign(err(400, 'BAD_STAGE'), { message: 'That update would skip a step. Move the need with the status buttons.' });
+    }
     const t = updateTexts(g, template, workDate);
     const u = store.insert('updates', {
       id: store.id('u'), groupId: g.id, template, note: String(note || '').slice(0, 500), noteLocal: null, noteAudio: null,
@@ -773,8 +794,8 @@ function createService(store) {
     const note = body && body.reason ? String(body.reason).trim().slice(0, 200) : '';
     if (action === 'approve') reviewed(r, actor);
     else if (action === 'flag') reviewed(r, actor, 'flagged', note || 'Flagged for another look');
-    else if (action === 'hide') { r.hidden = true; reviewed(r, actor, r.review ? r.review.state : 'reviewed', note || (r.review && r.review.reason)); }
-    else if (action === 'unhide') r.hidden = false;
+    else if (action === 'hide') { r.hidden = true; r.spam = true; reviewed(r, actor, r.review ? r.review.state : 'reviewed', note || (r.review && r.review.reason)); }
+    else if (action === 'unhide') { r.hidden = false; r.spam = false; }
     else throw Object.assign(err(400, 'BAD_ACTION'), { message: 'That action is not available.' });
     store.audit(actor, `request.${action}`, 'request', r.id);
     return reviewItem(r);
@@ -816,7 +837,11 @@ function createService(store) {
   }
 
   function exportCsv() {
-    const esc = (s) => `"${String(s == null ? '' : s).replace(/"/g, '""')}"`;
+    const esc = (s) => {
+      let t = String(s == null ? '' : s);
+      if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`;
+      return `"${t.replace(/"/g, '""')}"`;
+    };
     const rows = [['request_no', 'date', 'ward', 'topic', 'object', 'urgency', 'group', 'group_status', 'language', 'channel', 'transcript', 'translation', 'confidence', 'stt_engine']];
     for (const r of D().requests.filter((x) => x.status === 'confirmed').sort((a, b) => a.number - b.number)) {
       const g = store.get('groups', r.groupId) || { title: { en: '' }, status: '' };
@@ -1151,11 +1176,12 @@ function createService(store) {
     store.touch();
     return { ok: true };
   }
-  function addStaffAccount({ username, name, role, password }, actor) {
+  function addStaffAccount({ username, name, role, password }, actor, callerRole) {
     const user = String(username || '').trim().toLowerCase();
     if (!/^[a-z][a-z0-9-]{2,20}$/.test(user)) throw Object.assign(err(400, 'BAD_USERNAME'), { message: 'Username should be 3–21 letters, starting with a letter.' });
     if ((D().staff || []).some((s) => s.username === user)) throw Object.assign(err(409, 'TAKEN'), { message: 'That username is already in use.' });
     if (!['sarpanch', 'secretary'].includes(role)) throw Object.assign(err(400, 'BAD_ROLE'), { message: 'Role must be sarpanch or secretary.' });
+    if (role === 'sarpanch' && callerRole !== 'sarpanch') throw Object.assign(err(403, 'FORBIDDEN'), { message: 'Only the sarpanch can add another sarpanch.' });
     if (String(password || '').length < 8) throw Object.assign(err(400, 'WEAK_PASSWORD'), { message: 'Use at least 8 characters.' });
     const row = store.insert('staff', {
       id: store.id('st'), username: user, name: String(name || user).slice(0, 60), role,

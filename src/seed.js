@@ -156,6 +156,13 @@ function seed(store, opts = {}) {
     ward: v.ward, voterId: `TS${String(100000 + i)}`, houseNo: `${v.ward}-${(i % 80) + 1}`,
     aadhaarLast4: String(1000 + (i % 9000)).slice(-4), active: true, createdAt: v.createdAt, updatedAt: v.createdAt,
   }));
+  // The /ivr keypad calls from this number. It is on the Ward 3 roll so the demo can file a need.
+  const ivrPhone = '9811100123';
+  d.residents.push({
+    id: store.id('rs'), name: 'IVR demo line', phoneHash: svc._phone.phoneHash(ivrPhone), phoneEnc: svc._phone.encPhone(ivrPhone),
+    phoneMasked: svc._phone.maskPhone(ivrPhone), phoneList: '98xxxxx123', ward: 3, voterId: 'TSIVR', houseNo: '3-IVR',
+    aadhaarLast4: '0123', active: true, createdAt: iso(now), updatedAt: iso(now),
+  });
 
   /* ---- groups, requests ---- */
   const pinned = new Map();

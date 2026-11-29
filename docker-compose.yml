@@ -19,8 +19,9 @@ services:
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_MODEL: ${LLM_MODEL:-}
       OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
-      # Free local LLM: Ollama running on the host machine (optional; app boots fine without it)
-      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      # Leave empty so a clean `docker compose up` does not wait on a missing Ollama.
+      # Set OLLAMA_BASE_URL=http://host.docker.internal:11434 when Ollama is running on the host.
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
       RESEED: ${RESEED:-false}
     extra_hosts:
