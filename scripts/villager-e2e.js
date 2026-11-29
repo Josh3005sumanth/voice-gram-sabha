@@ -42,8 +42,66 @@ async function shot(page, name) {
 }
 
 async function noOverflow(page, label) {
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+  const wide = await page.evaluate(() => {
+    const doc = document.documentElement;
+    const limit = Math.min(window.innerWidth, doc.clientWidth, window.visualViewport ? window.visualViewport.width : window.innerWidth);
+    return doc.scrollWidth <= limit + 1 && doc.scrollWidth <= window.innerWidth + 1;
+  });
   if (!wide) throw new Error('horizontal scroll on ' + label);
+}
+
+/* Phone Chrome can report innerWidth as the zoomed-out layout width, so a
+   412px screen whose content is 650px wide still has scrollWidth === innerWidth.
+   Compare against the visual viewport as well. */
+async function fitsWidth(page) {
+  return page.evaluate(() => {
+    const doc = document.documentElement;
+    const inner = window.innerWidth;
+    const client = doc.clientWidth;
+    const visual = window.visualViewport ? Math.round(window.visualViewport.width) : client;
+    const scroll = doc.scrollWidth;
+    const limit = Math.min(inner, client, visual);
+    const stuck = [];
+    for (const el of document.querySelectorAll('img, h1, h2, .phone, .fl, .cta, .nav, .trust, .ctas, .band')) {
+      const r = el.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) continue;
+      if (r.left < -1 || r.right > client + 1) stuck.push((el.className && String(el.className).slice(0, 24)) || el.tagName);
+    }
+    return { scroll, inner, client, visual, stuck: stuck.slice(0, 6), ok: scroll <= limit + 1 && scroll <= inner + 1 && !stuck.length };
+  });
+}
+
+async function widthAudit(browser) {
+  const widths = [360, 390, 412, 430];
+  const open = ['/', '/app', '/admin', '/demo'];
+  for (const w of widths) {
+    const ctx = await browser.newContext({
+      viewport: { width: w, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, userAgent: UA,
+    });
+    const page = await ctx.newPage();
+    for (const pathName of open) {
+      await page.goto(`http://127.0.0.1:${PORT}${pathName}`, { waitUntil: 'domcontentloaded' });
+      const m = await fitsWidth(page);
+      if (!m.ok) throw new Error(pathName + ' overflows at ' + w + ' ' + JSON.stringify(m));
+    }
+    await page.goto(`http://127.0.0.1:${PORT}/admin`, { waitUntil: 'domcontentloaded' });
+    await page.fill('[data-testid=staff-user]', 'padma');
+    await page.fill('[data-testid=staff-pass]', 'padma-demo');
+    await page.click('[data-testid=signin]');
+    await page.waitForFunction(() => /Ranked needs/.test(document.querySelector('h1')?.textContent || ''));
+    const dash = await fitsWidth(page);
+    if (!dash.ok) throw new Error('admin dashboard overflows at ' + w + ' ' + JSON.stringify(dash));
+    await page.locator('button[data-v=meeting]').first().click();
+    await page.waitForFunction(() => document.body.dataset.s === '15');
+    const meet = await fitsWidth(page);
+    if (!meet.ok) throw new Error('meeting mode overflows at ' + w + ' ' + JSON.stringify(meet));
+    if (w === 412) {
+      await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'networkidle' });
+      await page.screenshot({ path: path.join(ROOT, 'docs/screenshots/landing-phone-412.png'), fullPage: true });
+    }
+    await ctx.close();
+  }
+  console.log('width audit ok');
 }
 
 async function unlock(page) {
@@ -347,6 +405,7 @@ async function main() {
     await reviewQueue(browser);
     await consolePhone(browser);
     await villagerPolish(browser);
+    await widthAudit(browser);
 
     await stitch();
     console.log('villager e2e ok', shots.length, 'frames');

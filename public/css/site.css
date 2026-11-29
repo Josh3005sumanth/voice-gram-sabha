@@ -7,22 +7,44 @@ button:disabled { cursor: default; opacity: .55; }
 :focus-visible { outline: 3px solid var(--info-600); outline-offset: 2px; }
 a { color: var(--info-700); }
 
-/* Landing fills the viewport; the 1440 design is the desktop layout. */
-body[data-page="landing"] { background: var(--cream-100); }
-[data-s="18"] .lp { width: min(1440px, 100%); margin: 0 auto; }
+/* Landing fills the viewport; the 1440 design is the desktop layout.
+   A nowrap row used to set a ~650px minimum, so a 412px phone zoomed out
+   and the hero, cards and dark headline were cut off on the left. */
+body[data-page="landing"] { background: var(--cream-100); overflow-x: clip; }
+[data-s="18"] .lp { width: min(1440px, 100%); max-width: 100%; margin: 0 auto; overflow-x: clip; }
 [data-s="18"] .nav { flex-wrap: wrap; }
+[data-s="18"] .nav img { width: auto; max-width: min(220px, 60vw); height: 40px; }
 [data-s="18"] .stage { min-height: 420px; }
+[data-s="18"] .wrap,
+[data-s="18"] .hero,
+[data-s="18"] .hero > *,
+[data-s="18"] .stage,
+[data-s="18"] .band,
+[data-s="18"] .sec,
+[data-s="18"] .cta,
+[data-s="18"] .foot { min-width: 0; max-width: 100%; box-sizing: border-box; }
 @media (max-width: 1100px) {
   [data-s="18"] .wrap { width: auto; padding: 0 20px; }
-  [data-s="18"] .hero { grid-template-columns: 1fr; padding: 28px 0 48px; }
-  [data-s="18"] .hero h1 { font-size: 40px; }
-  [data-s="18"] .stage { height: auto; min-height: 0; display: grid; gap: 16px; }
-  [data-s="18"] .phone { position: relative; left: auto !important; top: auto !important; transform: none !important; width: min(280px, 80vw); margin: 0 auto; }
-  [data-s="18"] .fl { position: relative; left: auto !important; top: auto !important; width: auto !important; }
-  [data-s="18"] .stats, [data-s="18"] .steps, [data-s="18"] .who, [data-s="18"] .worst { grid-template-columns: 1fr; }
-  [data-s="18"] .cta { width: auto; margin: 0 16px 40px; grid-template-columns: 1fr; padding: 28px; }
-  [data-s="18"] .formula { flex-wrap: wrap; }
-  [data-s="18"] .formula code { white-space: normal; }
+  [data-s="18"] .nav { height: auto; min-height: 64px; padding: 12px 0; gap: 10px 14px; }
+  [data-s="18"] .nav .btn { min-height: 44px; height: auto; }
+  [data-s="18"] .hero { grid-template-columns: minmax(0, 1fr); padding: 28px 0 48px; }
+  [data-s="18"] .eyebrow { height: auto; max-width: 100%; white-space: normal; }
+  [data-s="18"] .hero h1 { font-size: clamp(32px, 9vw, 48px); overflow-wrap: anywhere; }
+  [data-s="18"] .ctas { flex-wrap: wrap; }
+  [data-s="18"] .trust { flex-wrap: wrap; gap: 14px 18px; }
+  [data-s="18"] .trust div { white-space: normal; min-width: 0; }
+  [data-s="18"] .stage { height: auto; min-height: 0; display: grid; justify-items: center; gap: 16px; }
+  [data-s="18"] .phone { position: relative; left: auto !important; top: auto !important; transform: none !important; width: min(280px, 100%); max-width: 100%; margin: 0 auto; }
+  [data-s="18"] .phone img { max-width: 100%; height: auto; }
+  [data-s="18"] .fl { position: relative; left: auto !important; top: auto !important; width: 100% !important; max-width: 100%; box-sizing: border-box; justify-self: stretch; }
+  [data-s="18"] .fl b, [data-s="18"] .fl span { overflow-wrap: anywhere; }
+  [data-s="18"] .stats, [data-s="18"] .steps, [data-s="18"] .who, [data-s="18"] .worst { grid-template-columns: minmax(0, 1fr); }
+  [data-s="18"] .band h2 { font-size: clamp(28px, 8vw, 44px); overflow-wrap: anywhere; max-width: 100%; }
+  [data-s="18"] .sec h2, [data-s="18"] .cta h2 { font-size: clamp(28px, 8vw, 44px); overflow-wrap: anywhere; max-width: 100%; }
+  [data-s="18"] .stat b { font-size: clamp(36px, 12vw, 60px); }
+  [data-s="18"] .cta { width: auto; margin: 0 16px 40px; grid-template-columns: minmax(0, 1fr); padding: 28px; }
+  [data-s="18"] .formula { flex-wrap: wrap; max-width: 100%; }
+  [data-s="18"] .formula code { white-space: normal; overflow-wrap: anywhere; }
   [data-s="18"] .foot { flex-wrap: wrap; padding: 24px 20px 32px; }
 }
 
@@ -128,11 +150,11 @@ body[data-app="admin"][data-s="17"] .panel .d-btn { white-space: nowrap; }
 .ivr__status { font: 500 13px/1.4 var(--font-text); color: rgba(255,244,224,.7); min-height: 36px; }
 
 /* Demo walkthrough */
-.story { background: var(--cream-100); color: var(--ink-900); min-height: 100vh; }
-.story__bar { display: flex; align-items: center; gap: 16px; padding: 18px 28px; }
-.story__bar img { height: 36px; }
+.story { background: var(--cream-100); color: var(--ink-900); min-height: 100vh; overflow-x: clip; }
+.story__bar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; padding: 18px 16px; max-width: 100%; box-sizing: border-box; }
+.story__bar img { height: 36px; width: auto; max-width: min(180px, 46vw); }
 .story__wrap { width: min(880px, calc(100% - 32px)); margin: 0 auto 64px; }
-.story h1 { font: 600 40px/1.15 var(--font-display); letter-spacing: -.02em; margin: 8px 0; }
+.story h1 { font: 600 40px/1.15 var(--font-display); font-size: clamp(28px, 8vw, 40px); letter-spacing: -.02em; margin: 8px 0; overflow-wrap: anywhere; }
 .story .step { background: #fff; border-radius: 20px; padding: 18px 20px; margin: 12px 0; box-shadow: inset 0 0 0 1px var(--cream-300); }
 .story .step b { font: 600 16px/1.3 var(--font-display); }
 .story .step p { margin: 6px 0 0; color: var(--ink-600); font: 400 15px/1.5 var(--font-text); }
@@ -299,8 +321,9 @@ body[data-app="admin"] { overflow-x: clip; }
   body[data-app="admin"][data-s="15"] .stage .te { margin-left: 0; font-size: 22px; }
   body[data-app="admin"][data-s="15"] .stats { grid-template-columns: 1fr; }
   body[data-app="admin"][data-s="15"] .st b { font-size: 32px; }
+  body[data-app="admin"][data-s="15"] .kick { flex-wrap: wrap; row-gap: 8px; max-width: 100%; }
   body[data-app="admin"][data-s="15"] .kick,
-  body[data-app="admin"][data-s="15"] .mchip { white-space: normal; height: auto; min-height: 44px; }
+  body[data-app="admin"][data-s="15"] .mchip { white-space: normal; height: auto; min-height: 44px; max-width: 100%; }
   body[data-app="admin"][data-s="15"] .dbtn { flex: 1 1 100%; }
   body[data-app="admin"][data-s="15"] .clipbox { flex-wrap: wrap; }
   body[data-app="admin"][data-s="17"] .qi { min-height: 44px; }
