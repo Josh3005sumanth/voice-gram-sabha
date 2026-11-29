@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1720">
+  <meta name="description" content="Voice Gram Sabha — speak your village's needs in your own language.">
+  <title>🎤 Voice Gram Sabha</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎤</text></svg>">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="villager">
+  <header class="topbar">
+    <span class="brand" aria-label="Voice Gram Sabha">🏛️🎤</span>
+    <button id="btn-lang" class="chip" aria-label="Change language">🌐 <span id="cur-lang">—</span></button>
+    <button id="btn-me" class="chip" aria-label="My phone and ward">🏘️ <span id="cur-ward">—</span></button>
+  </header>
+
+  <main id="app">
+    <!-- 1. Language -->
+    <section id="s-lang" class="screen" aria-label="Choose language">
+      <h1 class="screen-title">🌐 भाषा · Language</h1>
+      <div id="lang-grid" class="lang-grid"></div>
+    </section>
+
+    <!-- 2. Phone login, no password -->
+    <section id="s-login" class="screen" hidden aria-label="Phone number and ward">
+      <button class="replay" data-say="enterPhone" aria-label="Listen again">🔊</button>
+      <label class="big-field">
+        <span aria-hidden="true">📱</span>
+        <input id="phone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel" placeholder="98xxxxxxxx" aria-label="Phone number">
+      </label>
+      <div class="ward-grid" id="ward-grid" role="radiogroup" aria-label="Ward"></div>
+      <div class="opt-grid" aria-label="About you (optional)">
+        <button class="opt-btn" data-opt="gender" data-val="f" aria-pressed="false" aria-label="Woman">👩</button>
+        <button class="opt-btn" data-opt="gender" data-val="m" aria-pressed="false" aria-label="Man">👨</button>
+        <button class="opt-btn" data-opt="literate" data-val="yes" aria-pressed="false" aria-label="I can read">📖✓</button>
+        <button class="opt-btn" data-opt="literate" data-val="no" aria-pressed="false" aria-label="I cannot read">📖✗</button>
+      </div>
+      <button class="btn-pill" data-say="aboutYou" aria-label="Listen">🔊 👩👨📖</button>
+      <button id="login-go" class="btn-round ok" aria-label="Continue">✓</button>
+    </section>
+
+    <!-- 3. Speak a need -->
+    <section id="s-speak" class="screen" hidden aria-label="Speak your need">
+      <button class="replay" data-say="tapToSpeak" aria-label="Listen again">🔊</button>
+      <div id="speak-idle" class="center-stack">
+        <button id="mic" class="mic" aria-label="Tap to speak"><span class="mic-icon">🎤</span></button>
+        <p id="live-text" class="live-text" aria-live="polite"></p>
+      </div>
+      <div id="speak-confirm" class="center-stack" hidden>
+        <blockquote id="heard" class="heard"></blockquote>
+        <button id="heard-play" class="btn-pill" aria-label="Play">🔊</button>
+        <div class="row-2">
+          <button id="redo" class="btn-round neutral" aria-label="Record again">🔁</button>
+          <button id="send" class="btn-round ok" aria-label="Send">✓</button>
+        </div>
+      </div>
+      <div id="speak-sent" class="center-stack" hidden>
+        <div class="big-emoji">✅</div>
+        <p class="count-line">👥 <span id="sent-count">1</span></p>
+        <button id="sent-again" class="btn-round neutral" aria-label="New request">🎤</button>
+      </div>
+      <div id="fallback" class="fallback" hidden>
+        <p class="fallback-title">💬 ⌨️</p>
+        <div id="samples" class="samples"></div>
+        <form id="type-form" class="type-form">
+          <input id="type-input" type="text" aria-label="Type your need" placeholder="⌨️ …">
+          <button class="btn-pill ok" aria-label="Use this">✓</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 4. Vote on agenda -->
+    <section id="s-vote" class="screen" hidden aria-label="Vote">
+      <h1 class="screen-title">🗳️</h1>
+      <div id="vote-list" class="card-list"></div>
+    </section>
+
+    <!-- 5. Updates -->
+    <section id="s-updates" class="screen" hidden aria-label="Updates">
+      <h1 class="screen-title">📢</h1>
+      <button id="updates-all" class="btn-pill" aria-label="Play all">▶️ 🔊</button>
+      <div id="update-list" class="card-list"></div>
+    </section>
+
+    <!-- 6. Simulated missed call (IVR) -->
+    <section id="s-call" class="screen" hidden aria-label="Missed call">
+      <div class="phone-sim">
+        <p class="call-number">📞 1800-120-4567</p>
+        <p id="call-status" class="call-status" aria-live="polite">☎️</p>
+        <div id="call-steps" class="call-steps"></div>
+        <div class="keypad" id="keypad" hidden>
+          <button data-key="1" aria-label="1: send">1 ✓</button>
+          <button data-key="2" aria-label="2: record again">2 🔁</button>
+          <button data-key="3" aria-label="3: hear updates">3 📢</button>
+        </div>
+        <button id="call-start" class="btn-round call" aria-label="Give a missed call">📞</button>
+        <button id="call-end" class="btn-round danger" aria-label="Hang up" hidden>📵</button>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabbar" id="tabbar" hidden>
+    <button data-tab="s-speak" class="active" aria-label="Speak">🎤</button>
+    <button data-tab="s-vote" aria-label="Vote">🗳️<span id="vote-badge" class="badge" hidden></span></button>
+    <button data-tab="s-updates" aria-label="Updates">📢</button>
+    <button data-tab="s-call" aria-label="Missed call">📞</button>
+  </nav>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="/shared/i18n.js"></script>
+  <script src="/voice.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

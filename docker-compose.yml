@@ -1,0 +1,24 @@
+# `docker compose up` — no .env and no API keys needed.
+# Optional keys are read from a local .env (see .env.example) if you create one.
+services:
+  app:
+    build: .
+    image: voice-gram-sabha:latest
+    container_name: voice-gram-sabha
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      ADMIN_PIN: ${ADMIN_PIN:-1234}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      RESEED: ${RESEED:-false}
+    volumes:
+      - vgs-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  vgs-data:

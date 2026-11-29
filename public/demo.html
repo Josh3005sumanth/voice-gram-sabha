@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>🎬 Demo mode · Voice Gram Sabha</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="demo">
+  <div class="caption-bar">
+    <span style="font-size:34px">🎬</span>
+    <div class="caption" id="caption">Voice Gram Sabha: a 2-minute guided story<small>Phone on the left, sarpanch dashboard on the right. Press Start, then record your screen.</small></div>
+    <button id="start" class="btn primary">▶️ Start demo</button>
+    <button id="next" class="btn" disabled>⏭️ Next</button>
+    <label class="card-sub"><input type="checkbox" id="auto" checked> auto-advance</label>
+  </div>
+  <div class="progress"><i id="progress"></i></div>
+  <div class="demo-stage">
+    <div class="phone-frame"><iframe id="phone" src="/?demo=1" title="Villager phone"></iframe></div>
+    <div class="desk-frame"><iframe id="desk" src="/admin" title="Sarpanch dashboard"></iframe></div>
+  </div>
+  <script src="/shared/i18n.js"></script>
+  <script src="/demo.js"></script>
+</body>
+</html>

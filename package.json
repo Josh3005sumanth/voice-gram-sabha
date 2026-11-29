@@ -1,0 +1,15 @@
+{
+  "name": "voice-gram-sabha",
+  "version": "1.0.0",
+  "description": "Voice-first Gram Sabha: villagers raise local needs by speaking in their own language; sarpanches get a ranked, voice-backed agenda.",
+  "main": "server.js",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test",
+    "reseed": "RESEED=true node server.js"
+  }
+}

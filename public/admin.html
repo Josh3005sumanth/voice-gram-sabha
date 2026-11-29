@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>🏛️ Sarpanch Dashboard · Voice Gram Sabha</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏛️</text></svg>">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="admin">
+  <div id="pin" class="pin-overlay" hidden>
+    <form id="pin-form" class="pin-box">
+      <div style="font-size:48px">🏛️🔐</div>
+      <strong>Sarpanch login</strong>
+      <input id="pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="••••" aria-label="Admin PIN" autofocus>
+      <button class="btn primary">🔓 Open dashboard</button>
+      <small class="card-sub">Demo PIN: 1234</small>
+    </form>
+  </div>
+
+  <header class="admin-head">
+    <h1>🏛️ Voice Gram Sabha · Sarpanch Dashboard</h1>
+    <span class="pill"><span class="live-dot"></span>Live</span>
+    <span id="ai-llm" class="pill">🧠 …</span>
+    <span id="ai-sarvam" class="pill">🗣️ …</span>
+    <a class="btn" href="/" target="_blank" rel="noopener">📱 Villager app</a>
+    <a class="btn" href="/demo.html" target="_blank" rel="noopener">🎬 Demo mode</a>
+    <button id="reset" class="btn" title="Reload the 30 sample requests">♻️ Reset demo data</button>
+  </header>
+
+  <div class="admin-grid">
+    <main>
+      <div class="stats" id="stats"></div>
+
+      <section class="panel">
+        <h2>📊 Ranked village needs <span class="card-sub">score = people × urgency</span></h2>
+        <div class="filters">
+          <label>🏘️ <select id="f-ward" aria-label="Filter by ward"><option value="">All wards</option></select></label>
+          <label>🏷️ <select id="f-topic" aria-label="Filter by topic"><option value="">All topics</option></select></label>
+          <span class="card-sub" id="updated-at"></span>
+        </div>
+        <div id="issues"></div>
+      </section>
+    </main>
+
+    <aside>
+      <section class="panel">
+        <h2>🌱 Impact <span class="card-sub">pilot metrics</span></h2>
+        <div id="impact"></div>
+      </section>
+
+      <section class="panel">
+        <h2>🗓️ Gram Sabha agenda &amp; votes</h2>
+        <div id="agenda"></div>
+      </section>
+
+      <section class="panel">
+        <h2>📢 Send a voice update</h2>
+        <form id="update-form" class="update-form">
+          <select id="u-issue" aria-label="Issue"></select>
+          <select id="u-status" aria-label="Ready-made status (spoken in all 6 languages)">
+            <option value="">✍️ Custom message only</option>
+          </select>
+          <div style="display:flex;gap:8px">
+            <input id="u-text" style="flex:1" placeholder="Optional note, e.g. contractor: Ramesh" aria-label="Message">
+            <button type="button" id="u-mic" class="btn" title="Dictate">🎤</button>
+          </div>
+          <button class="btn primary">📣 Send to villagers (spoken in their language)</button>
+          <small class="card-sub" id="u-note"></small>
+        </form>
+        <div id="updates" style="margin-top:10px"></div>
+      </section>
+
+      <section class="panel">
+        <h2>🆕 Live feed</h2>
+        <div id="feed"></div>
+      </section>
+    </aside>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="/shared/i18n.js"></script>
+  <script src="/voice.js"></script>
+  <script src="/admin.js"></script>
+</body>
+</html>
