@@ -679,6 +679,13 @@ async function farmerJourney(browser) {
   });
   await staff.waitForTimeout(200);
   await staff.screenshot({ path: path.join(shotAt, 'admin-farmer-needs-1280.png') });
+  await staff.setViewportSize({ width: 1024, height: 800 });
+  await staff.waitForTimeout(200);
+  await staff.evaluate(() => {
+    const row = [...document.querySelectorAll('b')].find((b) => /Farm irrigation/i.test(b.textContent || ''));
+    if (row) row.scrollIntoView({ block: 'center' });
+  });
+  await staff.screenshot({ path: path.join(shotAt, 'ranked-needs-1024.png') });
   console.log('farmer journey ok', water.slice(0, 80));
   await ctx.close();
   await admin.close();
