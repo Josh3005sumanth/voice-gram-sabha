@@ -1,5 +1,8 @@
 # Voice Gram Sabha — zero npm dependencies, so the build needs no network
-# and no native compilers. Image is ~50 MB on alpine.
+# and no native compilers. The copied app is 23 MB (mostly prompt audio).
+# node:20-alpine itself is larger than the old "~50 MB" note; this image was
+# not rebuilt in CI here (the Docker socket was not available). Expect a
+# built image well above 50 MB.
 FROM node:20-alpine
 
 ENV NODE_ENV=production \

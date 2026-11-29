@@ -73,20 +73,20 @@ const PHRASES = {
 
 // One row per open group: [object, ward, people, yes, no, firstDaysAgo, newThisWeek, urgency, onAgenda, title?, summaryEn, summaryTe]
 const GROUPS = [
-  ['handpump', 3, 23, 14, 3, 12, 4, 'high', false, { en: 'Handpump broken near temple', te: 'చేతి పంపు రిపేర్', hi: 'मंदिर के पास हैंडपंप खराब' },
+  ['handpump', 3, 23, 14, 3, 12, 4, 'high', true, { en: 'Handpump broken near temple', te: 'గుడి దగ్గర చేతి పంపు పాడైంది', hi: 'मंदिर के पास हैंडपंप खराब' },
     'The only handpump on the temple lane has been broken for about two months. Women walk to the Ward 2 borewell, about 1 km each way, several times a day.',
     'గుడి వీధిలోని ఒకే ఒక్క చేతి పంపు రెండు నెలలుగా పనిచేయడం లేదు. మహిళలు రోజుకు చాలాసార్లు వార్డు 2 బోరు దగ్గరికి నడిచి వెళ్తున్నారు.'],
-  ['streetlight', 1, 17, 12, 2, 9, 3, 'medium', true, { en: 'Streetlights out, school road', te: 'వీధి దీపాలు', hi: 'स्कूल रोड पर स्ट्रीट लाइट बंद' },
+  ['streetlight', 1, 17, 12, 2, 9, 3, 'medium', true, { en: 'Streetlights out, school road', te: 'బడి రోడ్డు వీధి దీపాలు వెలగడం లేదు', hi: 'स्कूल रोड पर स्ट्रीट लाइट बंद' },
     'Most streetlights on the school road have been off for over a week. Parents say children are afraid to walk back from tuition after dark.', 'బడి రోడ్డులోని వీధి దీపాలు వారం రోజులుగా వెలగడం లేదు. చీకటి పడ్డాక పిల్లలు నడవడానికి భయపడుతున్నారు.'],
-  ['drain', 4, 14, 9, 1, 21, 0, 'high', true, { en: 'Drain overflow at market', te: 'మురుగు కాలువ', hi: 'बाज़ार में नाली उफन रही' },
+  ['drain', 4, 14, 9, 1, 21, 0, 'high', true, { en: 'Drain overflow at market', te: 'మార్కెట్ దగ్గర మురుగు కాలువ పొంగుతోంది', hi: 'बाज़ार में नाली उफन रही' },
     'The open drain beside the market overflows onto the road after every rain. Shopkeepers report bad smell and mosquitoes.', 'మార్కెట్ పక్కన మురుగు కాలువ ప్రతి వర్షానికి రోడ్డు మీదికి పొంగుతోంది. వాసన, దోమలు ఎక్కువయ్యాయి.'],
-  ['ration', 2, 18, 6, 4, 6, 5, 'medium', false, { en: 'Ration shop shut weekdays', te: 'రేషన్ దుకాణం', hi: 'राशन की दुकान बंद' },
+  ['ration', 2, 18, 6, 4, 6, 5, 'medium', false, { en: 'Ration shop shut weekdays', te: 'రేషన్ దుకాణం వారంలో ఒక్క రోజే తెరుస్తోంది', hi: 'राशन की दुकान बंद' },
     'The fair price shop opens only one day a week, so daily-wage families lose a day of work to collect rice.', 'రేషన్ దుకాణం వారంలో ఒక్క రోజే తెరుస్తున్నారు. కూలీ కుటుంబాలు బియ్యం కోసం ఒక రోజు పని మానుకోవాల్సి వస్తోంది.'],
   ['anganwadi', 2, 9, 8, 0, 4, 4, 'high', true, { en: 'No water at anganwadi', te: 'అంగన్‌వాడీలో నీరు లేదు', hi: 'आंगनवाड़ी में पानी नहीं' },
     'The anganwadi centre has had no drinking water for the children since its tap broke.', 'కుళాయి పాడైనప్పటి నుంచి అంగన్‌వాడీ కేంద్రంలో పిల్లలకు తాగునీరు లేదు.'],
-  ['pension', 3, 11, 5, 1, 15, 0, 'medium', false, { en: 'Pension delayed 3 months', te: 'పింఛను ఆలస్యం', hi: 'पेंशन 3 महीने से रुकी' },
+  ['pension', 3, 11, 5, 1, 15, 0, 'medium', false, { en: 'Pension delayed 3 months', te: 'మూడు నెలలుగా వృద్ధుల పింఛను రాలేదు', hi: 'पेंशन 3 महीने से रुकी' },
     'Several elderly residents have not received their old-age pension for three months.', 'చాలా మంది వృద్ధులకు మూడు నెలలుగా పింఛను రాలేదు.'],
-  ['road', 4, 8, 2, 1, 10, 2, 'medium', true, { en: 'Road floods, SC colony', te: 'ఎస్సీ కాలనీ రోడ్డు', hi: 'एससी कॉलोनी की सड़क पर पानी' },
+  ['road', 4, 8, 2, 1, 10, 2, 'medium', true, { en: 'Road floods, SC colony', te: 'ఎస్సీ కాలనీ రోడ్డు వర్షానికి మునుగుతోంది', hi: 'एससी कॉलोनी की सड़क पर पानी' },
     'The SC colony road floods after rain and has deep potholes; two-wheelers cannot pass.', 'వర్షం పడితే ఎస్సీ కాలనీ రోడ్డు మునుగుతోంది, గుంతలతో బైక్ వెళ్లడం లేదు.'],
   ['garbage', 1, 6, 0, 0, 18, 0, 'medium', false, null, 'Garbage is not being collected near the school road.', 'బడి రోడ్డు దగ్గర చెత్త తీయడం లేదు.'],
   ['electricity', 2, 8, 0, 0, 7, 2, 'medium', false, null, 'Frequent power cuts; the Ward 2 transformer trips every evening.', 'రోజూ కరెంటు పోతోంది, వార్డు 2 ట్రాన్స్‌ఫార్మర్ సాయంత్రం ఆగిపోతోంది.'],
@@ -255,7 +255,7 @@ function seed(store, opts = {}) {
   }
 
   /* ---- agenda: 4 items already on it (the demo adds the handpump as the 5th) ---- */
-  const agendaOrder = [['streetlight', 1, 5], ['drain', 4, 7], ['anganwadi', 2, 2], ['road', 4, 3]];
+  const agendaOrder = [['handpump', 3, 1], ['streetlight', 1, 5], ['drain', 4, 7], ['anganwadi', 2, 2], ['road', 4, 3]];
   for (const [object, ward, daysAgo] of agendaOrder) {
     const g = d.groups.find((x) => x.object === object && x.ward === ward);
     svc.addToAgenda(g.id, 'seed');
@@ -264,6 +264,11 @@ function seed(store, opts = {}) {
     g.history.forEach((h) => { if (h.status === 'on_agenda') h.at = at; });
     d.updates.filter((u) => u.groupId === g.id).forEach((u) => { u.ts = at; u.author = 'Sarpanch Padma'; });
     d.deliveries.filter((x) => d.updates.some((u) => u.id === x.updateId && u.groupId === g.id)).forEach((x) => { x.ts = at; if (rand() < 0.7) x.heardAt = at; });
+  }
+  const pump = d.groups.find((x) => x.object === 'handpump' && x.ward === 3);
+  if (pump && !pump.verifiedAt) {
+    pump.verifiedAt = pump.createdAt;
+    pump.history.unshift({ status: 'verified', at: pump.createdAt });
   }
   /* ---- 40 named sign-ins on top of the anonymous sample ----
    * Phones are in the 98000021xx demo range. Pending and rejected people are

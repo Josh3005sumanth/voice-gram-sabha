@@ -123,6 +123,8 @@ test('marking a need done stores a photo and queues a spoken update', async () =
   const { store, svc } = boot();
   const hand = store.data.groups.find((g) => g.object === 'handpump' && g.ward === 3);
   const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  svc.decide(hand.id, { decision: 'approve' }, 'Sarpanch Padma');
+  svc.advanceNeed(hand.id, { stage: 'in_progress' }, 'sarpanch:Padma');
   const out = svc.advanceNeed(hand.id, { stage: 'done', photo: png, note: 'Pump repaired' }, 'sarpanch:Padma');
   assert.equal(out.group.status, 'done');
   assert.equal(out.group.pipeline.current, 'done');

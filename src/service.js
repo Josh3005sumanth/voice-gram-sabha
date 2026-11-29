@@ -10,7 +10,7 @@ const { breakdown, sortRanked, explain } = require('./ranking');
 const pipeline = require('./pipeline');
 const ai = require('./ai');
 const sahayak = require('./sahayak');
-const { sendSms, hashPassword, verifyPassword } = require('./auth');
+const { sendSms, hashPassword, verifyPassword, mobileDigits } = require('./auth');
 const settingsLib = require('./settings');
 
 const { OBJECTS, TOPICS, STATUS, STATUS_BY_KEY, DECISION_STATUS, LANGS } = catalog;
@@ -102,7 +102,7 @@ function createService(store) {
       else if (st === 'in_progress') next = { stage: 'done', label: 'Mark done' };
     }
     const back = st === 'done' || st === 'in_progress' || st === 'approved';
-    return { current, stages, next, back, canReject: !['rejected', 'done'].includes(st) };
+    return { current, stages, next, back, canReject: ['on_agenda', 'approved', 'in_progress', 'inspect', 'deferred'].includes(st) };
   }
 
   function ranked({ ward, topic, status = 'open', q } = {}) {
@@ -143,8 +143,7 @@ function createService(store) {
 
   /** Find or create a villager and open a session. Ward may be chosen afterwards. */
   function ensureVillager({ phone, lang, ward, channel = 'app' }) {
-    const digits = String(phone || '').replace(/\D/g, '').slice(-10);
-    if (digits.length !== 10) throw err(400, 'BAD_PHONE', 'VP-04');
+    const digits = mobileDigits(phone);
     const w = ward == null || ward === '' ? null : Number(ward);
     if (w != null && !D().gp.wards.some((x) => x.n === w)) throw err(400, 'BAD_WARD', 'VP-04b');
     const enabled = cfg().voice.enabled || LANGS;
@@ -451,11 +450,12 @@ function createService(store) {
   }
 
   function openNeeds(v) {
-    const list = ranked({ status: 'open' }).slice(0, 8);
-    return list.map((g) => {
+    const list = ranked({ status: 'open' }).slice(0, 12);
+    return list.sort((a, b) => (Number(a.ward) === Number(v.ward) ? 0 : 1) - (Number(b.ward) === Number(v.ward) ? 0 : 1) || b.why.score - a.why.score).map((g) => {
       const mine = D().votes.filter((x) => x.groupId === g.id && x.villagerId === v.id).sort((a, b) => (a.ts < b.ts ? 1 : -1))[0];
       const total = g.why.Y + g.why.N;
-      return { ...g, myVote: mine ? mine.value : null, canVote: isVerified(v) && Number(v.ward) === Number(g.ward),
+      const block = !isVerified(v) ? 'unverified' : Number(v.ward) !== Number(g.ward) ? 'ward' : null;
+      return { ...g, myVote: mine ? mine.value : null, canVote: !block, block,
         votes: { yes: g.why.Y, no: g.why.N, total, yesPct: total ? Math.round((g.why.Y / total) * 100) : 0 },
         question: catalog.clips.vote(g.object, g.ward), needClip: catalog.clips.need(g.object, g.ward) };
     });
@@ -465,7 +465,7 @@ function createService(store) {
     assertVerified(v);
     const g = store.get('groups', groupId);
     if (!g || !VOTABLE.includes(g.status)) throw err(404, 'NOT_VOTABLE', 'VP-14');
-    if (Number(v.ward) !== Number(g.ward)) throw err(403, 'WRONG_WARD');
+    if (Number(v.ward) !== Number(g.ward)) throw Object.assign(err(403, 'WRONG_WARD'), { message: `Only Ward ${g.ward} residents can vote on this.` });
     let val = value;
     if (!val && transcript) val = catalog.matchAnswer(transcript);
     if (!['yes', 'no'].includes(val)) throw err(422, 'VOTE_UNCLEAR', 'VP-14');
@@ -564,8 +564,11 @@ function createService(store) {
   function decide(id, { decision, note, workDate }, actor) {
     const g = store.get('groups', id);
     if (!g) throw err(404, 'NOT_FOUND');
+    const onAgendaNow = g.agenda && g.status === 'on_agenda';
+    const laterReject = decision === 'reject' && g.agenda && ['approved', 'in_progress', 'inspect', 'deferred'].includes(g.status);
+    if (!onAgendaNow && !laterReject) throw Object.assign(err(400, 'NOT_ON_AGENDA'), { message: 'Only a need that is on the Gram Sabha agenda can be decided.' });
     const template = DECISION_STATUS[decision];
-    if (!template) throw err(400, 'BAD_DECISION');
+    if (!template) throw Object.assign(err(400, 'BAD_DECISION'), { message: 'Choose approve, inspect, defer, or reject.' });
     g.decision = { value: decision, note: note || '', workDate: workDate || null, at: nowIso(), by: actor };
     store.audit(actor, 'decision', 'group', g.id, { decision });
     const u = publishUpdate(g.id, { template, note, workDate }, actor);
@@ -579,8 +582,10 @@ function createService(store) {
     const text = {}; const clips = {};
     for (const lang of LANGS) {
       const frame = { en: `News from your panchayat about ${o.title.en}:`, hi: `${o.title.hi} के बारे में आपकी पंचायत से खबर:`, te: `${o.title.te} గురించి మీ పంచాయతీ నుండి సమాచారం:` }[lang];
-      const work = wd != null && ['ST-03', 'ST-05'].includes(template) ? ` ${catalog.promptScripts(lang)[`WS-${wd}`]}` : '';
-      text[lang] = `${frame} ${st[lang]}${work}`;
+      const names = { en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], hi: ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'], te: ['ఆదివారం', 'సోమవారం', 'మంగళవారం', 'బుధవారం', 'గురువారం', 'శుక్రవారం', 'శనివారం'] };
+      const due = wd != null && template === 'ST-05' ? { en: ` Expected by ${names.en[wd]}.`, hi: ` ${names.hi[wd]} तक पूरा होने की उम्मीद है।`, te: ` ${names.te[wd]} లోపు పూర్తవుతుందని అంచనా.` }[lang] : '';
+      const work = wd != null && template === 'ST-03' ? ` ${catalog.promptScripts(lang)[`WS-${wd}`]}` : '';
+      text[lang] = `${frame} ${st[lang]}${work}${due}`;
       clips[lang] = catalog.clips.update(g.object, template, work ? wd : null);
     }
     return { text, clips, workDay: wd };
@@ -838,8 +843,9 @@ function createService(store) {
   }
 
   function addResident(row) {
-    const digits = String(row.phone || '').replace(/\D/g, '').slice(-10);
-    if (digits.length !== 10) throw err(400, 'BAD_PHONE');
+    let digits;
+    try { digits = mobileDigits(row.phone); }
+    catch (e) { throw Object.assign(err(400, 'BAD_PHONE'), { message: e.message }); }
     const ward = Number(row.ward);
     if (!D().gp.wards.some((w) => w.n === ward)) throw err(400, 'BAD_WARD');
     const aadhaarLast4 = cleanAadhaar(row);
@@ -995,7 +1001,9 @@ function createService(store) {
     if (!g) throw err(404, 'NOT_FOUND');
     const who = String(assignee || '').trim().slice(0, 80);
     const when = workDate || null;
+    const deny = (message) => { throw Object.assign(err(400, 'BAD_STAGE'), { message }); };
     if (stage === 'verified') {
+      if (!['open', 'on_agenda'].includes(g.status) || g.verifiedAt) deny('This need is already verified, or it is past that step.');
       g.verifiedAt = nowIso();
       g.history.push({ status: 'verified', at: g.verifiedAt });
       const u = publishUpdate(g.id, { template: 'ST-01', note: note || 'The panchayat verified this need.' }, actor);
@@ -1003,6 +1011,7 @@ function createService(store) {
       return { group: groupView(g), update: u };
     }
     if (stage === 'in_progress') {
+      if (g.status !== 'approved') deny('Approve this need in the Gram Sabha before starting work.');
       g.work = { assignee: who || null, expected: when, at: nowIso() };
       const line = note || (who ? `Work has started. ${who} is doing it.` : 'Work has started.');
       const u = publishUpdate(id, { template: 'ST-05', note: line, workDate: when }, actor);
@@ -1010,6 +1019,7 @@ function createService(store) {
       return { group: groupView(g), update: u };
     }
     if (stage === 'done') {
+      if (g.status !== 'in_progress') deny('Start the work before marking it done.');
       if (photo) saveProof(g, photo);
       const u = publishUpdate(id, { template: 'ST-06', note: note || 'The work is complete.' }, actor);
       store.audit(actor, 'need.done', 'group', g.id, { proof: Boolean(g.proof) });
@@ -1018,13 +1028,14 @@ function createService(store) {
     if (stage === 'back') {
       const order = ['on_agenda', 'approved', 'in_progress', 'done'];
       const idx = order.indexOf(g.status);
-      if (idx <= 0) throw err(400, 'BAD_STAGE');
+      if (idx <= 0) deny('This need cannot move back from here.');
       const template = { on_agenda: 'ST-02', approved: 'ST-03', in_progress: 'ST-05' }[order[idx - 1]];
       const u = publishUpdate(id, { template, note: note || 'Moved back one step.' }, actor);
       store.audit(actor, 'need.back', 'group', g.id, { to: g.status });
       return { group: groupView(g), update: u };
     }
     if (stage === 'reject') {
+      if (!['on_agenda', 'approved', 'in_progress', 'inspect', 'deferred'].includes(g.status)) deny('Only a need on the agenda, or one already approved, can be rejected.');
       const out = decide(id, { decision: 'reject', note: note || 'Not taken up for now.' }, actor);
       store.audit(actor, 'need.reject', 'group', g.id);
       return out;

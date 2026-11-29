@@ -1,5 +1,19 @@
 # Voice Gram Sabha
 
+**Live:** [https://voice-gram-sabha-v2.onrender.com](https://voice-gram-sabha-v2.onrender.com) — this becomes the main URL after the branch merges.
+
+**Demo video:** &lt;YouTube link coming&gt;
+
+**Pitch deck:** [docs/pitch/Voice-Gram-Sabha-Pitch.pdf](docs/pitch/Voice-Gram-Sabha-Pitch.pdf)
+
+### 60-second judge path
+
+1. Open the [villager app](https://voice-gram-sabha-v2.onrender.com/app). Telugu is already selected. Tap once, then the Telugu tile, then OK.
+2. Agree twice. Phone **9876500012** (Lakshmi, Ward 3). The demo code is on the screen. She lands home, greeted by name.
+3. Open Village needs. Her ward is first. A need from another ward says only that ward can vote.
+4. Open the [console](https://voice-gram-sabha-v2.onrender.com/admin). **padma** / **padma-demo** (or tap Fill sarpanch). The top need is the temple handpump, already verified and on the Gram Sabha agenda.
+5. Meeting mode, Approve, then Start work, then Mark done. Settings (gear) is the same screen on a phone, as an accordion.
+
 Villagers raise what the village needs by speaking. The sarpanch gets one ranked list, with the reason for every rank written out. After the Gram Sabha, everyone hears the decision in their own language.
 
 Built for the Scaler × Wispr Flow hackathon, theme *India Runs on Voice*, and meant to be used by a real gram panchayat: Telugu first, then Hindi and English, on a cheap Android phone in Chrome. The sample village is **Kondapur, Siddipet, Telangana** — four wards, clearly labelled sample data. Lakshmi (58, Ward 3) already has handpump request **#12**.
@@ -95,7 +109,7 @@ design/ui          Approved screens. public/css is generated from them.
 
 Tickets and accounts are a JSON file in `data/` (Docker volume `vgs-data`), so a container restart keeps them. The Render free tier disk is ephemeral: a new deploy or a spin-down starts again from the Kondapur sample.
 
-Staff sign in with a username and a scrypt password. The seeded accounts are `padma` / `padma-demo` (sarpanch) and `anil` / `anil-demo` (secretary). A sarpanch cannot export the request CSV or edit the review queue. A secretary cannot record the Gram Sabha decision. Villagers sign in with a phone number and a one-time code. Both sessions are httpOnly cookies.
+Staff sign in with a username and a scrypt password. The seeded accounts are `padma` / `padma-demo` (sarpanch) and `anil` / `anil-demo` (secretary). Both can review the queue and move a need along the legal steps. Only the sarpanch records the Gram Sabha decision, changes ranking weights, resets the sample, and signs every staff session out. Only the secretary exports the request CSV and adds a staff account. Villagers sign in with a phone number and a one-time code. Both sessions are httpOnly cookies.
 
 **Ward roll.** Kondapur ships with the anonymous sample plus 40 named residents (Saritha, Venkatesh, Padmavathi, Srinivas, and others), ten in each ward. Most are verified. Six are waiting on the secretary and two were rejected with a reason. A few of them raised the leaking street tap in Ward 1 and voted on it. The handpump score stays 68.4. Phones for these people are in the `98000021xx` demo range. Lakshmi remains `9876500012`. The roll stores name, phone, ward, voter ID or house number, and only the last 4 digits of Aadhaar. Staff upload a CSV from the Users page (a template is on that page) or add a row. On sign-in the phone and ward are matched to the roll:
 

@@ -172,8 +172,10 @@ test('health, prompts, the full loop, IVR keys and a repeatable reset', async ()
     const admin = await call(srv.port, 'GET', '/admin');
     assert.match(admin.raw, /admin.js/);
 
-    const reset = await call(srv.port, 'POST', '/api/demo/reset', { body: {} });
-    const reset2 = await call(srv.port, 'POST', '/api/demo/reset', { body: {} });
+    const resetLogin = await call(srv.port, 'POST', '/api/admin/login', { body: { username: 'padma', password: 'padma-demo' } });
+    const reset = await call(srv.port, 'POST', '/api/demo/reset', { headers: { Cookie: cookieHeader(resetLogin) }, body: {} });
+    const resetLogin2 = await call(srv.port, 'POST', '/api/admin/login', { body: { username: 'padma', password: 'padma-demo' } });
+    const reset2 = await call(srv.port, 'POST', '/api/demo/reset', { headers: { Cookie: cookieHeader(resetLogin2) }, body: {} });
     assert.equal(reset.json.requests, reset2.json.requests);
     const after = await call(srv.port, 'POST', '/api/admin/login', { body: { username: 'padma', password: 'padma-demo' } });
     const top = await call(srv.port, 'GET', '/api/admin/groups?status=open', { headers: { Cookie: cookieHeader(after) } });

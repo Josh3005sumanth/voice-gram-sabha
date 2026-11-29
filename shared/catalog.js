@@ -335,6 +335,7 @@
     sahayak_join: { te: 'ఈ అవసరానికి నా మాట కలపండి', hi: 'इस ज़रूरत में मेरी बात जोड़ें', en: 'Add my voice to this' },
     sahayak_new: { te: 'కొత్త విన్నపం పంపండి', hi: 'नई अर्ज़ी भेजें', en: 'File a new request' },
     cannot_vote: { te: 'ఓటు వేయడానికి మీ వార్డు ధృవీకరణ కావాలి', hi: 'वोट के लिए अपने वार्ड की पुष्टि चाहिए', en: 'Voting needs a verified resident of this ward' },
+    other_ward: { te: 'దీనిపై వార్డు {n} నివాసులు మాత్రమే ఓటు వేయగలరు. మీరు వార్డు {mine}. మీరు ఒక వ్యాఖ్య చేర్చవచ్చు.', hi: 'इस पर सिर्फ़ वार्ड {n} के निवासी वोट कर सकते हैं. आप वार्ड {mine} में हैं. आप एक टिप्पणी जोड़ सकते हैं.', en: 'Only Ward {n} residents can vote on this. You are in Ward {mine}. You can add a comment.' },
     resend: { te: 'కోడ్ మళ్ళీ పంపండి', hi: 'कोड फिर भेजें', en: 'Resend code' },
     resend_in: { te: '{n} సెకన్లలో మళ్ళీ', hi: '{n} सेकंड में फिर', en: 'Resend in {n}s' },
     otp_wrong: { te: 'కోడ్ తప్పు. మళ్ళీ ప్రయత్నించండి.', hi: 'कोड गलत है. फिर कोशिश करें.', en: 'Wrong code. Try again.' },

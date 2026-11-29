@@ -37,9 +37,9 @@
 
   async function run() {
     log = []; token = null; session = null; paint();
+    await api('/api/admin/login', { body: { username: 'padma', password: 'padma-demo' } });
     var reset = await api('/api/demo/reset', { body: {} });
     say(0, reset.requests + ' requests · ' + reset.groups + ' groups · ' + reset.villagers + ' villagers. Sample, not a real village.');
-
     await api('/api/admin/login', { body: { username: 'padma', password: 'padma-demo' } });
     var groups = await api('/api/admin/groups?status=open');
     var top = groups.groups[0];
@@ -76,10 +76,12 @@
     run().catch(function (e) { say(log.length, 'Stopped: ' + e.message); }).then(function () { document.getElementById('play').disabled = false; });
   });
   document.getElementById('reset').addEventListener('click', function () {
-    api('/api/demo/reset', { body: {} }).then(function (r) {
+    api('/api/admin/login', { body: { username: 'padma', password: 'padma-demo' } }).then(function () {
+      return api('/api/demo/reset', { body: {} });
+    }).then(function (r) {
       log = [];
       say(0, 'Reset. ' + r.requests + ' requests, ' + r.groups + ' groups. Run the story again for the same ranking.');
-    });
+    }).catch(function (e) { say(0, e.message || 'Reset needs the sarpanch.'); });
   });
   paint();
 })();

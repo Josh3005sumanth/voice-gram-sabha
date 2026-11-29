@@ -43,7 +43,7 @@ function say(step, lang) {
 function summary(slots, ward, lang) {
   const o = OBJECTS[slots.object] || OBJECTS.other;
   const place = slots.landmark || '';
-  const since = slots.since || '';
+  const since = String(slots.since || '').replace(/^(since|నుంచి|से)\s+/i, '');
   const many = slots.howMany || '';
   if (lang === 'te') return `నేను విన్నది: ${o.need.te}. చోటు: ${place}. ఎప్పటి నుంచి: ${since}. ఎంతమంది: ${many}. వార్డు ${ward}. పంపమంటారా?`;
   if (lang === 'hi') return `मैंने सुना: ${o.need.hi}. जगह: ${place}. कब से: ${since}. कितने: ${many}. वार्ड ${ward}. भेज दूँ?`;

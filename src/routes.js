@@ -70,8 +70,10 @@ function register(router, { store, svc, reseed, startedAt }) {
   router.get('/api/meta', (req, res) => {
     const gp = store.data.gp;
     const s = ai.status();
+    const stats = svc.summary();
     send(res, 200, {
       gp: { id: gp.id, name: gp.name, full: gp.full, district: gp.district, state: gp.state, wards: gp.wards, nextMeeting: gp.nextMeeting, sample: gp.sample, officials: gp.officials },
+      stats: { peopleHeard: stats.peopleHeard, women: stats.women },
       stt: s.sarvam ? 'server' : 'browser',
       settings: settingsLib.publicView(store.data.settings),
       providers: { tts: s.sarvam ? 'Sarvam Bulbul' : 'Recorded clips', sarvam: s.sarvamState, sms: Boolean((process.env.SMS_WEBHOOK_URL || '').trim()) },
@@ -291,7 +293,7 @@ function register(router, { store, svc, reseed, startedAt }) {
     send(res, 200, svc.addStaffAccount(body, actorOf(s)));
   });
   router.post('/api/admin/sessions/revoke', (req, res) => {
-    official(req);
+    official(req, ['sarpanch']);
     svc.revokeSessions();
     send(res, 200, { ok: true }, { 'Set-Cookie': auth.sessionCookie(req, 'vgs_staff', '', 0) });
   });
@@ -306,7 +308,8 @@ function register(router, { store, svc, reseed, startedAt }) {
 
   /* ---------- demo ---------- */
   router.post('/api/demo/reset', (req, res) => {
-    if (process.env.DEMO_MODE === 'false') return send(res, 403, { error: { code: 'DEMO_OFF' } });
+    if (process.env.DEMO_MODE === 'false') return send(res, 403, { error: { code: 'DEMO_OFF', message: 'Demo reset is turned off.' } });
+    if (process.env.ALLOW_OPEN_RESET !== 'true') official(req, ['sarpanch']);
     const r = reseed();
     send(res, 200, { ok: true, ...r });
   });

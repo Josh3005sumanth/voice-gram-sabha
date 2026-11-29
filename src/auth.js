@@ -72,14 +72,20 @@ async function sendSms(to, body) {
   }
 }
 
-function requestOtp(store, phone) {
-  const digits = String(phone || '').replace(/\D/g, '').slice(-10);
-  if (digits.length !== 10) {
-    const e = new Error('BAD_PHONE');
+function mobileDigits(phone) {
+  const raw = String(phone || '').replace(/\D/g, '');
+  const digits = raw.length === 12 && raw.startsWith('91') ? raw.slice(2) : raw;
+  if (!/^[6-9]\d{9}$/.test(digits)) {
+    const e = new Error('Use a 10-digit mobile number starting with 6, 7, 8 or 9.');
     e.status = 400;
     e.code = 'BAD_PHONE';
     throw e;
   }
+  return digits;
+}
+
+function requestOtp(store, phone) {
+  const digits = mobileDigits(phone);
   const list = store.data.otps || (store.data.otps = []);
   const recent = list.filter((o) => o.phone === digits && o.createdAt > Date.now() - 10 * 60 * 1000);
   if (recent.length >= 5) {
@@ -119,5 +125,5 @@ function checkOtp(store, phone, otp) {
 }
 
 module.exports = {
-  DEMO_STAFF, hashPassword, verifyPassword, hashToken, sessionCookie, readCookie, sendSms, requestOtp, checkOtp,
+  DEMO_STAFF, hashPassword, verifyPassword, hashToken, sessionCookie, readCookie, sendSms, requestOtp, checkOtp, mobileDigits,
 };

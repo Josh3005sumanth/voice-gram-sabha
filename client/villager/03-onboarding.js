@@ -58,7 +58,7 @@
       },
     },
   };
-  function guessLang() { var n = (navigator.language || '').slice(0, 2); return n === 'hi' ? 'hi' : n === 'en' ? 'en' : 'te'; }
+  function guessLang() { return 'te'; }
 
   SCREENS.consent = {
     n: '02',

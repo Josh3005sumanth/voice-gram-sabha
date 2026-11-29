@@ -205,6 +205,109 @@ body[data-app="admin"] input.auth { width: 100%; height: 40px; border: 0; border
 [data-s="19"] .d-filter { height: 34px; padding: 0 10px; border-radius: 8px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); font: 600 13px/1 var(--font-text); }
 [data-s="19"] #uq { height: 36px; border-radius: 10px; border: 1px solid var(--line); padding: 0 12px; margin-left: auto; font: 500 14px/1 var(--font-text); }
 body[data-app="admin"] { overflow-x: clip; }
+.d-menu, .d-backdrop { display: none; }
+@media (max-width: 430px) {
+  body[data-app="admin"] .d-menu { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); flex: none; }
+  body[data-app="admin"] .d-side { display: none; }
+  body[data-app="admin"] .d-side.is-open { display: flex; position: fixed; z-index: 50; inset: 0 auto 0 0; width: min(300px, 88vw); height: 100%; overflow: auto; }
+  body[data-app="admin"] .d-backdrop { display: block; position: fixed; inset: 0; background: rgba(28, 36, 32, .45); z-index: 45; border: 0; padding: 0; }
+  body[data-app="admin"] .d-app { width: 100%; min-width: 0; overflow-x: clip; height: auto; }
+  body[data-app="admin"] .d-main { min-width: 0; overflow: visible; }
+  body[data-app="admin"] .d-content { padding: 16px; overflow-x: clip; }
+  body[data-app="admin"] .d-btn { min-height: 44px; }
+  body[data-app="admin"][data-s="12"] .box { width: auto; max-width: 100%; padding: 24px 16px 32px; box-sizing: border-box; }
+  body[data-app="admin"][data-s="12"] .gp { width: 100%; max-width: 100%; box-sizing: border-box; }
+  body[data-app="admin"][data-s="12"] .fill-row { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+  body[data-app="admin"][data-s="12"] .fill-row .d-btn { width: 100%; justify-content: center; }
+  body[data-app="admin"][data-s="12"] .foot { position: static; flex-wrap: wrap; gap: 8px 16px; padding: 8px 16px 24px; }
+  body[data-app="admin"][data-s="12"] .brand { padding: 28px 20px; }
+  body[data-app="admin"][data-s="12"] .brand h1 { font-size: 34px; }
+  body[data-app="admin"][data-s="12"] .stats { flex-wrap: wrap; gap: 16px; }
+  body[data-app="admin"][data-s="17"] .cols, body[data-app="admin"][data-s="14"] .cols, body[data-app="admin"][data-s="15"] .mm__body { grid-template-columns: 1fr; }
+  body[data-app="admin"][data-s="15"] .decide, body[data-app="admin"][data-s="15"] .dbtn { flex-wrap: wrap; white-space: normal; height: auto; min-height: 44px; }
+  body[data-app="admin"] .d-kpis,
+  body[data-app="admin"][data-s="13"] .grid,
+  body[data-app="admin"][data-s="16"] .cols,
+  body[data-app="admin"] .users-grid { grid-template-columns: minmax(0, 1fr); }
+  body[data-app="admin"] .d-pagehead { flex-wrap: wrap; align-items: flex-start; }
+  body[data-app="admin"] .d-pagehead .sp { display: none; }
+  body[data-app="admin"] .d-pagehead .d-btn { min-height: 44px; }
+  body[data-app="admin"][data-s="13"] .filters,
+  body[data-app="admin"][data-s="19"] .filters { flex-wrap: wrap; }
+  body[data-app="admin"][data-s="13"] .wards,
+  body[data-app="admin"][data-s="19"] .wards { display: flex; flex-wrap: wrap; width: 100%; }
+  body[data-app="admin"][data-s="13"] .wards button,
+  body[data-app="admin"][data-s="19"] .wards button,
+  body[data-app="admin"] .status-tabs button,
+  body[data-app="admin"][data-s="13"] .d-filter,
+  body[data-app="admin"][data-s="19"] .d-filter { min-height: 44px; height: auto; }
+  body[data-app="admin"][data-s="19"] #uq { width: 100%; margin-left: 0; box-sizing: border-box; }
+  body[data-app="admin"][data-s="13"] .need b,
+  body[data-app="admin"][data-s="13"] .need .meta { white-space: normal; overflow: visible; text-overflow: unset; }
+  body[data-app="admin"][data-s="13"] .add,
+  body[data-app="admin"] .rank { width: 44px; height: 44px; }
+  body[data-app="admin"] .d-side.is-open .d-nav a { min-height: 44px; display: flex; align-items: center; }
+  body[data-app="admin"] table.d-table { display: block; table-layout: auto; }
+  body[data-app="admin"] table.d-table thead { display: none; }
+  body[data-app="admin"] table.d-table tbody,
+  body[data-app="admin"] table.d-table tr,
+  body[data-app="admin"] table.d-table td { display: block; width: auto; }
+  body[data-app="admin"] table.d-table tr {
+    margin: 10px 12px; padding: 12px; border: 0; border-radius: 14px;
+    background: var(--cream-50); box-shadow: inset 0 0 0 1px var(--line);
+  }
+  body[data-app="admin"] table.d-table td { border: 0; padding: 4px 0; }
+  body[data-app="admin"][data-s="13"] table.t tr:not(:has(.why)) {
+    display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 6px 10px; align-items: center;
+  }
+  body[data-app="admin"][data-s="13"] table.t td:nth-child(1) { grid-area: 1 / 1; }
+  body[data-app="admin"][data-s="13"] table.t td:nth-child(2) { grid-area: 1 / 2; min-width: 0; }
+  body[data-app="admin"][data-s="13"] table.t td:nth-child(8) { grid-area: 1 / 3; }
+  body[data-app="admin"][data-s="13"] table.t td:nth-child(3),
+  body[data-app="admin"][data-s="13"] table.t td:nth-child(4),
+  body[data-app="admin"][data-s="13"] table.t td:nth-child(5),
+  body[data-app="admin"][data-s="13"] table.t td:nth-child(6),
+  body[data-app="admin"][data-s="13"] table.t td:nth-child(7) {
+    grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  body[data-app="admin"][data-s="13"] table.t td:nth-child(3)::before { content: "Ward"; color: var(--ink-500); font-weight: 600; }
+  body[data-app="admin"][data-s="13"] table.t td:nth-child(4)::before { content: "People"; color: var(--ink-500); font-weight: 600; }
+  body[data-app="admin"][data-s="13"] table.t td:nth-child(5)::before { content: "Votes"; color: var(--ink-500); font-weight: 600; }
+  body[data-app="admin"][data-s="13"] table.t td:nth-child(5) { flex-wrap: wrap; }
+  body[data-app="admin"][data-s="13"] table.t td.vt div:last-child { gap: 10px; }
+  body[data-app="admin"][data-s="13"] table.t td:nth-child(6)::before { content: "Urgency"; color: var(--ink-500); font-weight: 600; }
+  body[data-app="admin"][data-s="13"] table.t td:nth-child(7)::before { content: "Score"; color: var(--ink-500); font-weight: 600; }
+  body[data-app="admin"][data-s="13"] table.t tr:has(.why) { display: block; background: transparent; box-shadow: none; margin: 0 12px 10px; padding: 0; }
+  body[data-app="admin"][data-s="19"] table.d-table td:nth-child(1) { font: 600 16px/1.3 var(--font-display); }
+  body[data-app="admin"][data-s="19"] table.d-table td:nth-child(2)::before { content: "Phone · "; color: var(--ink-500); }
+  body[data-app="admin"][data-s="19"] table.d-table td:nth-child(3)::before { content: "Ward · "; color: var(--ink-500); }
+  body[data-app="admin"][data-s="19"] table.d-table td:nth-child(5)::before { content: "Signed up · "; color: var(--ink-500); }
+  body[data-app="admin"][data-s="19"] table.d-table td:nth-child(6)::before { content: "Requests · "; color: var(--ink-500); }
+  body[data-app="admin"][data-s="19"] table.d-table td:nth-child(7)::before { content: "Votes · "; color: var(--ink-500); }
+  body[data-app="admin"][data-s="14"] .factors { grid-template-columns: 1fr 1fr; }
+  body[data-app="admin"][data-s="14"] .sum { grid-template-columns: 1fr; }
+  body[data-app="admin"][data-s="14"] .hd { flex-wrap: wrap; }
+  body[data-app="admin"][data-s="14"] .hd h1 { flex-wrap: wrap; white-space: normal; }
+  body[data-app="admin"][data-s="14"] .chips { flex-wrap: wrap; }
+  body[data-app="admin"][data-s="16"] .row2,
+  body[data-app="admin"][data-s="16"] .aud { grid-template-columns: 1fr; }
+  body[data-app="admin"][data-s="15"] .mm { width: 100%; height: auto; min-height: 100dvh; }
+  body[data-app="admin"][data-s="15"] .mm__top { height: auto; flex-wrap: wrap; padding: 12px; gap: 8px; }
+  body[data-app="admin"][data-s="15"] .segs { margin-left: 0; width: 100%; }
+  body[data-app="admin"][data-s="15"] .mm__clock { margin-left: 0; }
+  body[data-app="admin"][data-s="15"] .stage h1 { font-size: 28px; flex-wrap: wrap; gap: 12px; }
+  body[data-app="admin"][data-s="15"] .stage .te { margin-left: 0; font-size: 22px; }
+  body[data-app="admin"][data-s="15"] .stats { grid-template-columns: 1fr; }
+  body[data-app="admin"][data-s="15"] .st b { font-size: 32px; }
+  body[data-app="admin"][data-s="15"] .kick,
+  body[data-app="admin"][data-s="15"] .mchip { white-space: normal; height: auto; min-height: 44px; }
+  body[data-app="admin"][data-s="15"] .dbtn { flex: 1 1 100%; }
+  body[data-app="admin"][data-s="15"] .clipbox { flex-wrap: wrap; }
+  body[data-app="admin"][data-s="17"] .qi { min-height: 44px; }
+}
+@media (min-width: 431px) {
+  body[data-app="admin"][data-s="12"] .fill-row { display: flex; gap: 8px; margin-bottom: 14px; }
+}
 body[data-app="admin"][data-s="20"] .d-content { min-width: 0; max-width: 100%; overflow-x: clip; }
 .settings { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; align-items: start; padding-bottom: 88px; min-width: 0; max-width: 100%; }
 .settings-main { min-width: 0; max-width: 100%; }

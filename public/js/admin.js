@@ -70,9 +70,10 @@
         var p = ct.indexOf('json') >= 0 ? r.json() : r.text();
         return p.then(function (j) {
           if (r.status === 401) {
+            var had = !!(S && S.authed);
             S = {}; if (ui._es) { ui._es.close(); ui._es = null; }
             ui.view = 'login';
-            ui.pinErr = (j && j.error && j.error.message) || 'Your session expired. Please sign in again.';
+            if (had) ui.pinErr = (j && j.error && j.error.message) || 'Your session expired. Please sign in again.';
             render();
             var expired = new Error('LOGIN'); expired.code = 'LOGIN'; throw expired;
           }
@@ -111,7 +112,7 @@
       return label;
     }).join('');
     var ini = S.initials || 'PS';
-    return '<aside class="d-side"><div class="d-side__brand"><img src="/img/icon.svg" alt=""><div><b>Voice Gram Sabha</b><span>Panchayat console</span></div></div>' +
+    return (ui.navOpen ? '<button class="d-backdrop" data-act="menu-close" aria-label="Close menu"></button>' : '') + '<aside class="d-side' + (ui.navOpen ? ' is-open' : '') + '"><div class="d-side__brand"><img src="/img/icon.svg" alt=""><div><b>Voice Gram Sabha</b><span>Panchayat console</span></div></div>' +
       '<div class="d-gp"><b>Kondapur Gram Panchayat</b><span class="te">కొండాపూర్ గ్రామ పంచాయతీ</span><br><span>Siddipet · Telangana · 4 wards</span>' +
       (sum.gp && sum.gp.sample ? '<br><span class="d-chip d-chip--brand" style="margin-top:8px">Sample data</span>' : '') + '</div>' +
       '<div class="d-nav__label">Gram Sabha</div><nav class="d-nav">' + links + '</nav>' +
@@ -120,7 +121,7 @@
   }
   function top() {
     var sec = ui.updatedAt ? Math.max(0, Math.round((Date.now() - ui.updatedAt) / 1000)) : 0;
-    return '<div class="d-top"><label class="d-search">' + ico('search', 16, 2) +
+    return '<div class="d-top"><button class="d-menu" data-act="menu" type="button" aria-label="Open menu">' + ico('list-ordered', 20, 2) + '</button><label class="d-search">' + ico('search', 16, 2) +
       '<input id="q" value="' + esc(ui.q) + '" placeholder="Search needs, wards, request no." aria-label="Search" style="flex:1;border:0;background:transparent;font:inherit;color:inherit;outline:none">' +
       '<kbd>/</kbd></label><span class="d-live"><i></i>Live · updated ' + sec + 's ago</span><span style="flex:1"></span>' +
       '<div class="d-seg"><button class="on" type="button">EN</button><button class="te" type="button" disabled title="Console copy is English in this release">తెలుగు</button></div>' +
@@ -145,16 +146,22 @@
       '<div class="float" style="top:226px;right:170px;width:270px"><span class="ico" style="width:40px;height:40px;border-radius:10px;background:var(--ok-50);color:var(--ok-600)">' + ico('megaphone', 20, 2.2) + '</span><div><b>Spoken update sent</b><span>Villagers hear it in their language</span></div></div>' +
       '<h1>Many people,<br>one voice.</h1><div class="te">అందరి మాట, ఒకే గొంతు.</div>' +
       '<p>Every need your villagers speak, grouped and ranked fairly, ready for the Gram Sabha. Decide, and everyone hears back in their own language.</p>' +
-      '<div class="stats"><div><b class="num">186</b><span>villagers heard<br>this month</span></div><div><b class="num">46%</b><span>of voices are<br>women</span></div><div><b class="num">4 / 4</b><span>wards<br>represented</span></div></div></section>' +
+      '<div class="stats"><div><b class="num" data-stat="people">…</b><span>villagers heard<br>this month</span></div><div><b class="num" data-stat="women">…</b><span>of voices are<br>women</span></div><div><b class="num">4 / 4</b><span>wards<br>represented</span></div></div></section>' +
       '<section class="form"><div class="box"><div class="gp"><span class="ico ico--brand">' + ico('landmark', 22, 2) + '</span><div><b>Kondapur Gram Panchayat</b><span>Siddipet district · Telangana</span></div></div>' +
       '<h2>Sign in to the panchayat console</h2><p>For the sarpanch and panchayat secretary. Villagers never need to sign in.</p>' +
       '<label class="lbl" for="staff-user">Username or phone</label><input class="auth" id="staff-user" data-testid="staff-user" autocomplete="username" value="' + esc(ui.user || '') + '">' +
       '<label class="lbl" for="staff-pass">Password</label><input class="auth" id="staff-pass" data-testid="staff-pass" type="password" autocomplete="current-password" value="' + esc(ui.pass || '') + '">' +
       (ui.pinErr ? '<div class="hint" style="background:var(--no-50);color:var(--no-700)">' + ico('circle-alert', 16, 2.2) + '<span>' + esc(ui.pinErr) + '</span></div>' : '') +
       '<div class="hint">' + ico('info', 16, 2.2) + '<span>Demo sarpanch <b>padma</b> / <b>padma-demo</b>. Secretary <b>anil</b> / <b>anil-demo</b>.</span></div>' +
-      '<div style="display:flex;gap:8px;margin-bottom:14px"><button type="button" class="d-btn d-btn--secondary" data-act="fill" data-who="padma">Fill sarpanch</button><button type="button" class="d-btn d-btn--secondary" data-act="fill" data-who="anil">Fill secretary</button></div>' +
+      '<div class="fill-row"><button type="button" class="d-btn d-btn--secondary" data-act="fill" data-who="padma">Fill sarpanch</button><button type="button" class="d-btn d-btn--secondary" data-act="fill" data-who="anil">Fill secretary</button></div>' +
       '<button class="d-btn d-btn--primary d-btn--lg" data-act="signin" data-testid="signin" style="width:100%;justify-content:center"' + (ui.busy ? ' disabled' : '') + '>Sign in' + ico('arrow-right', 18, 2.4) + '</button></div>' +
       '<div class="foot"><span>' + ico('shield-check', 14, 2.2) + 'Consent-logged · DPDP Act 2023</span><span>' + ico('lock', 14, 2.2) + 'Locked after 5 wrong tries</span><span>Sample data · Kondapur</span></div></section></div>';
+    api('/api/meta').then(function (m) {
+      var people = document.querySelector('[data-stat=people]');
+      var women = document.querySelector('[data-stat=women]');
+      if (people && m.stats) people.textContent = m.stats.peopleHeard;
+      if (women && m.stats) women.textContent = m.stats.women + '%';
+    }).catch(function () {});
   }
   function roleBtn(role, icon, name, sub) {
     return '<button class="role' + (ui.rolePick === role ? ' on' : '') + '" data-act="role" data-role="' + role + '" type="button"><span class="r">' + ico(icon, 18, 2.2) + '</span><span><b>' + name + '</b><span>' + sub + '</span></span></button>';
@@ -493,7 +500,8 @@
       setField('Current password', '<input name="pwCurrent" type="password" autocomplete="current-password">') +
       setField('New password', '<input name="pwNext" type="password" autocomplete="new-password">', 'At least 8 characters.') +
       setField('Session timeout (hours)', '<input name="sessionHours" type="number" min="1" max="72" value="' + s.security.sessionHours + '">') +
-      '</div><div class="flow__actions"><button type="button" class="d-btn d-btn--secondary" data-act="change-password">Change password</button><button type="button" class="d-btn d-btn--secondary" data-act="revoke-sessions">Sign out of all devices</button></div>' +
+      '</div><div class="flow__actions"><button type="button" class="d-btn d-btn--secondary" data-act="change-password">Change password</button>' +
+      (role === 'sarpanch' ? '<button type="button" class="d-btn d-btn--secondary" data-act="revoke-sessions">Sign out of all devices</button>' : '<p class="desc">Signing every staff member out is sarpanch-only.</p>') + '</div>' +
       (role === 'secretary' ? '<h3 class="set-sub">Add staff ' + lock('Secretary') + '</h3><div class="set-grid">' + setField('Name', '<input name="staffName">') + setField('Username', '<input name="staffUser">') + setField('Role', '<select name="staffRole"><option value="secretary">Secretary</option><option value="sarpanch">Sarpanch</option></select>') + setField('Password', '<input name="staffPass" type="password">') + '</div><button type="button" class="d-btn d-btn--primary" data-act="add-staff">Add staff</button>' : '<p class="desc">Adding staff is secretary-only.</p>') +
       '</section>' +
       '<section class="set-card" id="set-appearance"><h2>Appearance</h2><p class="desc">Applies on this browser as soon as you save. Personal for whoever is signed in, stored with the panchayat settings.</p><div class="set-grid">' +
@@ -782,7 +790,9 @@
       if (ui._es) { ui._es.close(); ui._es = null; }
       S = {}; ui.view = 'login'; renderLogin();
     }
-    else if (act === 'nav') go(el.getAttribute('data-v'));
+    else if (act === 'menu') { ui.navOpen = !ui.navOpen; render(); }
+    else if (act === 'menu-close') { ui.navOpen = false; render(); }
+    else if (act === 'nav') { ui.navOpen = false; go(el.getAttribute('data-v')); }
     else if (act === 'ward') { ui.ward = el.getAttribute('data-w'); loadGroups().then(render); }
     else if (act === 'why') { ui.whyId = ui.whyId === el.getAttribute('data-id') ? null : el.getAttribute('data-id'); render(); }
     else if (act === 'open') go('group', el.getAttribute('data-id'));
@@ -913,10 +923,10 @@
     } else if (act === 'add-staff') {
       api('/api/admin/staff', { body: { name: (document.querySelector('[name=staffName]') || {}).value, username: (document.querySelector('[name=staffUser]') || {}).value, role: (document.querySelector('[name=staffRole]') || {}).value, password: (document.querySelector('[name=staffPass]') || {}).value } }).then(function () { toast('Staff account added.'); ui.settings = null; render(); }).catch(function (e) { toast(e.message); });
     } else if (act === 'revoke-sessions') {
-      api('/api/admin/sessions/revoke', { body: {} }).then(function () { S = {}; ui.view = 'login'; ui.pinErr = 'Signed out of all devices. Please sign in again.'; renderLogin(); });
+      api('/api/admin/sessions/revoke', { body: {} }).then(function () { S = {}; ui.view = 'login'; ui.pinErr = 'Signed out of all devices. Please sign in again.'; renderLogin(); }).catch(function (e) { toast(friendly(e) || e.message); });
     } else if (act === 'reset') {
       if (el.getAttribute('data-confirm') && !window.confirm('Reset Kondapur to the sample? This removes new tickets.')) return;
-      api('/api/demo/reset', { body: {} }).then(function () { toast('Sample data restored.'); S = {}; save(); ui.view = 'login'; renderLogin(); });
+      api('/api/demo/reset', { body: {} }).then(function () { toast('Sample data restored.'); S = {}; save(); ui.view = 'login'; renderLogin(); }).catch(function (e) { toast(friendly(e) || e.message); });
     }
   });
   document.addEventListener('change', function (e) {

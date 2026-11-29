@@ -324,7 +324,7 @@ async function main() {
     await v.evaluate(() => window.__vgs.go('settings'));
     await v.waitForSelector('[data-testid=app-settings]');
     await v.selectOption('[name=textSize]', 'lg');
-    await v.selectOption('[name=lang]', 'te');
+    await v.click('.lang-seg__b[data-lang=te]');
     await v.locator('[name=speed]').fill('1.3');
     await v.uncheck('[name=replayIntro]');
     await shot(v, 'settings');
@@ -345,6 +345,8 @@ async function main() {
 
     if (process.env.LIVE === '1') await liveSmoke(browser);
     await reviewQueue(browser);
+    await consolePhone(browser);
+    await villagerPolish(browser);
 
     await stitch();
     console.log('villager e2e ok', shots.length, 'frames');
@@ -352,6 +354,74 @@ async function main() {
     await browser.close().catch(() => {});
     server.kill('SIGTERM');
   }
+}
+
+function overlaps(a, b) {
+  if (!a || !b) return false;
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+}
+
+async function consolePhone(browser) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: UA });
+  const page = await ctx.newPage();
+  await page.goto(`http://127.0.0.1:${PORT}/admin`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-who=anil]');
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+  if (!wide) throw new Error('login page scrolls sideways');
+  const sign = await page.locator('[data-testid=signin]').boundingBox();
+  const fill = await page.locator('[data-who=anil]').boundingBox();
+  if (overlaps(sign, fill)) throw new Error('Fill secretary covers Sign in');
+  await page.locator('[data-testid=signin]').scrollIntoViewIfNeeded();
+  const expired = await page.locator('text=session expired').count();
+  if (expired) throw new Error('fresh login says the session expired');
+  await page.screenshot({ path: path.join(ROOT, 'docs/screenshots/console-phone-login-390.png') });
+  await page.fill('[data-testid=staff-user]', 'padma');
+  await page.fill('[data-testid=staff-pass]', 'padma-demo');
+  await page.click('[data-testid=signin]');
+  await page.waitForFunction(() => /Ranked needs/.test(document.querySelector('h1')?.textContent || ''));
+  const reset = await page.evaluate(async () => {
+    const r = await fetch('/api/demo/reset', { method: 'POST', credentials: 'include' });
+    return r.status;
+  });
+  if (reset !== 200) throw new Error('sarpanch reset returned ' + reset);
+  await page.goto(`http://127.0.0.1:${PORT}/admin`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-who=anil]');
+  await page.click('[data-who=anil]');
+  await page.click('[data-testid=signin]');
+  await page.waitForFunction(() => /Ranked needs/.test(document.querySelector('h1')?.textContent || ''));
+  const dash = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+  if (!dash) throw new Error('dashboard scrolls sideways');
+  const card = page.locator('table.t tbody tr').first();
+  await card.scrollIntoViewIfNeeded();
+  const cardText = await card.innerText();
+  if (!/68\.4/.test(cardText)) throw new Error('handpump card is not the seeded score: ' + cardText.replace(/\s+/g, ' '));
+  await page.screenshot({ path: path.join(ROOT, 'docs/screenshots/console-phone-dashboard-390.png') });
+  console.log('console phone ok');
+}
+
+async function villagerPolish(browser) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: UA });
+  const page = await ctx.newPage();
+  await unlock(page);
+  const picked = await page.locator('.lang--on .lang__name').innerText();
+  if (!/తెలుగు/.test(picked)) throw new Error('Telugu was not pre-selected: ' + picked);
+  await page.click('[data-act=pick][data-lang=en]');
+  await page.click('[data-act=ok]');
+  await consent(page);
+  await signPhone(page, '9876500012');
+  await enterOtp(page, await page.getAttribute('[data-testid=demo-otp]', 'data-code'));
+  await page.waitForFunction(() => document.body.dataset.screen === 'home');
+  if (!/Lakshmi/.test(await page.locator('body').innerText())) throw new Error('home did not greet Lakshmi');
+  await page.evaluate(() => window.__vgs.go('needs'));
+  await page.waitForSelector('[data-testid=vote-block][data-block=ward]');
+  const msg = await page.locator('[data-testid=vote-block][data-block=ward]').first().innerText();
+  if (!/Only Ward/.test(msg)) throw new Error('other-ward copy: ' + msg);
+  await page.locator('[data-testid=vote-block][data-block=ward]').first().scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(ROOT, 'docs/screenshots/village-needs-otherward-390.png') });
+  await page.evaluate(() => window.__vgs.go('settings'));
+  await page.waitForSelector('.lang-seg');
+  await page.screenshot({ path: path.join(ROOT, 'docs/screenshots/villager-settings-390.png') });
+  console.log('villager polish ok');
 }
 
 async function reviewQueue(browser) {
