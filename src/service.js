@@ -67,7 +67,7 @@ function createService(store) {
       ageDays: w.firstAt ? Math.max(0, Math.floor((now - Date.parse(w.firstAt)) / DAY)) : 0,
       why: { ...w, text: explain(w) }, languages: [...new Set(groupRequests(g).map((r) => r.lang))],
       needsReview: groupRequests(g).some((r) => r.review && r.review.state === 'needs'),
-      pipeline: pipelineOf(g), proof: g.proof || null,
+      pipeline: pipelineOf(g), proof: g.proof || null, work: g.work || null,
     };
   }
 
@@ -84,14 +84,24 @@ function createService(store) {
       ['raised', 'Raised'], ['verified', 'Verified'], ['approved', 'Approved'], ['in_progress', 'In progress'], ['done', 'Done'],
     ].map(([key, label]) => ({ key, label, on: on[key] }));
     const current = [...stages].reverse().find((s) => s.on).key;
-    return { current, stages };
+    let next = null;
+    if (st !== 'rejected' && st !== 'done') {
+      if (!on.verified && !on.approved) next = { stage: 'verified', label: 'Mark verified' };
+      else if (st === 'approved') next = { stage: 'in_progress', label: 'Start work' };
+      else if (st === 'in_progress') next = { stage: 'done', label: 'Mark done' };
+    }
+    const back = st === 'done' || st === 'in_progress' || st === 'approved';
+    return { current, stages, next, back, canReject: !['rejected', 'done'].includes(st) };
   }
 
   function ranked({ ward, topic, status = 'open', q } = {}) {
     const now = Date.now();
     let groups = D().groups.filter((g) => !g.mergedInto && groupRequests(g).length);
-    if (status === 'open') groups = groups.filter((g) => OPEN.includes(g.status));
+    if (status === 'all') { /* every need, including approved, in progress and done */ }
+    else if (status === 'open') groups = groups.filter((g) => OPEN.includes(g.status));
     else if (status === 'on_agenda') groups = groups.filter((g) => g.agenda && OPEN.includes(g.status));
+    else if (status === 'approved') groups = groups.filter((g) => g.status === 'approved');
+    else if (status === 'in_progress') groups = groups.filter((g) => g.status === 'in_progress');
     else if (status === 'decided') groups = groups.filter((g) => DECIDED.includes(g.status));
     else if (status === 'done') groups = groups.filter((g) => g.status === 'done');
     if (ward) groups = groups.filter((g) => g.ward === Number(ward));
@@ -903,9 +913,11 @@ function createService(store) {
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
 
-  function advanceNeed(id, { stage, note, photo }, actor) {
+  function advanceNeed(id, { stage, note, photo, assignee, workDate }, actor) {
     const g = store.get('groups', id);
     if (!g) throw err(404, 'NOT_FOUND');
+    const who = String(assignee || '').trim().slice(0, 80);
+    const when = workDate || null;
     if (stage === 'verified') {
       g.verifiedAt = nowIso();
       g.history.push({ status: 'verified', at: g.verifiedAt });
@@ -914,13 +926,31 @@ function createService(store) {
       return { group: groupView(g), update: u };
     }
     if (stage === 'in_progress') {
-      const u = publishUpdate(id, { template: 'ST-05', note: note || '' }, actor);
+      g.work = { assignee: who || null, expected: when, at: nowIso() };
+      const line = note || (who ? `Work has started. ${who} is doing it.` : 'Work has started.');
+      const u = publishUpdate(id, { template: 'ST-05', note: line, workDate: when }, actor);
+      store.audit(actor, 'need.in_progress', 'group', g.id, g.work);
       return { group: groupView(g), update: u };
     }
     if (stage === 'done') {
       if (photo) saveProof(g, photo);
       const u = publishUpdate(id, { template: 'ST-06', note: note || 'The work is complete.' }, actor);
+      store.audit(actor, 'need.done', 'group', g.id, { proof: Boolean(g.proof) });
       return { group: groupView(g), update: u, proof: g.proof || null };
+    }
+    if (stage === 'back') {
+      const order = ['on_agenda', 'approved', 'in_progress', 'done'];
+      const idx = order.indexOf(g.status);
+      if (idx <= 0) throw err(400, 'BAD_STAGE');
+      const template = { on_agenda: 'ST-02', approved: 'ST-03', in_progress: 'ST-05' }[order[idx - 1]];
+      const u = publishUpdate(id, { template, note: note || 'Moved back one step.' }, actor);
+      store.audit(actor, 'need.back', 'group', g.id, { to: g.status });
+      return { group: groupView(g), update: u };
+    }
+    if (stage === 'reject') {
+      const out = decide(id, { decision: 'reject', note: note || 'Not taken up for now.' }, actor);
+      store.audit(actor, 'need.reject', 'group', g.id);
+      return out;
     }
     throw err(400, 'BAD_STAGE');
   }

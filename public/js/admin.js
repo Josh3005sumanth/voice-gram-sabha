@@ -56,8 +56,18 @@
         var ct = r.headers.get('content-type') || '';
         var p = ct.indexOf('json') >= 0 ? r.json() : r.text();
         return p.then(function (j) {
-          if (r.status === 401) { S = {}; if (ui._es) { ui._es.close(); ui._es = null; } ui.view = 'login'; render(); throw new Error('LOGIN'); }
-          if (!r.ok) { var e = new Error((j && j.error && j.error.code) || ('HTTP ' + r.status)); e.body = j; throw e; }
+          if (r.status === 401) {
+            S = {}; if (ui._es) { ui._es.close(); ui._es = null; }
+            ui.view = 'login';
+            ui.pinErr = (j && j.error && j.error.message) || 'Your session expired. Please sign in again.';
+            render();
+            var expired = new Error('LOGIN'); expired.code = 'LOGIN'; throw expired;
+          }
+          if (!r.ok) {
+            var code = (j && j.error && j.error.code) || ('HTTP_' + r.status);
+            var e = new Error((j && j.error && j.error.message) || 'Something went wrong. Please try again.');
+            e.code = code; e.body = j; e.status = r.status; throw e;
+          }
           return j;
         });
       });
@@ -157,7 +167,10 @@
         '<td class="vt"><div class="d-bar"><i style="width:' + Math.round(100 * yes / tot) + '%;background:var(--ok-600)"></i></div><div><span>' + yes + ' yes</span><span>' + no + ' no</span></div></td>' +
         '<td><span class="d-chip d-chip--' + urg + '"><span class="dot"></span>' + urgLabel + '</span></td>' +
         '<td class="sc"><b>' + g.why.score + '</b><div class="d-bar"><i style="width:' + Math.round(100 * g.why.score / maxScore) + '%"></i></div></td>' +
-        '<td><button class="add' + (g.onAgenda ? ' on' : '') + '" data-act="' + (g.onAgenda ? 'open' : 'add') + '" data-id="' + g.id + '" aria-label="' + (g.onAgenda ? 'On the agenda' : 'Add to agenda') + '">' + ico(g.onAgenda ? 'check' : 'plus', 16, 2.6) + '</button></td></tr>' + why;
+        '<td>' + ((g.pipeline && g.pipeline.next && (g.pipeline.next.stage === 'in_progress' || g.pipeline.next.stage === 'done'))
+          ? '<button class="d-btn d-btn--sm d-btn--primary" data-act="stage" data-stage="' + g.pipeline.next.stage + '" data-id="' + g.id + '" data-testid="quick-step">' + esc(g.pipeline.next.label) + '</button>'
+          : '<button class="add' + (g.onAgenda ? ' on' : '') + '" data-act="' + (g.onAgenda ? 'open' : 'add') + '" data-id="' + g.id + '" aria-label="' + (g.onAgenda ? 'On the agenda' : 'Add to agenda') + '">' + ico(g.onAgenda ? 'check' : 'plus', 16, 2.6) + '</button>') +
+        '</td></tr>' + why;
     }).join('') || '<tr><td colspan="8" style="padding:28px;color:var(--ink-500)">No needs match these filters.</td></tr>';
     var wards = ['', '1', '2', '3', '4'].map(function (w) {
       return '<button type="button" class="' + (String(ui.ward) === w ? 'on' : '') + '" data-act="ward" data-w="' + w + '">' + (w ? 'Ward ' + w : 'All wards') + '</button>';
@@ -185,6 +198,10 @@
       '<label class="d-filter">Status: <select data-act="status" aria-label="Status" style="border:0;background:transparent;font:inherit">' +
       [['open', 'Open'], ['on_agenda', 'On agenda'], ['decided', 'Decided'], ['done', 'Done']].map(function (st) { return '<option value="' + st[0] + '"' + (ui.status === st[0] ? ' selected' : '') + '>' + st[1] + '</option>'; }).join('') +
       '</select></label><span style="flex:1"></span><span class="d-filter">' + ico('list-ordered', 14, 2.2) + 'Sort: <b>Score</b></span></div>' +
+      '<div class="status-tabs" data-testid="status-tabs">' +
+      [['open', 'Open'], ['all', 'All'], ['approved', 'Approved'], ['in_progress', 'In progress'], ['done', 'Done']].map(function (st) {
+        return '<button type="button" class="' + (ui.status === st[0] ? 'on' : '') + '" data-act="stab" data-s="' + st[0] + '">' + st[1] + '</button>';
+      }).join('') + '</div>' +
       '<table class="d-table t"><thead><tr><th style="width:52px;padding-left:16px">#</th><th>Need</th><th style="width:44px">Ward</th><th style="width:58px">People</th><th style="width:104px">Votes</th><th style="width:96px">Urgency</th><th style="width:72px">Score</th><th style="width:44px"></th></tr></thead><tbody>' + rows + '</tbody></table></section>' +
       '<aside style="display:flex;flex-direction:column;gap:16px"><section class="d-card"><div class="d-card__head"><h2>Who is being heard</h2><span class="sp"></span><span class="d-chip">30 days</span></div><div class="inc" style="margin-top:8px">' +
       incRow('Women', inc.women, 'var(--clay-500)', 50) + incRow("Can't read (self-reported)", inc.cantRead, 'var(--info-600)') + incRow('Aged 60+', inc.aged60, 'var(--t-pension)') + incRow('Via missed call (basic phone)', inc.ivr, 'var(--ok-600)') +
@@ -223,13 +240,11 @@
       return '<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font:500 13px/1.4 var(--font-text)"><span>#' + esc(r.number) + ' · ' + esc(r.lang) + ' · ' + esc(r.channel) + '</span><span style="color:var(--ink-500)">' + esc(r.phone) + '</span></div>';
     }).join('');
     $app.innerHTML = shell('<div class="d-crumb"><a href="#/needs" data-act="nav" data-v="needs">Ranked needs</a>' + ico('chevron-right', 14, 2) + '<span>#' + (g.rank || '–') + '</span></div>' +
-      '<div class="hd"><span class="ico ico--' + esc(g.tone) + '">' + ico(g.icon, 32, 2) + '</span><div style="flex:1"><h1>' + esc(g.title.en) + ' <span class="d-chip">#' + (g.rank || '–') + ' of ' + (g.openCount || '') + '</span></h1><div class="te">' + esc(g.title.te) + '</div><div class="chips"><span class="d-chip">' + ico('map-pin', 14, 2) + 'Ward ' + g.ward + '</span><span class="d-chip d-chip--' + (g.why.urgency === 'high' ? 'high' : 'med') + '">' + urg + '</span><span class="d-chip">' + g.why.D + ' people · ' + g.why.Y + ' yes</span></div>' + pipeHtml(g) +
-      '<div class="stage-row"><button class="d-btn d-btn--secondary" data-act="stage" data-stage="verified" data-id="' + g.id + '">Mark verified</button><button class="d-btn d-btn--secondary" data-act="stage" data-stage="in_progress" data-id="' + g.id + '">In progress</button><button class="d-btn d-btn--primary" data-act="stage" data-stage="done" data-id="' + g.id + '">Done</button>' +
-      (g.proof ? '<a class="d-chip" href="' + esc(g.proof.url) + '" target="_blank">Photo proof</a>' : '<label class="d-btn d-btn--secondary">Photo<input type="file" accept="image/*" data-act="proof" data-id="' + g.id + '" hidden></label>') + '</div></div>' +
+      '<div class="hd"><span class="ico ico--' + esc(g.tone) + '">' + ico(g.icon, 32, 2) + '</span><div style="flex:1"><h1>' + esc(g.title.en) + ' <span class="d-chip">#' + (g.rank || '–') + ' of ' + (g.openCount || '') + '</span></h1><div class="te">' + esc(g.title.te) + '</div><div class="chips"><span class="d-chip">' + ico('map-pin', 14, 2) + 'Ward ' + g.ward + '</span><span class="d-chip d-chip--' + (g.why.urgency === 'high' ? 'high' : 'med') + '">' + urg + '</span><span class="d-chip">' + g.why.D + ' people · ' + g.why.Y + ' yes</span></div></div>' +
       '<button class="d-btn d-btn--secondary" data-act="nav" data-v="meeting">Meeting</button>' +
       (g.onAgenda ? '<span class="d-chip d-chip--ok">On the agenda</span>' : '<button class="d-btn d-btn--primary" data-act="add" data-id="' + g.id + '">' + ico('plus', 16, 2.4) + 'Add to agenda</button>') +
       '<button class="d-btn d-btn--primary" data-act="post" data-id="' + g.id + '">' + ico('megaphone', 16, 2.2) + 'Post update</button></div>' +
-      '<div class="cols"><div><section class="d-card"><div class="sum"><div><div class="l">English summary</div><p>' + esc((g.summary && g.summary.en) || g.why.text) + '</p></div><div><div class="l">Telugu</div><p class="te">' + esc((g.summary && g.summary.local) || g.title.te) + '</p></div></div>' +
+      '<div class="cols"><div><section class="d-card" style="padding:16px 20px 20px;margin-bottom:16px">' + workflowHtml(g) + (g.proof ? '<p style="margin:12px 0 0"><a href="' + esc(g.proof.url) + '">Photo proof</a></p>' : '') + '</section><section class="d-card"><div class="sum"><div><div class="l">English summary</div><p>' + esc((g.summary && g.summary.en) || g.why.text) + '</p></div><div><div class="l">Telugu</div><p class="te">' + esc((g.summary && g.summary.local) || g.title.te) + '</p></div></div>' +
       '<div class="factors"><div><span>People (D)</span><b>' + g.why.D + '</b></div><div><span>Net yes (Y−N)</span><b>' + g.why.net + ' <small>½ = ' + g.why.half + '</small></b></div><div><span>Urgency × recency</span><b>×' + g.why.U + ' <small>×' + g.why.R + '</small></b></div><div class="tot"><span>Score</span><b>' + g.why.score + '</b></div><div class="tot"><span>Why</span><b style="font-size:13px;font-family:var(--font-text);font-weight:600">#' + (g.rank || '–') + '</b></div></div>' +
       '<div class="d-card__head"><h2>Voice samples</h2><span class="sp"></span><span class="d-chip">' + (g.sharedCount || 0) + ' shared of ' + (g.sampleOf || 0) + '</span></div>' + clips + '</section>' +
       '<section class="d-card" style="margin-top:16px;padding:8px 20px 16px"><div class="d-card__head" style="padding-left:0"><h2>People</h2><span class="sp"></span><span style="font:500 12px/1 var(--font-text);color:var(--ink-500)">' + (S.role === 'secretary' ? 'Full numbers · secretary' : 'Numbers masked · sarpanch') + '</span></div>' + reqs + '</section></div>' +
@@ -254,11 +269,15 @@
   /* ---------------- meeting mode (screen 15) ---------------- */
   function renderMeeting() {
     document.body.dataset.s = '15';
-    var items = ((ui.agenda && ui.agenda.items) || []).filter(function (g) { return g.status === 'on_agenda' || !g.decision; });
+    var items = ((ui.agenda && ui.agenda.items) || []).filter(function (g) { return g.status === 'on_agenda' || g.status === 'approved' || g.status === 'in_progress' || !g.decision; });
     if (!items.length) items = ui.groups.filter(function (g) { return g.onAgenda; });
     if (!items.length) {
       $app.innerHTML = '<div class="mm"><div class="mm__top"><img src="/img/icon.svg" alt=""><div class="mm__title"><b>Gram Sabha · Kondapur</b><span>No open agenda items</span></div><button class="mm__btn" data-act="nav" data-v="needs">' + ico('x', 18, 2.4) + 'Exit</button></div><div class="mm__body"><p>Add a ranked need to the agenda first.</p></div></div>';
       return;
+    }
+    if (ui.holdId) {
+      var held = items.findIndex(function (it) { return it.id === ui.holdId; });
+      if (held >= 0) ui.meet = held;
     }
     ui.meet = Math.max(0, Math.min(ui.meet, items.length - 1));
     var g = items[ui.meet];
@@ -274,6 +293,7 @@
     var elapsed = ui.meetStarted ? mmss(Math.round((Date.now() - ui.meetStarted) / 1000)) : '00:00';
     $app.innerHTML = '<div class="mm"><div class="mm__top"><img src="/img/icon.svg" alt=""><div class="mm__title"><b>Gram Sabha · Kondapur</b><span>' + esc((ui.agenda && ui.agenda.meeting && ui.agenda.meeting.date) || '') + ' · Panchayat office</span></div>' +
       '<div class="segs">' + segs + '</div><div class="mm__clock">' + ico('timer', 18, 2.2) + 'Item ' + (ui.meet + 1) + ' of ' + items.length + ' · ' + elapsed + '</div>' +
+      '<span class="mchip" style="margin-left:8px">' + esc(S.name || '') + ' · ' + esc(S.role || '') + '</span>' +
       '<button class="mm__btn" data-act="nav" data-v="needs">' + ico('x', 18, 2.4) + 'Exit</button></div><div class="mm__body"><section class="stage">' +
       '<div class="kick">Agenda item ' + (ui.meet + 1) + ' <span class="mchip">' + ico('map-pin', 15, 2.4) + 'Ward ' + g.ward + '</span><span class="mchip">' + ico(C.TOPICS[g.topic].icon, 15, 2.4) + esc(C.TOPICS[g.topic].en) + '</span><span class="mchip' + (g.why.urgency === 'high' ? ' mchip--hi' : '') + '">' + ico('zap', 15, 2.4) + esc(g.why.urgency) + ' urgency</span></div>' +
       '<h1><span class="icob" style="background:var(--t-' + esc(g.tone) + '-bg);color:var(--t-' + esc(g.tone) + ')">' + ico(g.icon, 44, 1.9) + '</span>' + esc(g.title.en) + '</h1>' +
@@ -284,11 +304,16 @@
       (clip ? '<div class="clipbox"><button class="pl" data-act="play" data-url="' + esc(clip.url) + '" aria-label="Play a villager">' + ico('play', 28, 2.6) + '</button><div class="lb"><b>Hear a villager</b><span>Request ' + esc(clip.number) + ' · shared with consent</span></div><span style="font:600 16px/1 var(--font-num);color:rgba(255,244,224,.7)">' + (clip.duration ? Math.round(clip.duration) + 's' : '') + '</span></div>' +
         (clip.translation ? '<blockquote style="margin:22px 0 0;padding:0 0 0 22px;border-left:3px solid var(--clay-500);font:500 21px/1.5 var(--font-text);color:rgba(255,244,224,.88)">“' + esc(clip.translation) + '”<div style="font:500 14px/1.4 var(--font-text);color:rgba(255,244,224,.5);margin-top:8px">Translated · Request ' + esc(clip.number) + '</div></blockquote>' : '') : '') +
       '<div style="margin-top:auto;display:flex;justify-content:space-between;align-items:center;padding:18px 0 12px;font:600 14px/1 var(--font-text);color:rgba(255,244,224,.6);letter-spacing:.04em;text-transform:uppercase"><span>Decision</span><span style="text-transform:none;letter-spacing:0;font-weight:500;display:inline-flex;gap:8px;align-items:center">' + ico('megaphone', 15, 2.2) + 'Spoken to villagers in their language</span></div>' +
-      '<div class="decide" style="margin-top:0">' +
-      '<button class="dbtn dbtn--ok" data-act="decide" data-d="approve" data-testid="decide-approve">' + ico('check', 26, 3) + 'Approve</button>' +
-      '<button class="dbtn dbtn--o" data-act="decide" data-d="inspect">' + ico('search', 22, 2.4) + 'Inspect</button>' +
-      '<button class="dbtn dbtn--o" data-act="decide" data-d="defer">' + ico('clock', 22, 2.4) + 'Defer</button>' +
-      '<button class="dbtn dbtn--o" data-act="decide" data-d="reject" style="color:#FFB4AB">' + ico('x', 22, 2.6) + 'Reject</button></div></section>' +
+      (g.status === 'approved' || g.status === 'in_progress'
+        ? '<div class="flow flow--dark">' + workflowHtml(g) + '</div>'
+        : (S.role === 'sarpanch'
+          ? '<div class="decide" style="margin-top:0">' +
+            '<button class="dbtn dbtn--ok" data-act="decide" data-d="approve" data-testid="decide-approve">' + ico('check', 26, 3) + 'Approve</button>' +
+            '<button class="dbtn dbtn--o" data-act="decide" data-d="inspect">' + ico('search', 22, 2.4) + 'Inspect</button>' +
+            '<button class="dbtn dbtn--o" data-act="decide" data-d="defer">' + ico('clock', 22, 2.4) + 'Defer</button>' +
+            '<button class="dbtn dbtn--o" data-act="decide" data-d="reject" style="color:#FFB4AB">' + ico('x', 22, 2.6) + 'Reject</button></div>'
+          : '<div class="decide-note" data-testid="decide-locked">Only the sarpanch can record the Gram Sabha decision. You\'re signed in as ' + esc(S.name || 'the secretary') + '. <button type="button" data-act="logout">Sign out and sign in as padma</button>.</div>')) +
+      '</section>' +
       '<aside class="rail"><h3>Agenda <span>' + items.length + '</span></h3>' + rail +
       '<div class="livevote">' + ico('megaphone', 22, 2.2) + '<div><b>Votes stay open until you decide</b><span>' + yes + ' yes · ' + no + ' no on this item</span></div></div></aside></div></div>' + toastEl();
     if (!ui.meetStarted) ui.meetStarted = Date.now();
@@ -317,7 +342,9 @@
       '<div class="step"><h3><span class="n">3</span> Who hears it</h3><div class="aud"><div><span class="l">' + ico('users-round', 14, 2) + 'People</span><b class="num">' + ((pv && pv.audience && pv.audience.total) || g.why.D) + '</b><span>Raisers and voters</span></div>' +
       '<div><span class="l">' + ico('smartphone', 14, 2) + 'In the app</span><b class="num">' + ((pv && pv.audience && pv.audience.channel && pv.audience.channel.app) || '–') + '</b><span>Shows on their timeline</span></div>' +
       '<div><span class="l">' + ico('phone', 14, 2) + 'Missed-call</span><b class="num">' + ((pv && pv.audience && pv.audience.channel && pv.audience.channel.ivr) || 0) + '</b><span>Queued, not dialled in this release</span></div></div></div>' +
-      '<div class="step" style="display:flex;justify-content:flex-end;gap:10px"><button class="d-btn d-btn--secondary" data-act="preview">Preview</button><button class="d-btn d-btn--primary d-btn--lg" data-act="send" data-testid="send-update">' + ico('megaphone', 16, 2.2) + 'Send spoken update</button></div></section>' +
+      '<div class="step" style="display:flex;justify-content:flex-end;gap:10px;align-items:center">' +
+      (S.role === 'sarpanch' ? '' : '<p class="decide-note" data-testid="decide-locked" style="margin:0;flex:1">Only the sarpanch can record this decision. You\'re signed in as ' + esc(S.name || 'the secretary') + '.</p>') +
+      '<button class="d-btn d-btn--secondary" data-act="preview">Preview</button><button class="d-btn d-btn--primary d-btn--lg" data-act="send" data-testid="send-update"' + (S.role === 'sarpanch' ? '' : ' disabled') + '>' + ico('megaphone', 16, 2.2) + 'Send spoken update</button></div></section>' +
       '<section class="d-card pv"><div class="d-card__head"><h2>What they hear</h2></div><div class="tabs">' + tabs + '</div>' +
       '<div class="phone"><div class="phone__s"><div class="phone__bar"><img src="/img/icon.svg" alt=""><b>కొండాపూర్ పంచాయతీ</b></div><div class="upd"><div class="t"><span>కొత్త</span> Sarpanch</div><p>' + esc(said) + '</p>' +
       (ui.note ? '<p style="font:500 13px/1.45 var(--font-text);color:rgba(255,244,224,.8)">' + esc(ui.note) + '</p>' : '') +
@@ -392,7 +419,28 @@
 
   function pipeHtml(g) {
     var stages = (g.pipeline && g.pipeline.stages) || [];
-    return '<div class="pipe" data-testid="pipeline">' + stages.map(function (s) { return '<span class="' + (s.on ? 'on' : '') + '">' + esc(s.label) + '</span>'; }).join('<i></i>') + '</div>';
+    var cur = g.pipeline && g.pipeline.current;
+    return '<div class="pipe" data-testid="pipeline">' + stages.map(function (s) { return '<span class="' + (s.on ? 'on' : '') + (s.key === cur ? ' now' : '') + '">' + esc(s.label) + '</span>'; }).join('<i></i>') + '</div>';
+  }
+  function workflowHtml(g) {
+    var p = g.pipeline || {};
+    var next = p.next;
+    var fields = '';
+    if (next && next.stage === 'in_progress') {
+      fields = '<div class="flow__fields"><label>Who is doing the work<input id="work-who" data-testid="work-who" placeholder="Contractor or ward member" value="' + esc((g.work && g.work.assignee) || '') + '"></label>' +
+        '<label>Expected date<input id="work-date" data-testid="work-date" type="date" value="' + esc((g.work && g.work.expected) || '') + '"></label></div>';
+    } else if (next && next.stage === 'done') {
+      fields = '<div class="flow__fields"><label>Note<input id="work-note" data-testid="work-note" placeholder="What was finished"></label>' +
+        '<label>Photo proof <small>optional</small><input id="work-photo" data-testid="work-photo" type="file" accept="image/*"></label></div>';
+    }
+    var primary = next
+      ? '<button class="d-btn d-btn--primary" data-act="stage" data-stage="' + next.stage + '" data-id="' + g.id + '" data-testid="next-step">' + esc(next.label) + '</button>'
+      : (g.status === 'done' ? '<span class="d-chip d-chip--ok">Done</span>' : '<span class="flow__wait">Approve this in meeting mode. Then Start work appears here.</span>');
+    var back = p.back ? '<button class="d-btn d-btn--secondary" data-act="stage" data-stage="back" data-id="' + g.id + '">Move back</button>' : '';
+    var reject = p.canReject ? '<button class="d-btn d-btn--secondary" data-act="stage" data-stage="reject" data-id="' + g.id + '">Reject</button>' : '';
+    return '<section class="flow" data-testid="workflow">' + pipeHtml(g) +
+      '<p class="flow__who">Sarpanch and secretary can move these steps. People who raised it, and people who voted, hear each change.</p>' +
+      fields + '<div class="flow__actions">' + primary + back + reject + '</div></section>';
   }
   function renderUsers() {
     document.body.dataset.s = '19';
@@ -503,7 +551,7 @@
     if (ui.view === 'needs' || ui.view === 'impact') jobs.push(loadGroups());
     if (ui.view === 'agenda' || ui.view === 'meeting') jobs.push(loadAgenda().then(function () {
       if (ui.view !== 'meeting') return null;
-      var items = ((ui.agenda && ui.agenda.items) || []).filter(function (g) { return g.status === 'on_agenda' || !g.decision; });
+      var items = ((ui.agenda && ui.agenda.items) || []).filter(function (g) { return g.status === 'on_agenda' || g.status === 'approved' || g.status === 'in_progress' || !g.decision; });
       var g = items[Math.min(ui.meet, Math.max(0, items.length - 1))] || items[0];
       if (g) { ui.groupId = g.id; return loadDetail(); }
       return null;
@@ -540,10 +588,10 @@
     ui.busy = true;
     api('/api/admin/agenda/' + ui.groupId + '/decision', { body: { decision: which, note: ui.note || '', workDate: ui.workDate || null } }).then(function (r) {
       ui.busy = false;
-      toast('Spoken update sent to ' + (r.update && r.update.audience || 0) + ' villagers.');
-      ui.meet += 1;
+      ui.holdId = ui.groupId;
+      toast((which === 'approve' ? 'Approved. Start work is the next step.' : 'Update sent.') + ' ' + (r.update && r.update.audience || 0) + ' people will hear it.');
       refresh();
-    }).catch(function (e) { ui.busy = false; toast(e.message); });
+    }).catch(function (e) { ui.busy = false; if (e.code !== 'LOGIN') toast(e.message); });
   }
 
   document.addEventListener('click', function (e) {
@@ -617,9 +665,28 @@
       api('/api/admin/requests/' + el.getAttribute('data-id') + '/split', { body: {} }).then(function () { toast('Split into its own group.'); loadReview().then(render); });
     } else if (act === 'mod') {
       api('/api/admin/requests/' + el.getAttribute('data-id') + '/' + el.getAttribute('data-m'), { body: {} }).then(function () { loadReview().then(render); });
-    } else if (act === 'stage') {
-      api('/api/admin/groups/' + el.getAttribute('data-id') + '/stage', { body: { stage: el.getAttribute('data-stage') } }).then(function () { toast('Status updated. Raisers and voters hear it on their next visit.'); loadDetail().then(render); });
-    } else if (act === 'uward') { ui.userWard = el.getAttribute('data-w'); loadUsers().then(render); }
+    }     else if (act === 'stage') {
+      var body = { stage: el.getAttribute('data-stage'), note: (document.getElementById('work-note') || {}).value || '' };
+      var who = document.getElementById('work-who');
+      var when = document.getElementById('work-date');
+      if (who && who.value) body.assignee = who.value;
+      if (when && when.value) body.workDate = when.value;
+      var photoEl = document.getElementById('work-photo');
+      var sendStage = function (payload) {
+        api('/api/admin/groups/' + el.getAttribute('data-id') + '/stage', { body: payload }).then(function (r) {
+          toast((payload.stage === 'in_progress' ? 'Work started.' : payload.stage === 'done' ? 'Marked done.' : 'Status updated.') + ' People who raised it and voted will hear it.');
+          if (ui.view === 'group' || ui.view === 'meeting') { ui.groupId = el.getAttribute('data-id'); }
+          refresh();
+          return r;
+        }).catch(function (e) { if (e.code !== 'LOGIN') toast(e.message); });
+      };
+      if (photoEl && photoEl.files && photoEl.files[0]) {
+        var reader = new FileReader();
+        reader.onload = function () { body.photo = reader.result; sendStage(body); };
+        reader.readAsDataURL(photoEl.files[0]);
+      } else sendStage(body);
+    } else if (act === 'stab') { ui.status = el.getAttribute('data-s'); loadGroups().then(render); }
+    else if (act === 'uward') { ui.userWard = el.getAttribute('data-w'); loadUsers().then(render); }
     else if (act === 'ustatus') { ui.userStatus = el.getAttribute('data-s'); loadUsers().then(render); }
     else if (act === 'approve' || act === 'reject') {
       var reason = window.prompt(act === 'approve' ? 'Why approve this resident?' : 'Why reject this resident?', act === 'approve' ? 'Lives in this ward' : 'Not on the ward roll');

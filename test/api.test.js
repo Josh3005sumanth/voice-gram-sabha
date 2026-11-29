@@ -108,6 +108,9 @@ test('health, prompts, the full loop, IVR keys and a repeatable reset', async ()
     assert.match(masked.json.requests.find((r) => r.number === 12).phone, /•/);
     const forbidden = await call(srv.port, 'POST', '/api/admin/agenda/' + groups.json.groups[0].id + '/decision', { headers: sec, body: { decision: 'approve' } });
     assert.equal(forbidden.status, 403);
+    assert.equal(forbidden.json.error.code, 'FORBIDDEN');
+    assert.match(forbidden.json.error.message, /Only the sarpanch can record this decision/);
+    assert.match(forbidden.json.error.message, /secretary/);
 
     await call(srv.port, 'POST', '/api/admin/residents', { headers: sec, body: { name: 'Api Resident', phone: '9000000077', ward: 3, houseNo: '3-7', aadhaarLast4: '9077' } });
     await call(srv.port, 'POST', '/api/admin/residents', { headers: sec, body: { name: 'Ivr Resident', phone: '9811100123', ward: 3, houseNo: '3-2' } });
@@ -176,6 +179,59 @@ test('health, prompts, the full loop, IVR keys and a repeatable reset', async ()
     const top = await call(srv.port, 'GET', '/api/admin/groups?status=open', { headers: { Cookie: cookieHeader(after) } });
     assert.equal(top.json.groups[0].why.score, 68.4);
     assert.equal(top.json.groups[0].why.D, 23);
+  } finally {
+    stop(srv.child);
+  }
+});
+
+test('after approval, sarpanch or secretary can start work and mark it done', async () => {
+  const srv = await start();
+  try {
+    const sar = { Cookie: cookieHeader(await call(srv.port, 'POST', '/api/admin/login', { body: { username: 'padma', password: 'padma-demo' } })) };
+    const sec = { Cookie: cookieHeader(await call(srv.port, 'POST', '/api/admin/login', { body: { username: 'anil', password: 'anil-demo' } })) };
+    const agenda = await call(srv.port, 'GET', '/api/admin/agenda', { headers: sar });
+    const item = agenda.json.items.find((g) => g.title.en.includes('Streetlights'));
+    assert.ok(item);
+    const approved = await call(srv.port, 'POST', '/api/admin/agenda/' + item.id + '/decision', { headers: sar, body: { decision: 'approve' } });
+    assert.equal(approved.json.group.pipeline.next.label, 'Start work');
+    const started = await call(srv.port, 'POST', '/api/admin/groups/' + item.id + '/stage', { headers: sec, body: { stage: 'in_progress', assignee: 'Ward 1 electrician', workDate: '2026-12-02' } });
+    assert.equal(started.status, 200);
+    assert.equal(started.json.group.status, 'in_progress');
+    assert.equal(started.json.group.work.assignee, 'Ward 1 electrician');
+    assert.equal(started.json.group.pipeline.next.label, 'Mark done');
+    assert.ok(started.json.update.audience > 0);
+    const listed = await call(srv.port, 'GET', '/api/admin/groups?status=in_progress', { headers: sar });
+    assert.ok(listed.json.groups.some((g) => g.id === item.id));
+    const done = await call(srv.port, 'POST', '/api/admin/groups/' + item.id + '/stage', { headers: sar, body: { stage: 'done', note: 'Lights are on' } });
+    assert.equal(done.json.group.status, 'done');
+    assert.equal(done.json.group.pipeline.current, 'done');
+    const back = await call(srv.port, 'POST', '/api/admin/groups/' + item.id + '/stage', { headers: sec, body: { stage: 'back' } });
+    assert.equal(back.json.group.status, 'in_progress');
+  } finally {
+    stop(srv.child);
+  }
+});
+
+test('meeting decisions: the sarpanch can approve an agenda item, the secretary cannot', async () => {
+  const srv = await start();
+  try {
+    const secLogin = await call(srv.port, 'POST', '/api/admin/login', { body: { username: 'anil', password: 'anil-demo' } });
+    const sarLogin = await call(srv.port, 'POST', '/api/admin/login', { body: { username: 'padma', password: 'padma-demo' } });
+    const sec = { Cookie: cookieHeader(secLogin) };
+    const sar = { Cookie: cookieHeader(sarLogin) };
+    const agenda = await call(srv.port, 'GET', '/api/admin/agenda', { headers: sar });
+    const item = agenda.json.items.find((g) => g.status === 'on_agenda');
+    assert.ok(item, 'an agenda item is open in meeting mode');
+    const denied = await call(srv.port, 'POST', '/api/admin/agenda/' + item.id + '/decision', { headers: sec, body: { decision: 'approve', note: 'secretary try' } });
+    assert.equal(denied.status, 403);
+    assert.match(denied.json.error.message, /Only the sarpanch/);
+    assert.doesNotMatch(denied.json.error.message, /^FORBIDDEN$/);
+    const still = await call(srv.port, 'GET', '/api/admin/groups/' + item.id, { headers: sar });
+    assert.equal(still.json.decision, null);
+    const approved = await call(srv.port, 'POST', '/api/admin/agenda/' + item.id + '/decision', { headers: sar, body: { decision: 'approve', note: 'Approved in the meeting' } });
+    assert.equal(approved.status, 200);
+    assert.equal(approved.json.group.status, 'approved');
+    assert.match(approved.json.update.text.en, /approved/i);
   } finally {
     stop(srv.child);
   }

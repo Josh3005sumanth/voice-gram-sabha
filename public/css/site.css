@@ -63,7 +63,15 @@ body[data-app="admin"][data-s="15"] .mm__btn,
 body[data-app="admin"][data-s="15"] .mm__clock,
 body[data-app="admin"][data-s="15"] .dbtn { white-space: nowrap; }
 body[data-app="admin"][data-s="15"] .decide { flex-wrap: nowrap; }
-body[data-app="admin"][data-s="15"] #toast { top: 88px; bottom: auto; right: 28px; }
+body[data-app="admin"][data-s="15"] #toast { top: 78px !important; bottom: auto !important; left: 32px !important; right: auto !important; max-width: min(420px, 46vw); height: auto; }
+@media (max-width: 800px) {
+  body[data-app="admin"][data-s="14"] .cols,
+  body[data-app="admin"][data-s="14"] .hd { display: flex; flex-direction: column; align-items: stretch; }
+  body[data-app="admin"][data-s="14"] .hd .d-btn { width: 100%; justify-content: center; }
+}
+.decide-note { margin: 0; color: var(--ink-700); font: 500 14px/1.45 var(--font-text); }
+[data-s="15"] .decide-note { margin: 8px 0 4px; padding: 14px 16px; border-radius: 14px; background: rgba(255,244,224,.08); color: rgba(255,244,224,.92); font: 500 15px/1.45 var(--font-text); }
+[data-s="15"] .decide-note button { color: #fff; text-decoration: underline; font: inherit; margin-left: 4px; }
 body[data-app="admin"][data-s="17"] .tabs { flex-wrap: nowrap; }
 body[data-app="admin"][data-s="17"] .tabs a { white-space: nowrap; }
 body[data-app="admin"][data-s="17"] .dd,
@@ -124,6 +132,21 @@ body[data-app="admin"][data-s="17"] .panel .d-btn { white-space: nowrap; }
 .pipe { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 4px; }
 .pipe span { font: 600 10px/1 var(--font-text); color: var(--ink-400); padding: 3px 6px; border-radius: 999px; background: var(--cream-100); }
 .pipe span.on { color: var(--ok-700); background: var(--ok-50); }
+.pipe span.now { background: var(--terracotta-600); color: #fff; }
+.status-tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 16px 12px; }
+.status-tabs button { height: 34px; padding: 0 12px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); font: 600 13px/1 var(--font-display); color: var(--ink-700); }
+.status-tabs button.on { background: var(--terracotta-600); color: #fff; box-shadow: none; }
+.flow__who { margin: 10px 0 0; color: var(--ink-600); font: 500 13px/1.45 var(--font-text); }
+.flow__wait { color: var(--ink-600); font: 500 14px/1.4 var(--font-text); }
+.flow__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+.flow__fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.flow__fields label { display: flex; flex-direction: column; gap: 6px; font: 600 12px/1.2 var(--font-display); color: var(--ink-700); }
+.flow__fields input { height: 40px; border: 0; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line-strong); padding: 0 10px; font: 500 14px/1 var(--font-text); background: #fff; }
+[data-s="15"] .flow--dark .flow__who, [data-s="15"] .flow--dark .flow__fields label { color: rgba(255,244,224,.8); }
+[data-s="15"] .flow--dark .pipe span { background: rgba(255,244,224,.08); color: rgba(255,244,224,.55); }
+[data-s="15"] .flow--dark .pipe span.on { background: rgba(255,244,224,.16); color: #fff; }
+[data-s="15"] .flow--dark .pipe span.now { background: var(--terracotta-500); color: #fff; }
+@media (max-width: 720px) { .flow__fields { grid-template-columns: 1fr; } }
 .pipe i { width: 8px; height: 1px; background: var(--line); display: inline-block; }
 .stage-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 body[data-app="admin"] input.auth { width: 100%; height: 40px; border: 0; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); padding: 0 10px; margin: 0 0 8px; font: 500 14px/1 var(--font-text); box-sizing: border-box; }

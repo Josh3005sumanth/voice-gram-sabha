@@ -37,8 +37,16 @@ function register(router, { store, svc, reseed, startedAt }) {
   function official(req, roles) {
     const h = auth.hashToken(staffToken(req));
     const s = (store.data.sessions || []).find((x) => x.tokenHash === h && x.exp > Date.now());
-    if (!s) throw Object.assign(new Error('LOGIN_REQUIRED'), { status: 401, code: 'LOGIN_REQUIRED' });
-    if (roles && !roles.includes(s.role)) throw Object.assign(new Error('FORBIDDEN'), { status: 403, code: 'FORBIDDEN' });
+    if (!s) throw Object.assign(new Error('Your session expired. Please sign in again.'), { status: 401, code: 'LOGIN_REQUIRED' });
+    if (roles && !roles.includes(s.role)) {
+      const who = s.role === 'secretary' ? 'secretary' : s.role === 'sarpanch' ? 'sarpanch' : s.role;
+      const message = roles.length === 1 && roles[0] === 'sarpanch'
+        ? `Only the sarpanch can record this decision. You're signed in as ${who}.`
+        : roles.length === 1 && roles[0] === 'secretary'
+          ? `Only the secretary can do this. You're signed in as ${who}.`
+          : `You don't have permission for that. You're signed in as ${who}.`;
+      throw Object.assign(new Error(message), { status: 403, code: 'FORBIDDEN' });
+    }
     return s;
   }
   const actorOf = (s) => `${s.role}:${s.name}`;
