@@ -42,8 +42,11 @@ async function main() {
     const toast = await page.locator('#toast').innerText();
     console.log('toast', toast);
     if (/FORBIDDEN|secretary/i.test(toast)) throw new Error('approve failed: ' + toast);
-    await page.waitForTimeout(400);
+    await page.waitForSelector('[data-testid=next-step]');
+    await page.evaluate(() => document.querySelector('[data-testid=workflow]').scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(ROOT, 'docs/screenshots/meeting-approve-1440.png') });
+    await page.screenshot({ path: path.join(ROOT, 'docs/screenshots/meeting-steps-1440.png') });
     console.log('shot meeting-approve-1440');
   } finally {
     await browser.close().catch(() => {});

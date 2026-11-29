@@ -305,7 +305,7 @@
         (clip.translation ? '<blockquote style="margin:22px 0 0;padding:0 0 0 22px;border-left:3px solid var(--clay-500);font:500 21px/1.5 var(--font-text);color:rgba(255,244,224,.88)">“' + esc(clip.translation) + '”<div style="font:500 14px/1.4 var(--font-text);color:rgba(255,244,224,.5);margin-top:8px">Translated · Request ' + esc(clip.number) + '</div></blockquote>' : '') : '') +
       '<div style="margin-top:auto;display:flex;justify-content:space-between;align-items:center;padding:18px 0 12px;font:600 14px/1 var(--font-text);color:rgba(255,244,224,.6);letter-spacing:.04em;text-transform:uppercase"><span>Decision</span><span style="text-transform:none;letter-spacing:0;font-weight:500;display:inline-flex;gap:8px;align-items:center">' + ico('megaphone', 15, 2.2) + 'Spoken to villagers in their language</span></div>' +
       (g.status === 'approved' || g.status === 'in_progress'
-        ? '<div class="flow flow--dark">' + workflowHtml(g) + '</div>'
+        ? workflowHtml(g, true)
         : (S.role === 'sarpanch'
           ? '<div class="decide" style="margin-top:0">' +
             '<button class="dbtn dbtn--ok" data-act="decide" data-d="approve" data-testid="decide-approve">' + ico('check', 26, 3) + 'Approve</button>' +
@@ -420,25 +420,34 @@
   function pipeHtml(g) {
     var stages = (g.pipeline && g.pipeline.stages) || [];
     var cur = g.pipeline && g.pipeline.current;
-    return '<div class="pipe" data-testid="pipeline">' + stages.map(function (s) { return '<span class="' + (s.on ? 'on' : '') + (s.key === cur ? ' now' : '') + '">' + esc(s.label) + '</span>'; }).join('<i></i>') + '</div>';
+    return '<div class="pipe" data-testid="pipeline-compact">' + stages.map(function (s) { return '<span class="' + (s.key === cur ? 'now' : s.on ? 'on' : '') + '">' + esc(s.label) + '</span>'; }).join('<i></i>') + '</div>';
   }
-  function workflowHtml(g) {
+  function stepperHtml(g) {
+    var stages = (g.pipeline && g.pipeline.stages) || [];
+    var cur = g.pipeline && g.pipeline.current;
+    return '<ol class="stepper" data-testid="pipeline">' + stages.map(function (s, i) {
+      var cls = s.key === cur ? 'is-now' : s.on ? 'is-done' : 'is-next';
+      var mark = s.on && s.key !== cur ? '✓' : String(i + 1);
+      return '<li class="' + cls + '"><b aria-hidden="true">' + mark + '</b><span>' + esc(s.label) + '</span></li>';
+    }).join('') + '</ol>';
+  }
+  function workflowHtml(g, dark) {
     var p = g.pipeline || {};
     var next = p.next;
     var fields = '';
     if (next && next.stage === 'in_progress') {
-      fields = '<div class="flow__fields"><label>Who is doing the work<input id="work-who" data-testid="work-who" placeholder="Contractor or ward member" value="' + esc((g.work && g.work.assignee) || '') + '"></label>' +
-        '<label>Expected date<input id="work-date" data-testid="work-date" type="date" value="' + esc((g.work && g.work.expected) || '') + '"></label></div>';
+      fields = '<div class="flow__fields"><label class="flow-field"><span>Who is doing the work</span><input id="work-who" data-testid="work-who" placeholder="Contractor or ward member" value="' + esc((g.work && g.work.assignee) || '') + '"></label>' +
+        '<label class="flow-field"><span>Expected date</span><input id="work-date" data-testid="work-date" type="date" value="' + esc((g.work && g.work.expected) || '') + '"></label></div>';
     } else if (next && next.stage === 'done') {
-      fields = '<div class="flow__fields"><label>Note<input id="work-note" data-testid="work-note" placeholder="What was finished"></label>' +
-        '<label>Photo proof <small>optional</small><input id="work-photo" data-testid="work-photo" type="file" accept="image/*"></label></div>';
+      fields = '<div class="flow__fields"><label class="flow-field"><span>Note</span><input id="work-note" data-testid="work-note" placeholder="What was finished"></label>' +
+        '<label class="flow-field"><span>Photo proof</span><input id="work-photo" data-testid="work-photo" type="file" accept="image/*"></label></div>';
     }
     var primary = next
-      ? '<button class="d-btn d-btn--primary" data-act="stage" data-stage="' + next.stage + '" data-id="' + g.id + '" data-testid="next-step">' + esc(next.label) + '</button>'
+      ? '<button class="btn-step btn-step--primary" data-act="stage" data-stage="' + next.stage + '" data-id="' + g.id + '" data-testid="next-step">' + esc(next.label) + '</button>'
       : (g.status === 'done' ? '<span class="d-chip d-chip--ok">Done</span>' : '<span class="flow__wait">Approve this in meeting mode. Then Start work appears here.</span>');
-    var back = p.back ? '<button class="d-btn d-btn--secondary" data-act="stage" data-stage="back" data-id="' + g.id + '">Move back</button>' : '';
-    var reject = p.canReject ? '<button class="d-btn d-btn--secondary" data-act="stage" data-stage="reject" data-id="' + g.id + '">Reject</button>' : '';
-    return '<section class="flow" data-testid="workflow">' + pipeHtml(g) +
+    var back = p.back ? '<button class="btn-step btn-step--ghost" data-act="stage" data-stage="back" data-id="' + g.id + '">Move back</button>' : '';
+    var reject = p.canReject ? '<button class="btn-step btn-step--danger" data-act="stage" data-stage="reject" data-id="' + g.id + '">Reject</button>' : '';
+    return '<section class="flow' + (dark ? ' flow--dark' : '') + '" data-testid="workflow">' + stepperHtml(g) +
       '<p class="flow__who">Sarpanch and secretary can move these steps. People who raised it, and people who voted, hear each change.</p>' +
       fields + '<div class="flow__actions">' + primary + back + reject + '</div></section>';
   }
