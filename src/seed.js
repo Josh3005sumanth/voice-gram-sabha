@@ -9,6 +9,7 @@
  */
 const { createService } = require('./service');
 const { OBJECTS } = require('../shared/catalog');
+const { DEMO_STAFF, hashPassword } = require('./auth');
 
 const DAY = 86400000;
 const HOUR = 3600000;
@@ -110,6 +111,12 @@ function seed(store, opts = {}) {
   const add = (2 - next.getUTCDay() + 7) % 7 || 7;
   const meet = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth(), next.getUTCDate() + add, 4, 30));
   d.gp = { ...GP, nextMeeting: { date: meet.toISOString().slice(0, 10), time: '10:00', place: { en: 'Panchayat office', te: 'పంచాయతీ కార్యాలయం', hi: 'पंचायत कार्यालय' } } };
+  d.staff = DEMO_STAFF.map((s) => ({
+    id: store.id('st'), role: s.role, username: s.username, phone: s.phone, name: s.name, initials: s.initials, title: s.title,
+    passwordHash: hashPassword(s.password),
+  }));
+  d.sessions = [];
+  d.otps = [];
   const svc = createService(store);
 
   /* ---- villagers: 186 people across 4 wards ---- */

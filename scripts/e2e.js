@@ -101,6 +101,10 @@ async function villagerLoop(page, label) {
   const digits = label === '390' ? '9000001234' : '9000005678';
   for (const d of digits) await page.click(`[data-act=key][data-k="${d}"]`);
   await page.click('[data-act=ok]');
+  await page.waitForSelector('[data-testid=demo-otp]');
+  const otp = await page.getAttribute('[data-testid=demo-otp]', 'data-code');
+  for (const d of otp) await page.click(`[data-act=key][data-k="${d}"]`);
+  await page.click('[data-testid=otp-ok]');
   await page.waitForFunction(() => document.body.dataset.screen === 'ward');
   await shot(page, label + '-ward');
   await page.click('[data-act=pick][data-w="3"]');
@@ -220,7 +224,9 @@ async function main() {
     await desk.goto(`http://127.0.0.1:${PORT}/admin`, { waitUntil: 'networkidle' });
     await desk.waitForSelector('[data-act=signin], h1');
     await shot(desk, '12-login');
-    await desk.keyboard.type('1234');
+    await desk.fill('[data-testid=staff-user]', 'padma');
+    await desk.fill('[data-testid=staff-pass]', 'padma-demo');
+    await desk.click('[data-testid=signin]');
     await desk.waitForFunction(() => document.querySelector('h1') && /Ranked needs/.test(document.querySelector('h1').textContent), { timeout: 10000 });
     await desk.waitForTimeout(400);
     await shot(desk, '13-dashboard');
@@ -263,10 +269,11 @@ async function main() {
     // The 390 context already has the villager. Re-open that storage by repeating is heavy.
     // Confirm the update via the API using the number we created, from inside the page after a fresh login is unnecessary:
     const check = await desk.evaluate(async (number) => {
-      const login = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: '1234', role: 'sarpanch' }) }).then((r) => r.json());
-      const groups = await fetch('/api/admin/groups?status=decided', { headers: { 'X-Session': login.token } }).then((r) => r.json());
-      const reg = await fetch('/api/auth/villager', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: '9000001234', lang: 'te', ward: 3 }) }).then((r) => r.json());
-      const mine = await fetch('/api/me/requests', { headers: { Authorization: 'Bearer ' + reg.token } }).then((r) => r.json());
+      const login = await fetch('/api/admin/login', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'padma', password: 'padma-demo' }) }).then((r) => r.json());
+      const groups = await fetch('/api/admin/groups?status=decided', { credentials: 'include' }).then((r) => r.json());
+      const otp = await fetch('/api/auth/otp', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: '9000001234' }) }).then((r) => r.json());
+      await fetch('/api/auth/otp/verify', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: '9000001234', otp: otp.otp, lang: 'te' }) });
+      const mine = await fetch('/api/me/requests', { credentials: 'include' }).then((r) => r.json());
       const req = (mine.requests || []).find((r) => String(r.number) === String(number));
       return { decided: (groups.groups || []).some((g) => g.object === 'handpump' && g.ward === 3 && g.status === 'approved'), update: req && req.updates && req.updates[0] && req.updates[0].text };
     }, num390);

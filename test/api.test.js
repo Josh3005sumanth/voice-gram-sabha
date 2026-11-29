@@ -34,6 +34,12 @@ function start() {
 }
 function stop(child) { child.kill('SIGTERM'); }
 
+function cookieHeader(res) {
+  const raw = res.headers['set-cookie'];
+  if (!raw) return '';
+  return (Array.isArray(raw) ? raw : [raw]).map((c) => c.split(';')[0]).join('; ');
+}
+
 function call(port, method, pathname, { body, headers } = {}) {
   return new Promise((resolve, reject) => {
     const data = body ? Buffer.from(JSON.stringify(body)) : null;
@@ -78,27 +84,39 @@ test('health, prompts, the full loop, IVR keys and a repeatable reset', async ()
     const tts = await call(srv.port, 'GET', '/api/tts?lang=te&text=hello');
     assert.equal(tts.status, 503);
 
-    const bad = await call(srv.port, 'POST', '/api/admin/login', { body: { pin: '0000', role: 'sarpanch' } });
+    const anon = await call(srv.port, 'GET', '/api/admin/groups');
+    assert.equal(anon.status, 401);
+    const bad = await call(srv.port, 'POST', '/api/admin/login', { body: { username: 'padma', password: 'nope' } });
     assert.equal(bad.status, 401);
-    const login = await call(srv.port, 'POST', '/api/admin/login', { body: { pin: '1234', role: 'secretary' } });
-    assert.equal(login.status, 200);
-    const session = login.json.token;
-    const auth = { 'X-Session': session };
+    const secretary = await call(srv.port, 'POST', '/api/admin/login', { body: { username: 'anil', password: 'anil-demo' } });
+    assert.equal(secretary.status, 200);
+    assert.equal(secretary.json.role, 'secretary');
+    assert.match(cookieHeader(secretary), /vgs_staff=/);
+    const sec = { Cookie: cookieHeader(secretary) };
+    const sarpanch = await call(srv.port, 'POST', '/api/admin/login', { body: { username: 'padma', password: 'padma-demo' } });
+    assert.equal(sarpanch.json.role, 'sarpanch');
+    const sar = { Cookie: cookieHeader(sarpanch) };
 
-    const groups = await call(srv.port, 'GET', '/api/admin/groups?status=open', { headers: auth });
+    const groups = await call(srv.port, 'GET', '/api/admin/groups?status=open', { headers: sec });
     assert.equal(groups.json.groups[0].why.score, 68.4);
-    const detail = await call(srv.port, 'GET', '/api/admin/groups/' + groups.json.groups[0].id, { headers: auth });
+    const detail = await call(srv.port, 'GET', '/api/admin/groups/' + groups.json.groups[0].id, { headers: sec });
     assert.equal(detail.json.requests.some((r) => r.number === 12), true);
     const lakshmi = detail.json.requests.find((r) => r.number === 12);
     assert.match(lakshmi.phone, /^9876500012$/);
     assert.equal(detail.json.clips.length > 0, true);
-    const sarpanch = await call(srv.port, 'POST', '/api/admin/login', { body: { pin: '1234', role: 'sarpanch' } });
-    const masked = await call(srv.port, 'GET', '/api/admin/groups/' + groups.json.groups[0].id, { headers: { 'X-Session': sarpanch.json.token } });
+    const masked = await call(srv.port, 'GET', '/api/admin/groups/' + groups.json.groups[0].id, { headers: sar });
     assert.match(masked.json.requests.find((r) => r.number === 12).phone, /•/);
-    auth['X-Session'] = sarpanch.json.token;
+    const forbidden = await call(srv.port, 'POST', '/api/admin/agenda/' + groups.json.groups[0].id + '/decision', { headers: sec, body: { decision: 'approve' } });
+    assert.equal(forbidden.status, 403);
 
-    const reg = await call(srv.port, 'POST', '/api/auth/villager', { body: { phone: '9000000077', lang: 'te', ward: 3 } });
-    const bearer = { Authorization: 'Bearer ' + reg.json.token };
+    const otp = await call(srv.port, 'POST', '/api/auth/otp', { body: { phone: '9000000077' } });
+    assert.equal(otp.json.demo, true);
+    assert.match(otp.json.otp, /^\d{6}$/);
+    const ver = await call(srv.port, 'POST', '/api/auth/otp/verify', { body: { phone: '9000000077', otp: otp.json.otp, lang: 'te', ward: 3 } });
+    assert.equal(ver.status, 200);
+    const bearer = { Cookie: cookieHeader(ver) };
+    const again = await call(srv.port, 'GET', '/api/me', { headers: bearer });
+    assert.equal(again.json.villager.ward, 3);
     await call(srv.port, 'POST', '/api/consents', { headers: bearer, body: { purpose: 'intake', granted: true, method: 'tap' } });
     const draft = await call(srv.port, 'POST', '/api/requests', { headers: bearer, body: { transcript: 'చేతి పంపు పాడైంది', lang: 'te', idempotencyKey: 'api-1' } });
     assert.equal(draft.status, 200);
@@ -107,14 +125,14 @@ test('health, prompts, the full loop, IVR keys and a repeatable reset', async ()
     assert.ok(sent.json.number > 12);
     assert.ok(sent.json.others >= 23);
 
-    const ranked = await call(srv.port, 'GET', '/api/admin/groups?status=open', { headers: auth });
+    const ranked = await call(srv.port, 'GET', '/api/admin/groups?status=open', { headers: sar });
     const row = ranked.json.groups.find((g) => g.id === sent.json.groupId);
     assert.equal(row.why.D, 24);
 
-    await call(srv.port, 'POST', '/api/admin/agenda', { headers: auth, body: { groupId: sent.json.groupId } });
+    await call(srv.port, 'POST', '/api/admin/agenda', { headers: sar, body: { groupId: sent.json.groupId } });
     const vote = await call(srv.port, 'POST', '/api/votes', { headers: bearer, body: { groupId: sent.json.groupId, value: 'yes' } });
     assert.equal(vote.json.value, 'yes');
-    const decision = await call(srv.port, 'POST', '/api/admin/agenda/' + sent.json.groupId + '/decision', { headers: auth, body: { decision: 'approve', note: 'Approved, work starts Monday', workDate: '2026-11-30' } });
+    const decision = await call(srv.port, 'POST', '/api/admin/agenda/' + sent.json.groupId + '/decision', { headers: sar, body: { decision: 'approve', note: 'Approved, work starts Monday', workDate: '2026-11-30' } });
     assert.equal(decision.status, 200);
     assert.match(decision.json.update.text.te, /ఆమోదం/);
 
@@ -123,7 +141,9 @@ test('health, prompts, the full loop, IVR keys and a repeatable reset', async ()
     assert.equal(mineReq.updates[0].template, 'ST-03');
     assert.match(mineReq.updates[0].text, /ఆమోదం|సోమవారం|Monday|పని/);
 
-    const csv = await call(srv.port, 'GET', '/api/admin/export/requests.csv', { headers: auth });
+    const csvDenied = await call(srv.port, 'GET', '/api/admin/export/requests.csv', { headers: sar });
+    assert.equal(csvDenied.status, 403);
+    const csv = await call(srv.port, 'GET', '/api/admin/export/requests.csv', { headers: sec });
     assert.match(csv.headers['content-type'], /csv/);
     assert.equal(csv.raw.includes('9000000077'), false);
 
@@ -150,8 +170,8 @@ test('health, prompts, the full loop, IVR keys and a repeatable reset', async ()
     const reset = await call(srv.port, 'POST', '/api/demo/reset', { body: {} });
     const reset2 = await call(srv.port, 'POST', '/api/demo/reset', { body: {} });
     assert.equal(reset.json.requests, reset2.json.requests);
-    const after = await call(srv.port, 'POST', '/api/admin/login', { body: { pin: '1234', role: 'sarpanch' } });
-    const top = await call(srv.port, 'GET', '/api/admin/groups?status=open', { headers: { 'X-Session': after.json.token } });
+    const after = await call(srv.port, 'POST', '/api/admin/login', { body: { username: 'padma', password: 'padma-demo' } });
+    const top = await call(srv.port, 'GET', '/api/admin/groups?status=open', { headers: { Cookie: cookieHeader(after) } });
     assert.equal(top.json.groups[0].why.score, 68.4);
     assert.equal(top.json.groups[0].why.D, 23);
   } finally {

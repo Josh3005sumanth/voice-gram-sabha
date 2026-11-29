@@ -23,7 +23,7 @@
       refreshMine().then(function () { if (cur.name === 'home') rerender(); });
       var iv = setInterval(function () {
         refreshMine().then(function (changed) { if (changed && cur.name === 'home') { rerender(); A.sfx('chime'); } });
-      }, 20000);
+      }, 5000);
       return function () { clearInterval(iv); };
     },
     prompt: function () { return ['VP-05']; },
@@ -32,14 +32,14 @@
 
   function sig() { return JSON.stringify([(myReqs || []).map(function (r) { return [r.id, r.updates.length]; }), (needs || []).length]); }
   function refreshMine() {
-    if (!S.token) return Promise.resolve(false);
+    if (!S.authed) return Promise.resolve(false);
     var had = myReqs !== null;
     var before = sig();
     return Promise.all([
       api('/api/me/requests').then(function (r) { myReqs = r.requests; }),
       api('/api/votes/open').then(function (r) { needs = r.needs; }),
     ]).then(function () { return had && before !== sig(); }).catch(function (e) {
-      if (e.status === 401) { S.token = null; save(); route(); }
+      if (e.status === 401) { S.authed = false; save(); route(); }
       return false;
     });
   }

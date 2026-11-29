@@ -28,7 +28,7 @@ Open:
 |---|---|
 | http://localhost:3000 | Landing |
 | http://localhost:3000/app | Villager app. On a laptop, use a narrow window or a phone. The microphone needs `localhost` or HTTPS. |
-| http://localhost:3000/admin | Panchayat console. Demo PIN **1234** (sarpanch or secretary). |
+| http://localhost:3000/admin | Panchayat console. Sarpanch **padma** / **padma-demo**. Secretary **anil** / **anil-demo**. |
 | http://localhost:3000/demo | Lakshmi’s story, driven by the real API. Reset is safe and repeatable. |
 | http://localhost:3000/ivr | Missed-call keypad. 1 Telugu / yes, 2 Hindi / no, 3 English / vote, 9 again. |
 
@@ -47,7 +47,7 @@ Optional keys live in [`.env.example`](.env.example). Copy to `.env` only on you
 | `SARVAM_API_KEY` | Saaras speech-to-text and Bulbul speech for *dynamic* sentences only | Browser Web Speech, then the recorded “listen to your panchayat” line, plus the words on screen |
 | `OPENROUTER_API_KEY` | Free model `google/gemma-4-31b-it:free` refines the category after the villager has moved on | Keyword classifier only |
 | `OLLAMA_BASE_URL` | Local `qwen3:8b` if Ollama is running | Same keyword classifier |
-| `ADMIN_PIN` | Your PIN | `1234` |
+| `SMS_WEBHOOK_URL` | POSTs `{to, body, from}` for the villager OTP. `SMS_API_KEY` is sent as a bearer token. | The code is shown on the phone and printed in the server log |
 
 The keyword classifier always runs. An LLM never blocks the read-back.
 
@@ -56,11 +56,12 @@ The keyword classifier always runs. An LLM never blocks the read-back.
 1. Tap once. That tap unlocks sound. A recording plays, and the app waits for the audio element’s `playing` event before it treats the prompt as heard.
 2. Pick a language by tapping the tile. Each tile speaks its name.
 3. Hear the consent, and answer yes or no by button or by voice. No means nothing is stored.
-4. Enter a phone number on the big pad and tap a ward.
-5. Tap the mic. A waveform and a timer run. Silence stops the recording. Start and stop tones play.
-6. Hear the read-back. Yes sends it. No records again. If the words were unclear, tap a picture (handpump, road, pension, ration, clinic, other). The audio is kept either way.
-7. Hear the request number and how many other people raised the same thing.
-8. On Village needs, vote yes or no. On My requests, play each status. When the sarpanch decides, that update appears here.
+4. Enter a phone number, then the 6-digit code. With no SMS provider the code is on the screen and in the server log. The session is an httpOnly cookie, so a reload stays signed in. Log out from My data.
+5. Tap a ward. A returning villager skips this if the ward is already saved.
+6. Tap the mic. A waveform and a timer run. Silence stops the recording. Start and stop tones play.
+7. Hear the read-back. Yes sends it. No records again. If the words were unclear, tap a picture (handpump, road, pension, ration, clinic, other). The audio is kept either way.
+8. Hear the request number and how many other people raised the same thing. The ticket shows on the sarpanch dashboard and in the review queue without a reload.
+9. On Village needs, vote yes or no. On My requests, play each status. When the sarpanch decides, that update appears here, including after you sign in again.
 
 If the network drops, the recording sits in IndexedDB and sends itself when the phone is online again. If the mic is blocked, the picture topics still file a request.
 
@@ -89,6 +90,10 @@ public/audio       322 recordings per language, plus beeps and a chime.
 public/js          Villager app, console, recorder, playback, offline outbox.
 design/ui          Approved screens. public/css is generated from them.
 ```
+
+Tickets and accounts are a JSON file in `data/` (Docker volume `vgs-data`), so a container restart keeps them. The Render free tier disk is ephemeral: a new deploy or a spin-down starts again from the Kondapur sample.
+
+Staff sign in with a username and a scrypt password. The seeded accounts are `padma` / `padma-demo` (sarpanch) and `anil` / `anil-demo` (secretary). A sarpanch cannot export the CSV or edit the review queue. A secretary cannot record the Gram Sabha decision. Villagers sign in with a phone number and a one-time code. Both sessions are httpOnly cookies.
 
 Zero runtime npm dependencies. The browser is the client. `/api/health` reports version, commit, which providers are live, and that the Kondapur data is a sample.
 

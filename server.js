@@ -3,7 +3,7 @@
  * Voice Gram Sabha: server entry point. Zero npm dependencies.
  *   node server.js   (or docker compose up)  ->  http://localhost:3000
  *   /       landing          /app    villager app (mobile PWA)
- *   /admin  panchayat console (demo PIN 1234)   /demo  guided walkthrough
+ *   /admin  panchayat console (padma / padma-demo)   /demo  guided walkthrough
  */
 const http = require('http');
 const fs = require('fs');
@@ -87,7 +87,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, async () => {
-  console.log(`Voice Gram Sabha ${version} (${build}) on http://localhost:${PORT}  villager /app · console /admin (PIN ${process.env.ADMIN_PIN ? 'from env' : '1234 demo'}) · demo /demo`);
+  console.log(`Voice Gram Sabha ${version} (${build}) on http://localhost:${PORT}  villager /app · console /admin (padma / padma-demo) · demo /demo`);
   await ai.probeOllama(true);
   const sv = await ai.probeSarvam();
   setInterval(() => ai.probeOllama(true), 30000).unref();

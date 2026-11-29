@@ -9,7 +9,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const TABLES = ['villagers', 'consents', 'requests', 'groups', 'votes', 'updates', 'deliveries', 'audit', 'events'];
-const EMPTY = () => ({ gp: null, counters: { declines: 0 }, seq: {}, rev: 1, ...Object.fromEntries(TABLES.map((t) => [t, []])) });
+const EMPTY = () => ({ gp: null, counters: { declines: 0 }, seq: {}, rev: 1, sessions: [], staff: [], otps: [], ...Object.fromEntries(TABLES.map((t) => [t, []])) });
 
 class Store {
   constructor(dir) {
@@ -19,6 +19,7 @@ class Store {
     fs.mkdirSync(this.mediaDir, { recursive: true });
     this.data = EMPTY();
     this._timer = null;
+    this._subs = new Set();
     if (fs.existsSync(this.file)) {
       try {
         this.data = { ...EMPTY(), ...JSON.parse(fs.readFileSync(this.file, 'utf8')) };
@@ -46,9 +47,14 @@ class Store {
   filter(table, pred) { return this.data[table].filter(pred); }
   remove(table, pred) { this.data[table] = this.data[table].filter((r) => !pred(r)); this.touch(); }
 
+  /** Live listeners (dashboard SSE). Called on every change, before the disk write. */
+  subscribe(fn) { this._subs.add(fn); return () => this._subs.delete(fn); }
+
   /** Mark data changed: bump the live revision and schedule a save. */
   touch() {
     this.data.rev += 1;
+    const rev = this.data.rev;
+    for (const fn of this._subs) { try { fn(rev); } catch { /* a dropped SSE client must not stop the write */ } }
     if (this._timer) return;
     this._timer = setTimeout(() => this.flush(), 120);
   }

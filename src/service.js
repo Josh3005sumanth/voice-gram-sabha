@@ -91,22 +91,53 @@ function createService(store) {
   }
 
   /* ---------------- villagers & consent ---------------- */
-  function registerVillager({ phone, lang, ward, channel = 'app' }) {
+  function issueToken(v) {
+    const token = crypto.randomBytes(24).toString('base64url');
+    v.tokens = [...(v.tokens || []).slice(-4), tokenHash(token)];
+    store.touch();
+    return token;
+  }
+
+  /** Find or create a villager and open a session. Ward may be chosen afterwards. */
+  function ensureVillager({ phone, lang, ward, channel = 'app' }) {
     const digits = String(phone || '').replace(/\D/g, '').slice(-10);
     if (digits.length !== 10) throw err(400, 'BAD_PHONE', 'VP-04');
-    const w = Number(ward);
-    if (!D().gp.wards.some((x) => x.n === w)) throw err(400, 'BAD_WARD', 'VP-04b');
+    const w = ward == null || ward === '' ? null : Number(ward);
+    if (w != null && !D().gp.wards.some((x) => x.n === w)) throw err(400, 'BAD_WARD', 'VP-04b');
     const lg = LANGS.includes(lang) ? lang : 'te';
     const h = phoneHash(digits);
     let v = store.find('villagers', (x) => x.phoneHash === h && !x.deletedAt);
-    const token = crypto.randomBytes(24).toString('base64url');
     if (!v) {
       v = store.insert('villagers', { id: store.id('v'), phoneHash: h, phoneEnc: encPhone(digits), phoneMasked: maskPhone(digits), lang: lg, ward: w, channel, gender: null, age: null, literate: null, createdAt: nowIso(), tokens: [] });
+    } else {
+      v.lang = lg;
+      if (w != null) v.ward = w;
     }
-    v.lang = lg; v.ward = w;
-    v.tokens = [...(v.tokens || []).slice(-4), tokenHash(token)];
-    store.touch();
+    const token = issueToken(v);
     return { token, villager: publicVillager(v) };
+  }
+
+  function registerVillager(body) {
+    if (body.ward == null || body.ward === '') throw err(400, 'BAD_WARD', 'VP-04b');
+    return ensureVillager(body);
+  }
+
+  function setProfile(v, { ward, lang }) {
+    if (ward != null && ward !== '') {
+      const w = Number(ward);
+      if (!D().gp.wards.some((x) => x.n === w)) throw err(400, 'BAD_WARD', 'VP-04b');
+      v.ward = w;
+    }
+    if (LANGS.includes(lang)) v.lang = lang;
+    store.touch();
+    return { villager: publicVillager(v) };
+  }
+
+  function logoutVillager(v, token) {
+    const h = tokenHash(token);
+    v.tokens = (v.tokens || []).filter((t) => t !== h);
+    store.touch();
+    return { ok: true };
   }
   const publicVillager = (v) => ({ id: v.id, lang: v.lang, ward: v.ward, phone: v.phoneMasked, consent: hasConsent(v, 'intake'), shareVoice: hasConsent(v, 'voice_share') });
   function villagerByToken(token) {
@@ -127,6 +158,7 @@ function createService(store) {
 
   /* ---------------- requests ---------------- */
   async function createDraft(v, body) {
+    if (!v.ward) throw err(400, 'BAD_WARD', 'VP-04b');
     if (!hasConsent(v, 'intake')) throw err(403, 'NO_CONSENT', 'VP-03');
     const key = String(body.idempotencyKey || '').slice(0, 80);
     if (key) {
@@ -217,6 +249,7 @@ function createService(store) {
       r.confirmedAt = nowIso();
       r.number = nextNumber();
       attachToGroup(r);
+      if (!r.sample && !r.review) r.review = { state: 'needs', reason: 'new_ticket', at: nowIso() };
       store.audit(`villager:${v.id}`, 'request.confirm', 'request', r.id, { number: r.number, group: r.groupId });
       store.touch();
       // LLM refinement runs after the read-back and only updates the dashboard.
@@ -643,7 +676,7 @@ function createService(store) {
   }
 
   return {
-    registerVillager, villagerByToken, publicVillager, recordConsent, declined, hasConsent,
+    registerVillager, ensureVillager, setProfile, logoutVillager, villagerByToken, publicVillager, recordConsent, declined, hasConsent,
     createDraft, confirm, discard, setPicture, requestView, myRequests, openNeeds, vote, deleteMe, markHeard,
     ranked, groupView, groupDetail, addToAgenda, removeFromAgenda, agenda, decide, previewUpdate, publishUpdate,
     reviewQueue, recategorise, mergeRequest, splitRequest, mergeGroups, moderate, summary, recentUpdates, exportCsv, logEvent, audienceOf,

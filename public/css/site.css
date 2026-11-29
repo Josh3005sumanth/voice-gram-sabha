@@ -32,6 +32,7 @@ body[data-app="admin"] .d-app { width: 100%; height: 100vh; height: 100dvh; }
 body[data-app="admin"] .d-content { overflow: auto; }
 body[data-app="admin"] .d-search input::placeholder { color: var(--ink-500); }
 body[data-app="admin"][data-s="12"] { background: var(--paper); }
+body[data-app="admin"][data-s="12"] input.auth { width: 100%; height: 52px; border: 0; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line-strong); padding: 0 14px; margin: 0 0 14px; background: #fff; font: 500 16px/1 var(--font-text); box-sizing: border-box; }
 body[data-app="admin"][data-s="12"] .wrap { width: 100%; min-height: 100vh; height: 100vh; }
 body[data-app="admin"][data-s="15"] { background: #121916; }
 body[data-app="admin"][data-s="15"] .mm { width: 100%; height: 100vh; height: 100dvh; }

@@ -3,8 +3,6 @@
   'use strict';
   var stepsEl = document.getElementById('steps');
   var log = [];
-  var token = null;
-  var session = null;
 
   var STEPS = [
     ['Reset', 'Put Kondapur back to the sample: Lakshmi’s handpump request is number 12, Ward 3, ranked first.'],
@@ -27,9 +25,7 @@
   function api(path, opts) {
     opts = opts || {};
     var headers = { 'Content-Type': 'application/json' };
-    if (token) headers.Authorization = 'Bearer ' + token;
-    if (session) headers['X-Session'] = session;
-    return fetch(path, { method: opts.method || (opts.body ? 'POST' : 'GET'), headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined })
+    return fetch(path, { credentials: 'include', method: opts.method || (opts.body ? 'POST' : 'GET'), headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error((j.error && j.error.code) || ('HTTP ' + r.status)); return j; }); });
   }
 
@@ -44,15 +40,14 @@
     var reset = await api('/api/demo/reset', { body: {} });
     say(0, reset.requests + ' requests · ' + reset.groups + ' groups · ' + reset.villagers + ' villagers. Sample, not a real village.');
 
-    var login = await api('/api/admin/login', { body: { pin: '1234', role: 'sarpanch' } });
-    session = login.token;
+    await api('/api/admin/login', { body: { username: 'padma', password: 'padma-demo' } });
     var groups = await api('/api/admin/groups?status=open');
     var top = groups.groups[0];
     say(1, '#' + top.rank + ' ' + top.title.en + ' · score ' + top.why.score + '. ' + top.why.text);
 
     var phone = '90000' + String(Date.now()).slice(-5);
-    var reg = await api('/api/auth/villager', { body: { phone: phone, lang: 'te', ward: 3 } });
-    token = reg.token;
+    var otp = await api('/api/auth/otp', { body: { phone: phone } });
+    await api('/api/auth/otp/verify', { body: { phone: phone, otp: otp.otp, lang: 'te', ward: 3 } });
     await api('/api/consents', { body: { purpose: 'intake', granted: true, method: 'voice', lang: 'te' } });
     await api('/api/consents', { body: { purpose: 'voice_share', granted: true, method: 'voice', lang: 'te' } });
     var draft = await api('/api/requests', { body: { transcript: 'మా ఇంటి దగ్గర చేతి పంపు రెండు నెలల నుంచి పని చేస్తలేదు', lang: 'te', idempotencyKey: 'demo-' + phone } });
@@ -61,7 +56,6 @@
     var sent = await api('/api/requests/' + draft.id + '/confirm', { body: {} });
     say(3, 'Request number ' + sent.number + '. ' + (sent.others || 0) + ' others had already raised this.');
 
-    session = login.token;
     await api('/api/admin/agenda', { body: { groupId: sent.groupId } });
     var again = await api('/api/admin/groups?status=open');
     var row = again.groups.find(function (g) { return g.id === sent.groupId; });

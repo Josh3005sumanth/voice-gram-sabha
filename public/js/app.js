@@ -23,7 +23,8 @@
 
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
   function save() {
-    var keep = { lang: S.lang, token: S.token, villager: S.villager, consent: S.consent, shareVoice: S.shareVoice, phone: S.phone, ward: S.ward };
+    // The session itself is an httpOnly cookie. This only remembers the onboarding choices.
+    var keep = { lang: S.lang, villager: S.villager, consent: S.consent, shareVoice: S.shareVoice, phone: S.phone, ward: S.ward };
     try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch (e) { /* private mode */ }
   }
   function L() { return S.lang || S.pendingLang || 'te'; }
@@ -46,12 +47,11 @@
     var ctl = window.AbortController ? new AbortController() : null;
     var timer = setTimeout(function () { if (ctl) ctl.abort(); }, opts.timeout || 15000);
     var headers = { 'Content-Type': 'application/json' };
-    if (S.token) headers.Authorization = 'Bearer ' + S.token;
-    return fetch(path, { method: opts.method || (opts.body ? 'POST' : 'GET'), headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined, signal: ctl && ctl.signal })
+    return fetch(path, { method: opts.method || (opts.body ? 'POST' : 'GET'), headers: headers, credentials: 'include', body: opts.body ? JSON.stringify(opts.body) : undefined, signal: ctl && ctl.signal })
       .then(function (r) {
         clearTimeout(timer);
         return r.json().catch(function () { return {}; }).then(function (j) {
-          if (!r.ok) { var e = new Error((j.error && j.error.code) || 'HTTP_' + r.status); e.status = r.status; e.key = j.error && j.error.message_key; throw e; }
+          if (!r.ok) { var e = new Error((j.error && j.error.code) || 'HTTP_' + r.status); e.status = r.status; e.key = j.error && j.error.message_key; e.body = j; throw e; }
           return j;
         });
       }, function (err) { clearTimeout(timer); var e = new Error('NETWORK'); e.network = true; e.cause = err; throw e; });
@@ -168,7 +168,8 @@
     var name = m && SCREENS[m[1]] ? m[1] : null;
     if (!S.lang) return show('lang', {}, { replace: true });
     if (!S.consent) return show('consent', {}, { replace: true });
-    if (!S.token) return show(name === 'ward' && S.phone ? 'ward' : 'phone', {}, { replace: true });
+    if (!S.authed) return show('phone', {}, { replace: true });
+    if (!S.ward) return show('ward', {}, { replace: true });
     var allowed = ['home', 'needs', 'my', 'req', 'offline', 'data', 'lang'];
     if (name && allowed.indexOf(name) >= 0) return show(name, m[2] ? { id: m[2] } : {}, { noHash: fromPop });
     show('home', {}, { replace: true });
@@ -178,7 +179,7 @@
   var ACT = {
     replay: function () { if (A.state().speaking) A.stop(); else A.replay(); },
     back: function () {
-      var parent = { needs: 'home', my: 'home', req: 'my', data: 'my', phone: 'consent', ward: 'phone', offline: 'home', mic: 'home' }[cur.name] || 'home';
+      var parent = { needs: 'home', my: 'home', req: 'my', data: 'my', phone: 'consent', otp: 'phone', ward: 'phone', offline: 'home', mic: 'home' }[cur.name] || 'home';
       if (cur.name === 'req' && myReqs && myReqs.length <= 1) parent = 'home';
       show(parent);
     },
@@ -298,9 +299,9 @@
         S.lang = S.pendingLang || 'te';
         save();
         A.setLang(S.lang);
-        if (S.token) {
-          api('/api/auth/villager', { body: { phone: S.phone, lang: S.lang, ward: S.ward } }).then(function (r) { S.token = r.token; save(); }).catch(function () { /* keep the old token */ });
-          return show('home');
+        if (S.authed) {
+          api('/api/me', { body: { lang: S.lang, ward: S.ward } }).catch(function () { /* keep going */ });
+          return show(S.ward ? 'home' : 'ward');
         }
         show('consent');
       },
@@ -326,12 +327,12 @@
     afterPrompt: function () { consentListen(false); },
     act: {
       yes: function (el, e, method) {
-        if (cur.params.step === 'share') { S.shareVoice = true; S.consentMethod2 = method || 'tap'; save(); return show('phone'); }
+        if (cur.params.step === 'share') { S.shareVoice = true; S.consentMethod2 = method || 'tap'; save(); return afterConsent(); }
         S.consent = true; S.consentMethod = method || 'tap'; save();
         show('consent', { step: 'share' }, { noHash: true });
       },
       no: function () {
-        if (cur.params.step === 'share') { S.shareVoice = false; save(); return show('phone'); }
+        if (cur.params.step === 'share') { S.shareVoice = false; save(); return afterConsent(); }
         api('/api/consents/declined', { body: {} }).catch(function () { /* ignore */ });
         show('declined', {}, { noHash: true });
       },
@@ -382,7 +383,66 @@
         else A.play(['N-' + k], { noReplay: true });
       },
       del: function () { S.typing = (S.typing || '').slice(0, -1); rerender(); },
-      ok: function () { if ((S.typing || '').length !== 10) return; S.phone = S.typing; save(); show('ward'); },
+      ok: function (el) {
+        if ((S.typing || '').length !== 10) return;
+        S.phone = S.typing;
+        save();
+        if (el) el.disabled = true;
+        api('/api/auth/otp', { body: { phone: S.phone } }).then(function (r) {
+          S.demoOtp = r.otp || '';
+          S.otp = '';
+          show('otp');
+        }).catch(function (e) { if (el) el.disabled = false; failed(e); });
+      },
+    },
+  };
+
+  SCREENS.otp = {
+    n: 'P',
+    render: function () {
+      var d = (S.otp || '').split('');
+      var boxes = '';
+      for (var i = 0; i < 6; i++) boxes += '<span class="pd' + (i === d.length ? ' pd--now' : '') + '">' + (d[i] || '') + '</span>';
+      var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'].map(function (k) {
+        if (k === 'del') return '<button class="key key--fn" data-act="del" aria-label="Delete">' + I('delete', 30, 2.2) + '</button>';
+        if (k === 'ok') return '<button class="key key--ok" data-act="ok" data-testid="otp-ok" aria-label="OK"' + (d.length === 6 ? '' : ' disabled') + '>' + I('check', 32, 3) + '</button>';
+        return '<button class="key num" data-act="key" data-k="' + k + '">' + k + '</button>';
+      }).join('');
+      var demo = S.demoOtp ? '<p class="pnote" data-testid="demo-otp" data-code="' + esc(S.demoOtp) + '">' + I('info', 14, 2.4) + ' Demo code <b class="num">' + esc(S.demoOtp) + '</b>. No SMS provider, so it is also in the server log.</p>' : '<p class="pnote">' + I('phone', 14, 2.4) + ' We sent a code by SMS</p>';
+      return back('Enter the code', '6 digits') + trail(2) +
+        '<div class="phone-ico">' + I('shield-check', 34, 2.2) + '</div>' +
+        '<div class="pdigits num" aria-label="One time code">' + boxes + '</div>' + demo +
+        (S.otpErr ? '<p class="pnote" style="color:var(--no-700)">' + esc(S.otpErr) + '</p>' : '') +
+        '<div style="flex:1"></div><div class="keypad">' + keys + '</div>' + homeInd();
+    },
+    enter: function () { S.otp = S.otp || ''; },
+    prompt: function () { return ['VP-04']; },
+    act: {
+      key: function (el) {
+        if ((S.otp || '').length >= 6) return;
+        S.otp = (S.otp || '') + el.getAttribute('data-k');
+        rerender();
+        A.play(['N-' + el.getAttribute('data-k')], { noReplay: true });
+      },
+      del: function () { S.otp = (S.otp || '').slice(0, -1); S.otpErr = ''; rerender(); },
+      ok: function (el) {
+        if ((S.otp || '').length !== 6) return;
+        if (el) el.disabled = true;
+        api('/api/auth/otp/verify', { body: { phone: S.phone, otp: S.otp, lang: S.lang } }).then(function (r) {
+          S.authed = true;
+          S.villager = r.villager;
+          S.otpErr = '';
+          if (r.villager.ward) S.ward = r.villager.ward;
+          save();
+          if (S.ward) return postConsents().then(function () { show('home'); });
+          show('ward');
+        }).catch(function (e) {
+          if (el) el.disabled = false;
+          S.otp = '';
+          S.otpErr = e.message === 'BAD_OTP' ? 'Wrong code. Try again.' : 'Could not sign in.';
+          rerender();
+        });
+      },
     },
   };
 
@@ -404,18 +464,28 @@
       ok: function (el) {
         if (!S.ward) return;
         el.disabled = true;
-        register().then(function () { show('home'); }).catch(function (e) { el.disabled = false; failed(e); });
+        finishProfile().then(function () { show('home'); }).catch(function (e) { el.disabled = false; failed(e); });
       },
     },
   };
 
-  function register() {
-    return api('/api/auth/villager', { body: { phone: S.phone, lang: S.lang, ward: S.ward } }).then(function (r) {
-      S.token = r.token; S.villager = r.villager; save();
-      return Promise.all([
-        api('/api/consents', { body: { purpose: 'intake', granted: true, method: S.consentMethod || 'tap', lang: S.lang } }),
-        api('/api/consents', { body: { purpose: 'voice_share', granted: Boolean(S.shareVoice), method: S.consentMethod2 || 'tap', lang: S.lang } }),
-      ]);
+  function afterConsent() {
+    if (!S.authed) return show('phone');
+    if (!S.ward) return show('ward');
+    show('home');
+  }
+  function postConsents() {
+    return Promise.all([
+      api('/api/consents', { body: { purpose: 'intake', granted: true, method: S.consentMethod || 'tap', lang: S.lang } }),
+      api('/api/consents', { body: { purpose: 'voice_share', granted: Boolean(S.shareVoice), method: S.consentMethod2 || 'tap', lang: S.lang } }),
+    ]);
+  }
+  function finishProfile() {
+    return api('/api/me', { body: { ward: S.ward, lang: S.lang } }).then(function (r) {
+      S.villager = r.villager;
+      S.authed = true;
+      save();
+      return postConsents();
     });
   }
 
@@ -443,7 +513,7 @@
       refreshMine().then(function () { if (cur.name === 'home') rerender(); });
       var iv = setInterval(function () {
         refreshMine().then(function (changed) { if (changed && cur.name === 'home') { rerender(); A.sfx('chime'); } });
-      }, 20000);
+      }, 5000);
       return function () { clearInterval(iv); };
     },
     prompt: function () { return ['VP-05']; },
@@ -452,14 +522,14 @@
 
   function sig() { return JSON.stringify([(myReqs || []).map(function (r) { return [r.id, r.updates.length]; }), (needs || []).length]); }
   function refreshMine() {
-    if (!S.token) return Promise.resolve(false);
+    if (!S.authed) return Promise.resolve(false);
     var had = myReqs !== null;
     var before = sig();
     return Promise.all([
       api('/api/me/requests').then(function (r) { myReqs = r.requests; }),
       api('/api/votes/open').then(function (r) { needs = r.needs; }),
     ]).then(function () { return had && before !== sig(); }).catch(function (e) {
-      if (e.status === 401) { S.token = null; save(); route(); }
+      if (e.status === 401) { S.authed = false; save(); route(); }
       return false;
     });
   }
@@ -824,7 +894,7 @@
           var r = curReq();
           if (r && r.updates[0] && r.updates[0].new) A.sfx('chime').then(function () { playUpdate(r.updates[0]); });
         });
-      }, 15000);
+      }, 5000);
       return function () { clearInterval(iv); };
     },
     prompt: function () {
@@ -922,7 +992,7 @@
   function failed(e) {
     if (window.console) console.warn('[vgs]', e);
     track('error', { code: e && e.message, screen: cur.name });
-    if (e && e.status === 401) { S.token = null; save(); return route(); }
+    if (e && e.status === 401) { S.authed = false; save(); return route(); }
     show('error', { key: e && e.key }, { noHash: true });
   }
   function failedSoft(e) { if (window.console) console.warn('[vgs]', e); }
@@ -936,11 +1006,18 @@
         '<div class="v-card datacard">Your voice notes are kept for 1 year after the work is done. Only panchayat staff can hear them' + (S.shareVoice ? '' : '; the sarpanch sees a summary, not your voice') + '.' +
         '<br><br>Deleting removes your number, your recordings and your words within 7 days.</div>' +
         '<div style="flex:1"></div><div class="v-footer">' + btn('lang', 'v-btn--xl v-btn--outline', I('globe', 24, 2.4), C.LANG_INFO[L()].name, ' style="flex:.7"') +
+        btn('out', 'v-btn--xl v-btn--outline', I('log-out', 24, 2.4), 'Log out', ' style="flex:.7"') +
         btn('del', 'v-btn--xl v-btn--no', I('trash-2', 24, 2.4), cur.params.sure ? t('yes') + '?' : t('delete_data')) + '</div>' + homeInd();
     },
     prompt: function () { return ['GEN-01']; },
     act: {
       lang: function () { show('lang'); },
+      out: function () {
+        api('/api/auth/logout', { body: {} }).catch(function () { /* cookie cleared or already gone */ }).then(function () {
+          S.authed = false; S.villager = null; myReqs = null; needs = null; save();
+          show('phone');
+        });
+      },
       del: function () {
         if (!cur.params.sure) { cur.params.sure = true; rerender(); return speak(['VP-03']); }
         api('/api/me', { method: 'DELETE' }).then(function () {
@@ -963,7 +1040,7 @@
     });
   }
   function flushOutbox(manual) {
-    if (flushing || !S.token) return Promise.resolve();
+    if (flushing || !S.authed) return Promise.resolve();
     flushing = true;
     return O.all().then(function (items) {
       if (!items.length) return 0;
@@ -1005,7 +1082,14 @@
       $screen.innerHTML = '<div class="waking"><img src="/img/icon.svg" width="80" height="80" alt=""><p style="font-family:' + fontOf(lang) + '">' + esc(C.t('waking', lang)) + '</p><small>' + esc(C.helper('waking')) + '</small></div>';
     }, 1500);
     var metaP = api('/api/meta', { timeout: 20000 }).then(function (m) { S.meta = m; }).catch(function () { /* offline or waking */ });
-    Promise.all([metaP, A.setLang(lang)]).then(function () {
+    var meP = api('/api/me').then(function (r) {
+      S.authed = true;
+      S.villager = r.villager;
+      if (r.villager.ward) S.ward = r.villager.ward;
+      if (r.villager.consent) S.consent = true;
+      if (r.villager.shareVoice) S.shareVoice = true;
+    }).catch(function () { S.authed = false; });
+    Promise.all([metaP, A.setLang(lang), meP]).then(function () {
       clearTimeout(slow);
       show('start', {}, { noHash: true });
       if (A.warm) A.warm();

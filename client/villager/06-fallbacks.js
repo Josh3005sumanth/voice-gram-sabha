@@ -69,7 +69,7 @@
   function failed(e) {
     if (window.console) console.warn('[vgs]', e);
     track('error', { code: e && e.message, screen: cur.name });
-    if (e && e.status === 401) { S.token = null; save(); return route(); }
+    if (e && e.status === 401) { S.authed = false; save(); return route(); }
     show('error', { key: e && e.key }, { noHash: true });
   }
   function failedSoft(e) { if (window.console) console.warn('[vgs]', e); }
@@ -83,11 +83,18 @@
         '<div class="v-card datacard">Your voice notes are kept for 1 year after the work is done. Only panchayat staff can hear them' + (S.shareVoice ? '' : '; the sarpanch sees a summary, not your voice') + '.' +
         '<br><br>Deleting removes your number, your recordings and your words within 7 days.</div>' +
         '<div style="flex:1"></div><div class="v-footer">' + btn('lang', 'v-btn--xl v-btn--outline', I('globe', 24, 2.4), C.LANG_INFO[L()].name, ' style="flex:.7"') +
+        btn('out', 'v-btn--xl v-btn--outline', I('log-out', 24, 2.4), 'Log out', ' style="flex:.7"') +
         btn('del', 'v-btn--xl v-btn--no', I('trash-2', 24, 2.4), cur.params.sure ? t('yes') + '?' : t('delete_data')) + '</div>' + homeInd();
     },
     prompt: function () { return ['GEN-01']; },
     act: {
       lang: function () { show('lang'); },
+      out: function () {
+        api('/api/auth/logout', { body: {} }).catch(function () { /* cookie cleared or already gone */ }).then(function () {
+          S.authed = false; S.villager = null; myReqs = null; needs = null; save();
+          show('phone');
+        });
+      },
       del: function () {
         if (!cur.params.sure) { cur.params.sure = true; rerender(); return speak(['VP-03']); }
         api('/api/me', { method: 'DELETE' }).then(function () {
@@ -110,7 +117,7 @@
     });
   }
   function flushOutbox(manual) {
-    if (flushing || !S.token) return Promise.resolve();
+    if (flushing || !S.authed) return Promise.resolve();
     flushing = true;
     return O.all().then(function (items) {
       if (!items.length) return 0;
@@ -152,7 +159,14 @@
       $screen.innerHTML = '<div class="waking"><img src="/img/icon.svg" width="80" height="80" alt=""><p style="font-family:' + fontOf(lang) + '">' + esc(C.t('waking', lang)) + '</p><small>' + esc(C.helper('waking')) + '</small></div>';
     }, 1500);
     var metaP = api('/api/meta', { timeout: 20000 }).then(function (m) { S.meta = m; }).catch(function () { /* offline or waking */ });
-    Promise.all([metaP, A.setLang(lang)]).then(function () {
+    var meP = api('/api/me').then(function (r) {
+      S.authed = true;
+      S.villager = r.villager;
+      if (r.villager.ward) S.ward = r.villager.ward;
+      if (r.villager.consent) S.consent = true;
+      if (r.villager.shareVoice) S.shareVoice = true;
+    }).catch(function () { S.authed = false; });
+    Promise.all([metaP, A.setLang(lang), meP]).then(function () {
       clearTimeout(slow);
       show('start', {}, { noHash: true });
       if (A.warm) A.warm();

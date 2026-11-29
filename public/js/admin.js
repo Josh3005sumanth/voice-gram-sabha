@@ -31,8 +31,8 @@
     ['settings', 'settings', 'Settings', ''],
   ];
 
-  function load() { try { return JSON.parse(sessionStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
-  function save() { try { sessionStorage.setItem(KEY, JSON.stringify({ token: S.token, role: S.role, name: S.name, title: S.title, initials: S.initials })); } catch (e) { /* ignore */ } }
+  function load() { return {}; }
+  function save() { /* the session is an httpOnly cookie */ }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function ico(n, s, w) { return I(n, s || 18, w || 2); }
   function nextMonday() {
@@ -50,13 +50,12 @@
   function api(path, opts) {
     opts = opts || {};
     var headers = { 'Content-Type': 'application/json' };
-    if (S.token) headers['X-Session'] = S.token;
-    return fetch(path, { method: opts.method || (opts.body ? 'POST' : 'GET'), headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined })
+    return fetch(path, { credentials: 'include', method: opts.method || (opts.body ? 'POST' : 'GET'), headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined })
       .then(function (r) {
         var ct = r.headers.get('content-type') || '';
         var p = ct.indexOf('json') >= 0 ? r.json() : r.text();
         return p.then(function (j) {
-          if (r.status === 401) { S = {}; save(); ui.view = 'login'; render(); throw new Error('LOGIN'); }
+          if (r.status === 401) { S = {}; if (ui._es) { ui._es.close(); ui._es = null; } ui.view = 'login'; render(); throw new Error('LOGIN'); }
           if (!r.ok) { var e = new Error((j && j.error && j.error.code) || ('HTTP ' + r.status)); e.body = j; throw e; }
           return j;
         });
@@ -111,8 +110,6 @@
   /* ---------------- login (screen 12) ---------------- */
   function renderLogin() {
     document.body.dataset.s = '12';
-    var dots = '';
-    for (var i = 0; i < 4; i++) dots += '<span class="' + (i < ui.pin.length ? 'f' : '') + (i === ui.pin.length ? ' cur' : '') + '"></span>';
     $app.innerHTML = '<div class="wrap"><section class="brand"><div class="arcs"><i style="inset:0"></i><i style="inset:70px"></i><i style="inset:140px"></i><i style="inset:210px"></i></div>' +
       '<div class="brand__logo"><img src="/img/icon.svg" alt="">Voice Gram Sabha</div>' +
       '<div class="float" style="top:140px;right:56px;width:300px"><span class="ico ico--water" style="width:40px;height:40px;border-radius:10px">' + ico('handpump', 22, 2) + '</span><div><b>23 voices · Handpump, Ward 3</b><span>Ranked #1 · high urgency</span></div></div>' +
@@ -122,12 +119,12 @@
       '<div class="stats"><div><b class="num">186</b><span>villagers heard<br>this month</span></div><div><b class="num">46%</b><span>of voices are<br>women</span></div><div><b class="num">4 / 4</b><span>wards<br>represented</span></div></div></section>' +
       '<section class="form"><div class="box"><div class="gp"><span class="ico ico--brand">' + ico('landmark', 22, 2) + '</span><div><b>Kondapur Gram Panchayat</b><span>Siddipet district · Telangana</span></div></div>' +
       '<h2>Sign in to the panchayat console</h2><p>For the sarpanch and panchayat secretary. Villagers never need to sign in.</p>' +
-      '<div class="lbl">I am the</div><div class="roles">' +
-      roleBtn('sarpanch', 'gavel', 'Sarpanch', 'Runs the Gram Sabha') + roleBtn('secretary', 'clipboard-list', 'Secretary', 'Records & review') + '</div>' +
-      '<div class="lbl">4-digit PIN <a href="#/login" data-act="forgot">Forgot PIN?</a></div><div class="pin" aria-label="PIN">' + dots + '</div>' +
+      '<label class="lbl" for="staff-user">Username or phone</label><input class="auth" id="staff-user" data-testid="staff-user" autocomplete="username" value="' + esc(ui.user || '') + '">' +
+      '<label class="lbl" for="staff-pass">Password</label><input class="auth" id="staff-pass" data-testid="staff-pass" type="password" autocomplete="current-password" value="' + esc(ui.pass || '') + '">' +
       (ui.pinErr ? '<div class="hint" style="background:var(--no-50);color:var(--no-700)">' + ico('circle-alert', 16, 2.2) + '<span>' + esc(ui.pinErr) + '</span></div>' : '') +
-      '<div class="hint">' + ico('info', 16, 2.2) + '<span>Demo mode: use PIN <b class="num">1234</b>. Phone OTP sign-in arrives with the pilot.</span></div>' +
-      '<button class="d-btn d-btn--primary d-btn--lg" data-act="signin" data-testid="signin" style="width:100%;justify-content:center"' + (ui.pin.length < 4 || ui.busy ? ' disabled' : '') + '>Sign in' + ico('arrow-right', 18, 2.4) + '</button></div>' +
+      '<div class="hint">' + ico('info', 16, 2.2) + '<span>Demo sarpanch <b>padma</b> / <b>padma-demo</b>. Secretary <b>anil</b> / <b>anil-demo</b>.</span></div>' +
+      '<div style="display:flex;gap:8px;margin-bottom:14px"><button type="button" class="d-btn d-btn--secondary" data-act="fill" data-who="padma">Fill sarpanch</button><button type="button" class="d-btn d-btn--secondary" data-act="fill" data-who="anil">Fill secretary</button></div>' +
+      '<button class="d-btn d-btn--primary d-btn--lg" data-act="signin" data-testid="signin" style="width:100%;justify-content:center"' + (ui.busy ? ' disabled' : '') + '>Sign in' + ico('arrow-right', 18, 2.4) + '</button></div>' +
       '<div class="foot"><span>' + ico('shield-check', 14, 2.2) + 'Consent-logged · DPDP Act 2023</span><span>' + ico('lock', 14, 2.2) + 'Locked after 5 wrong tries</span><span>Sample data · Kondapur</span></div></section></div>';
   }
   function roleBtn(role, icon, name, sub) {
@@ -368,7 +365,7 @@
   function renderSettings() {
     document.body.dataset.s = '13';
     $app.innerHTML = shell('<div class="d-pagehead"><div><h1>Settings</h1><p>This release is a single panchayat, Kondapur, with sample data you can reset.</p></div></div>' +
-      '<section class="d-card" style="padding:20px;max-width:640px;display:grid;gap:12px"><p style="margin:0">Demo PIN <b class="num">1234</b> (or the ADMIN_PIN you set). Wrong PIN locks for 15 minutes after 5 tries.</p>' +
+      '<section class="d-card" style="padding:20px;max-width:640px;display:grid;gap:12px"><p style="margin:0">Signed in as <b>' + esc(S.name || '') + '</b> (' + esc(S.role || '') + '). Demo passwords are in the README: padma / padma-demo and anil / anil-demo.</p>' +
       '<p style="margin:0">Villager app <a href="/app">/app</a> · Missed-call simulator <a href="/ivr">/ivr</a> · Story <a href="/demo">/demo</a></p>' +
       '<p style="margin:0">Keys are optional. With none set, speech-to-text is the browser, ranking is the keyword engine, and every fixed prompt is a recording in this repo.</p>' +
       '<button class="d-btn d-btn--primary" data-act="reset">' + ico('refresh-cw', 16, 2.2) + 'Reset sample data</button></section>');
@@ -391,7 +388,7 @@
   }
 
   function render() {
-    if (!S.token) return renderLogin();
+    if (!S.authed) return renderLogin();
     var map = { needs: renderDash, group: renderGroup, agenda: renderAgenda, meeting: renderMeeting, update: renderUpdate, review: renderReview, impact: renderImpact, settings: renderSettings, updates: renderUpdates };
     (map[ui.view] || renderDash)();
     var h = document.querySelector('h1');
@@ -419,8 +416,20 @@
     var d = DECISIONS.filter(function (x) { return x[0] === ui.decision; })[0];
     return api('/api/admin/updates/preview', { body: { groupId: ui.groupId, template: d[1], note: ui.note, workDate: ui.workDate || null } }).then(function (p) { ui.preview = p; });
   }
+  function live() {
+    if (ui._es || !S.authed || !window.EventSource) return;
+    var es = new EventSource('/api/admin/stream');
+    ui._es = es;
+    es.onmessage = function (ev) {
+      try {
+        var rev = JSON.parse(ev.data).rev;
+        if (rev && rev !== ui.rev && !ui.busy) refresh();
+      } catch (e) { /* ignore a bad event */ }
+    };
+  }
   function refresh() {
-    if (!S.token) { render(); return Promise.resolve(); }
+    if (!S.authed) { render(); return Promise.resolve(); }
+    live();
     var jobs = [api('/api/admin/summary').then(function (s) { ui.summary = s; ui.rev = s.rev; ui.updatedAt = Date.now(); })];
     if (ui.view === 'needs' || ui.view === 'impact') jobs.push(loadGroups());
     if (ui.view === 'agenda' || ui.view === 'meeting') jobs.push(loadAgenda().then(function () {
@@ -438,16 +447,20 @@
   }
 
   function signIn() {
-    ui.busy = true; renderLogin();
-    api('/api/admin/login', { body: { pin: ui.pin, role: ui.rolePick } }).then(function (r) {
-      S = { token: r.token, role: r.role, name: r.name, title: r.title, initials: r.initials };
-      save(); ui.pin = ''; ui.pinErr = ''; ui.busy = false; ui.view = 'needs';
+    var userEl = document.getElementById('staff-user');
+    var passEl = document.getElementById('staff-pass');
+    ui.user = userEl ? userEl.value.trim() : ui.user;
+    ui.pass = passEl ? passEl.value : ui.pass;
+    if (!ui.user || !ui.pass) { ui.pinErr = 'Enter the username and password.'; renderLogin(); return; }
+    ui.busy = true; ui.pinErr = '';
+    api('/api/admin/login', { body: { username: ui.user, password: ui.pass } }).then(function (r) {
+      S = { authed: true, role: r.role, name: r.name, title: r.title, initials: r.initials };
+      ui.pass = ''; ui.pinErr = ''; ui.busy = false; ui.view = 'needs';
       history.replaceState(null, '', '#/needs');
       refresh();
     }).catch(function (e) {
       ui.busy = false;
-      ui.pin = '';
-      ui.pinErr = e.message === 'LOCKED' ? 'Too many wrong PINs. Try again in 15 minutes.' : 'Wrong PIN. The demo PIN is 1234.';
+      ui.pinErr = e.message === 'LOCKED' ? 'Too many attempts. Try again in 15 minutes.' : 'Wrong username or password.';
       renderLogin();
     });
   }
@@ -468,10 +481,18 @@
     if (!el || el.disabled) return;
     if (el.tagName === 'A') e.preventDefault();
     var act = el.getAttribute('data-act');
-    if (act === 'role') { ui.rolePick = el.getAttribute('data-role'); renderLogin(); }
-    else if (act === 'signin') signIn();
-    else if (act === 'forgot') { ui.pinErr = 'Demo PIN is 1234. Change it with ADMIN_PIN.'; renderLogin(); }
-    else if (act === 'logout') { api('/api/admin/logout', { body: {} }).catch(function () {}); S = {}; save(); ui.view = 'login'; renderLogin(); }
+    if (act === 'fill') {
+      var who = el.getAttribute('data-who');
+      ui.user = who;
+      ui.pass = who === 'anil' ? 'anil-demo' : 'padma-demo';
+      ui.pinErr = '';
+      renderLogin();
+    } else if (act === 'signin') signIn();
+    else if (act === 'logout') {
+      api('/api/admin/logout', { body: {} }).catch(function () {});
+      if (ui._es) { ui._es.close(); ui._es = null; }
+      S = {}; ui.view = 'login'; renderLogin();
+    }
     else if (act === 'nav') go(el.getAttribute('data-v'));
     else if (act === 'ward') { ui.ward = el.getAttribute('data-w'); loadGroups().then(render); }
     else if (act === 'why') { ui.whyId = ui.whyId === el.getAttribute('data-id') ? null : el.getAttribute('data-id'); render(); }
@@ -535,22 +556,23 @@
     if (e.target.getAttribute('data-act') === 'status') { ui.status = e.target.value; loadGroups().then(render); }
   });
   document.addEventListener('keydown', function (e) {
-    if (S.token) {
-      if (e.key === '/' && document.activeElement && document.activeElement.id !== 'q' && document.activeElement.tagName !== 'INPUT') {
+    if (S.authed) {
+      if (e.key === '/' && document.activeElement && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
         var q = document.getElementById('q'); if (q) { e.preventDefault(); q.focus(); }
       }
       return;
     }
-    if (e.key >= '0' && e.key <= '9' && ui.pin.length < 4) { ui.pin += e.key; renderLogin(); if (ui.pin.length === 4) signIn(); }
-    else if (e.key === 'Backspace') { ui.pin = ui.pin.slice(0, -1); renderLogin(); }
-    else if (e.key === 'Enter' && ui.pin.length === 4) signIn();
+    if (e.key === 'Enter') { e.preventDefault(); signIn(); }
   });
   window.addEventListener('popstate', function () { parseHash(); refresh(); });
 
   parseHash();
-  if (S.token && ui.view === 'login') ui.view = 'needs';
   ui.previewLang = 'te';
-  refresh();
+  api('/api/admin/me').then(function (r) {
+    S = { authed: true, role: r.role, name: r.name, title: r.title, initials: r.initials };
+    if (!ui.view || ui.view === 'login') ui.view = 'needs';
+    refresh();
+  }).catch(function () { S = {}; ui.view = 'login'; renderLogin(); });
   setInterval(function () {
     if (!S.token || document.hidden) return;
     api('/api/admin/rev').then(function (r) { if (r.rev !== ui.rev) refresh(); else { ui.updatedAt = ui.updatedAt; var live = document.querySelector('.d-live'); if (live) live.lastChild.textContent = 'Live · updated ' + Math.round((Date.now() - ui.updatedAt) / 1000) + 's ago'; } }).catch(function () {});

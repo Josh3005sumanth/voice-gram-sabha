@@ -155,7 +155,7 @@
           var r = curReq();
           if (r && r.updates[0] && r.updates[0].new) A.sfx('chime').then(function () { playUpdate(r.updates[0]); });
         });
-      }, 15000);
+      }, 5000);
       return function () { clearInterval(iv); };
     },
     prompt: function () {

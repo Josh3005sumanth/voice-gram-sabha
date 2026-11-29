@@ -49,9 +49,9 @@
         S.lang = S.pendingLang || 'te';
         save();
         A.setLang(S.lang);
-        if (S.token) {
-          api('/api/auth/villager', { body: { phone: S.phone, lang: S.lang, ward: S.ward } }).then(function (r) { S.token = r.token; save(); }).catch(function () { /* keep the old token */ });
-          return show('home');
+        if (S.authed) {
+          api('/api/me', { body: { lang: S.lang, ward: S.ward } }).catch(function () { /* keep going */ });
+          return show(S.ward ? 'home' : 'ward');
         }
         show('consent');
       },
@@ -77,12 +77,12 @@
     afterPrompt: function () { consentListen(false); },
     act: {
       yes: function (el, e, method) {
-        if (cur.params.step === 'share') { S.shareVoice = true; S.consentMethod2 = method || 'tap'; save(); return show('phone'); }
+        if (cur.params.step === 'share') { S.shareVoice = true; S.consentMethod2 = method || 'tap'; save(); return afterConsent(); }
         S.consent = true; S.consentMethod = method || 'tap'; save();
         show('consent', { step: 'share' }, { noHash: true });
       },
       no: function () {
-        if (cur.params.step === 'share') { S.shareVoice = false; save(); return show('phone'); }
+        if (cur.params.step === 'share') { S.shareVoice = false; save(); return afterConsent(); }
         api('/api/consents/declined', { body: {} }).catch(function () { /* ignore */ });
         show('declined', {}, { noHash: true });
       },
@@ -133,7 +133,66 @@
         else A.play(['N-' + k], { noReplay: true });
       },
       del: function () { S.typing = (S.typing || '').slice(0, -1); rerender(); },
-      ok: function () { if ((S.typing || '').length !== 10) return; S.phone = S.typing; save(); show('ward'); },
+      ok: function (el) {
+        if ((S.typing || '').length !== 10) return;
+        S.phone = S.typing;
+        save();
+        if (el) el.disabled = true;
+        api('/api/auth/otp', { body: { phone: S.phone } }).then(function (r) {
+          S.demoOtp = r.otp || '';
+          S.otp = '';
+          show('otp');
+        }).catch(function (e) { if (el) el.disabled = false; failed(e); });
+      },
+    },
+  };
+
+  SCREENS.otp = {
+    n: 'P',
+    render: function () {
+      var d = (S.otp || '').split('');
+      var boxes = '';
+      for (var i = 0; i < 6; i++) boxes += '<span class="pd' + (i === d.length ? ' pd--now' : '') + '">' + (d[i] || '') + '</span>';
+      var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'].map(function (k) {
+        if (k === 'del') return '<button class="key key--fn" data-act="del" aria-label="Delete">' + I('delete', 30, 2.2) + '</button>';
+        if (k === 'ok') return '<button class="key key--ok" data-act="ok" data-testid="otp-ok" aria-label="OK"' + (d.length === 6 ? '' : ' disabled') + '>' + I('check', 32, 3) + '</button>';
+        return '<button class="key num" data-act="key" data-k="' + k + '">' + k + '</button>';
+      }).join('');
+      var demo = S.demoOtp ? '<p class="pnote" data-testid="demo-otp" data-code="' + esc(S.demoOtp) + '">' + I('info', 14, 2.4) + ' Demo code <b class="num">' + esc(S.demoOtp) + '</b>. No SMS provider, so it is also in the server log.</p>' : '<p class="pnote">' + I('phone', 14, 2.4) + ' We sent a code by SMS</p>';
+      return back('Enter the code', '6 digits') + trail(2) +
+        '<div class="phone-ico">' + I('shield-check', 34, 2.2) + '</div>' +
+        '<div class="pdigits num" aria-label="One time code">' + boxes + '</div>' + demo +
+        (S.otpErr ? '<p class="pnote" style="color:var(--no-700)">' + esc(S.otpErr) + '</p>' : '') +
+        '<div style="flex:1"></div><div class="keypad">' + keys + '</div>' + homeInd();
+    },
+    enter: function () { S.otp = S.otp || ''; },
+    prompt: function () { return ['VP-04']; },
+    act: {
+      key: function (el) {
+        if ((S.otp || '').length >= 6) return;
+        S.otp = (S.otp || '') + el.getAttribute('data-k');
+        rerender();
+        A.play(['N-' + el.getAttribute('data-k')], { noReplay: true });
+      },
+      del: function () { S.otp = (S.otp || '').slice(0, -1); S.otpErr = ''; rerender(); },
+      ok: function (el) {
+        if ((S.otp || '').length !== 6) return;
+        if (el) el.disabled = true;
+        api('/api/auth/otp/verify', { body: { phone: S.phone, otp: S.otp, lang: S.lang } }).then(function (r) {
+          S.authed = true;
+          S.villager = r.villager;
+          S.otpErr = '';
+          if (r.villager.ward) S.ward = r.villager.ward;
+          save();
+          if (S.ward) return postConsents().then(function () { show('home'); });
+          show('ward');
+        }).catch(function (e) {
+          if (el) el.disabled = false;
+          S.otp = '';
+          S.otpErr = e.message === 'BAD_OTP' ? 'Wrong code. Try again.' : 'Could not sign in.';
+          rerender();
+        });
+      },
     },
   };
 
@@ -155,17 +214,27 @@
       ok: function (el) {
         if (!S.ward) return;
         el.disabled = true;
-        register().then(function () { show('home'); }).catch(function (e) { el.disabled = false; failed(e); });
+        finishProfile().then(function () { show('home'); }).catch(function (e) { el.disabled = false; failed(e); });
       },
     },
   };
 
-  function register() {
-    return api('/api/auth/villager', { body: { phone: S.phone, lang: S.lang, ward: S.ward } }).then(function (r) {
-      S.token = r.token; S.villager = r.villager; save();
-      return Promise.all([
-        api('/api/consents', { body: { purpose: 'intake', granted: true, method: S.consentMethod || 'tap', lang: S.lang } }),
-        api('/api/consents', { body: { purpose: 'voice_share', granted: Boolean(S.shareVoice), method: S.consentMethod2 || 'tap', lang: S.lang } }),
-      ]);
+  function afterConsent() {
+    if (!S.authed) return show('phone');
+    if (!S.ward) return show('ward');
+    show('home');
+  }
+  function postConsents() {
+    return Promise.all([
+      api('/api/consents', { body: { purpose: 'intake', granted: true, method: S.consentMethod || 'tap', lang: S.lang } }),
+      api('/api/consents', { body: { purpose: 'voice_share', granted: Boolean(S.shareVoice), method: S.consentMethod2 || 'tap', lang: S.lang } }),
+    ]);
+  }
+  function finishProfile() {
+    return api('/api/me', { body: { ward: S.ward, lang: S.lang } }).then(function (r) {
+      S.villager = r.villager;
+      S.authed = true;
+      save();
+      return postConsents();
     });
   }

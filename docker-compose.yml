@@ -9,7 +9,10 @@ services:
       - "3000:3000"
     environment:
       PORT: "3000"
-      ADMIN_PIN: ${ADMIN_PIN:-1234}
+      # Empty SMS_WEBHOOK_URL keeps demo OTP (shown on screen and in the log).
+      SMS_WEBHOOK_URL: ${SMS_WEBHOOK_URL:-}
+      SMS_API_KEY: ${SMS_API_KEY:-}
+      SMS_SENDER_ID: ${SMS_SENDER_ID:-VGS}
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
@@ -22,6 +25,8 @@ services:
       RESEED: ${RESEED:-false}
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    # The JSON store and audio live on this volume, so a container restart keeps tickets.
+    # Render's free web service disk is ephemeral: it is wiped on every deploy and spin-down.
     volumes:
       - vgs-data:/app/data
     restart: unless-stopped
