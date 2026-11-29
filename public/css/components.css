@@ -22,6 +22,7 @@ svg { display: block; flex-shrink: 0; }
 .ico--pension{ background: var(--t-pension-bg);color: var(--t-pension); }
 .ico--edu    { background: var(--t-edu-bg);    color: var(--t-edu); }
 .ico--work   { background: var(--t-work-bg);   color: var(--t-work); }
+.ico--farm   { background: var(--t-farm-bg);   color: var(--t-farm); }
 .ico--brand  { background: var(--terracotta-100); color: var(--terracotta-600); }
 
 /* ==========================================================================

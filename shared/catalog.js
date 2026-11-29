@@ -39,6 +39,7 @@
   // tone = CSS tile class (ico--water…); icon = icon name in public/js/icons.js
   const TOPICS = {
     water:      { tone: 'water',   icon: 'droplet',      en: 'Drinking water', te: 'తాగునీరు', hi: 'पीने का पानी' },
+    irrigation: { tone: 'farm',    icon: 'sprout',       en: 'Agriculture',    te: 'వ్యవసాయం', hi: 'खेती' },
     power:      { tone: 'power',   icon: 'zap',          en: 'Electricity',    te: 'కరెంటు', hi: 'बिजली' },
     sanitation: { tone: 'sanit',   icon: 'drain',        en: 'Sanitation',     te: 'పారిశుధ్యం', hi: 'सफ़ाई' },
     roads:      { tone: 'road',    icon: 'construction', en: 'Roads',          te: 'రోడ్లు', hi: 'सड़क' },
@@ -58,7 +59,12 @@
       title: { en: 'Handpump repair', te: 'చేతి పంపు రిపేర్', hi: 'हैंडपंप की मरम्मत' } },
     water:       { topic: 'water', icon: 'droplet',
       need: { en: 'No drinking water', te: 'తాగునీరు రావడం లేదు', hi: 'पीने का पानी नहीं आ रहा' },
-      title: { en: 'Drinking water supply', te: 'తాగునీటి సరఫరా', hi: 'पीने के पानी की आपूर्ति' } },
+      title: { en: 'Drinking water supply', te: 'తాగునీటి సరఫరా', hi: 'पीने के पानी की आपूर्ति' },
+      department: { en: 'Water supply', te: 'తాగునీటి సరఫరా', hi: 'पेयजल आपूर्ति' } },
+    irrigation:  { topic: 'irrigation', icon: 'sprout',
+      need: { en: 'No water for farming', te: 'వ్యవసాయానికి నీళ్లు లేవు', hi: 'खेती के लिए पानी नहीं है' },
+      title: { en: 'Farm irrigation', te: 'సాగు నీరు', hi: 'सिंचाई' },
+      department: { en: 'Irrigation / Agriculture', te: 'నీటిపారుదల / వ్యవసాయం', hi: 'सिंचाई / कृषि' } },
     streetlight: { topic: 'power', icon: 'streetlight',
       need: { en: 'Streetlights not working', te: 'వీధి దీపాలు వెలగడం లేదు', hi: 'स्ट्रीट लाइट नहीं जल रही' },
       title: { en: 'Streetlights', te: 'వీధి దీపాలు', hi: 'स्ट्रीट लाइट' } },
@@ -73,7 +79,8 @@
       title: { en: 'Garbage clearing', te: 'చెత్త తొలగింపు', hi: 'कचरा उठाना' } },
     road:        { topic: 'roads', icon: 'construction',
       need: { en: 'Road damaged', te: 'రోడ్డు పాడైంది', hi: 'सड़क खराब है' },
-      title: { en: 'Road repair', te: 'రోడ్డు మరమ్మతు', hi: 'सड़क की मरम्मत' } },
+      title: { en: 'Road repair', te: 'రోడ్డు మరమ్మతు', hi: 'सड़क की मरम्मत' },
+      department: { en: 'Roads', te: 'రోడ్లు', hi: 'सड़क' } },
     pension:     { topic: 'pension', icon: 'hand-coins',
       need: { en: 'Pension not received', te: 'పింఛను రాలేదు', hi: 'पेंशन नहीं मिली' },
       title: { en: 'Pension delay', te: 'పింఛను ఆలస్యం', hi: 'पेंशन में देरी' } },
@@ -103,6 +110,7 @@
   // Topic pictures for the no-mic fallback (V-13) and low-confidence read-back.
   const PICTURES = [
     { object: 'handpump', te: 'చేతి పంపు', hi: 'हैंडपंप', en: 'Handpump' },
+    { object: 'irrigation', te: 'సాగు నీరు', hi: 'सिंचाई', en: 'Farm water' },
     { object: 'road', te: 'రోడ్డు', hi: 'सड़क', en: 'Road' },
     { object: 'pension', te: 'పింఛను', hi: 'पेंशन', en: 'Pension' },
     { object: 'ration', te: 'రేషన్', hi: 'राशन', en: 'Ration' },
@@ -335,6 +343,8 @@
     sahayak_join: { te: 'ఈ అవసరానికి నా మాట కలపండి', hi: 'इस ज़रूरत में मेरी बात जोड़ें', en: 'Add my voice to this' },
     sahayak_stop: { te: 'ఆపాలంటే మైక్ నొక్కండి', hi: 'रोकने के लिए माइक छुएँ', en: 'Tap the mic to stop' },
     sahayak_new: { te: 'కొత్త విన్నపం పంపండి', hi: 'नई अर्ज़ी भेजें', en: 'File a new request' },
+    sahayak_both: { te: 'రెండూ పంపండి', hi: 'दोनों भेजें', en: 'File both' },
+    sahayak_one: { te: 'మొదటిది మాత్రమే', hi: 'सिर्फ़ पहली', en: 'Just the first' },
     cannot_vote: { te: 'ఓటు వేయడానికి మీ వార్డు ధృవీకరణ కావాలి', hi: 'वोट के लिए अपने वार्ड की पुष्टि चाहिए', en: 'Voting needs a verified resident of this ward' },
     other_ward: { te: 'దీనిపై వార్డు {n} నివాసులు మాత్రమే ఓటు వేయగలరు. మీరు వార్డు {mine}. మీరు ఒక వ్యాఖ్య చేర్చవచ్చు.', hi: 'इस पर सिर्फ़ वार्ड {n} के निवासी वोट कर सकते हैं. आप वार्ड {mine} में हैं. आप एक टिप्पणी जोड़ सकते हैं.', en: 'Only Ward {n} residents can vote on this. You are in Ward {mine}. You can add a comment.' },
     resend: { te: 'కోడ్ మళ్ళీ పంపండి', hi: 'कोड फिर भेजें', en: 'Resend code' },

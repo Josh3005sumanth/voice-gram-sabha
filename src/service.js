@@ -73,6 +73,7 @@ function createService(store) {
     const o = OBJECTS[g.object] || OBJECTS.other;
     return {
       id: g.id, ward: g.ward, topic: g.topic, object: g.object, icon: o.icon, tone: TOPICS[g.topic].tone,
+      department: o.department || null,
       title: g.title, status: g.status, onAgenda: Boolean(g.agenda), agenda: g.agenda || null,
       decision: g.decision || null, createdAt: g.createdAt, firstAt: w.firstAt,
       ageDays: w.firstAt ? Math.max(0, Math.floor((now - Date.parse(w.firstAt)) / DAY)) : 0,
@@ -320,7 +321,10 @@ function createService(store) {
       const prior = D().groups.find((x) => x.ward === r.ward && x.object === r.object && ['done', 'rejected'].includes(x.status));
       g = store.insert('groups', {
         id: store.id('g'), ward: r.ward, topic: r.topic, object: r.object,
-        title: r.object === 'other' ? { en: r.summary.slice(0, 60), te: o.title.te, hi: o.title.hi } : { ...o.title },
+        title: r.object === 'other' ? { en: r.summary.slice(0, 60), te: o.title.te, hi: o.title.hi }
+        : ((r.asks || []).some((a) => a.key === 'guardrail')
+          ? { en: 'Road repair and guardrails', te: 'రోడ్డు మరమ్మతు మరియు గార్డు రేలింగ్', hi: 'सड़क की मरम्मत और रेलिंग' }
+          : { ...o.title }),
         summary: { en: r.translation || r.summary, local: r.transcript || '' , lang: r.lang }, summaryEn: r.translation || r.summary,
         status: 'open', agenda: null, decision: null, history: [{ status: 'received', at: r.createdAt }],
         linkedGroupId: prior ? prior.id : null, createdAt: r.createdAt,
@@ -964,9 +968,6 @@ function createService(store) {
     const whyText = String(reason || '').trim().slice(0, 200);
     if (!whyText) throw err(400, 'REASON_REQUIRED');
     if (decision === 'approve') {
-      v.verification = 'verified';
-      v.verifiedAt = nowIso();
-      v.verifyReason = whyText;
       v.name = v.name || (v.claim && v.claim.name) || 'Resident';
       const phone = decPhone(v.phoneEnc || '');
       if (phone && v.ward) {
@@ -975,6 +976,9 @@ function createService(store) {
           houseNo: v.claim && v.claim.houseNo, voterId: v.claim && v.claim.voterId, aadhaarLast4: v.claim && v.claim.aadhaarLast4,
         });
       }
+      v.verification = 'verified';
+      v.verifiedAt = nowIso();
+      v.verifyReason = whyText;
     } else if (decision === 'reject') {
       v.verification = 'rejected';
       v.verifyReason = whyText;
@@ -1052,9 +1056,16 @@ function createService(store) {
     g.proof = { url: store.saveBuffer(`${g.id}-proof.${ext}`, buf), at: nowIso() };
   }
 
-  function similarNeed(v, object) {
+  function similarNeed(v, object, slots) {
     if (!object) return null;
-    const hit = ranked({ status: 'open', ward: v.ward }).find((g) => g.object === object);
+    const wantsGuard = ((slots && slots.asks) || []).some((a) => a.key === 'guardrail');
+    const titled = (g) => /guardrail|రేలింగ్|रेलिंग/i.test(`${g.title.en} ${g.title.te} ${g.title.hi}`);
+    const hit = ranked({ status: 'open', ward: v.ward }).find((g) => {
+      if (g.object !== object) return false;
+      if (wantsGuard) return titled(g);
+      if (object === 'road' && titled(g)) return false;
+      return true;
+    });
     if (!hit) return null;
     return { groupId: hit.id, title: hit.title, ward: hit.ward, object: hit.object, people: hit.why.D, votes: hit.why.Y };
   }
@@ -1066,17 +1077,31 @@ function createService(store) {
       const cast = vote(v, { groupId: body.groupId, value: 'yes', channel: 'app' });
       return { step: 'done', joined: true, vote: cast, say: { en: 'Your voice is added to this need.', te: 'మీ మాట ఈ అవసరానికి కలిసింది.', hi: 'आपकी बात इस ज़रूरत में जुड़ गई।' }[lang], clips: ['VP-13'], captions: true };
     }
-    if (body.action === 'file') {
+    if (body.action === 'split' || body.action === 'file') {
       const slots = body.slots || {};
-      const transcript = [slots.problem, slots.landmark, slots.since, slots.howMany].filter(Boolean).join('. ');
-      const draft = await createDraft(v, {
-        transcript, lang, topicPicture: slots.object, idempotencyKey: body.idempotencyKey || `sahayak-${v.id}-${slots.object || 'need'}`,
-      });
-      const sent = draft.status === 'confirmed' ? draft : await confirm(v, draft.id, {});
-      return { step: 'done', ticket: sent, say: { en: `Sent. Your request number is ${sent.number}.`, te: `పంపించాము. మీ సంఖ్య ${sent.number}.`, hi: `भेज दिया। आपका नंबर ${sent.number} है।` }[lang], clips: catalog.clips.sent(sent.number, sent.others || 0) };
+      const parts = body.action === 'split' ? (slots.parts || []) : [body.which === 'first' && slots.parts ? slots.parts[0] : null].filter(Boolean);
+      const jobs = parts.length ? parts : [null];
+      const tickets = [];
+      for (const part of jobs) {
+        const transcript = part
+          ? (part.excerpt || slots.problem || '')
+          : [slots.problem, slots.landmark, slots.since, slots.howMany, slots.crop].filter(Boolean).join('. ');
+        const object = (part && part.object) || slots.object;
+        const draft = await createDraft(v, {
+          transcript, lang, topicPicture: object,
+          idempotencyKey: body.idempotencyKey || `sahayak-${v.id}-${object || 'need'}-${String(transcript).slice(0, 48)}`,
+        });
+        tickets.push(draft.status === 'confirmed' ? draft : await confirm(v, draft.id, {}));
+      }
+      const sent = tickets[0];
+      const nums = tickets.map((t) => t.number).join(', ');
+      const say = tickets.length > 1
+        ? { en: `Sent two requests. Your numbers are ${nums}.`, te: `రెండు విన్నపాలు పంపించాము. మీ సంఖ్యలు ${nums}.`, hi: `दो अर्ज़ियाँ भेज दीं। आपके नंबर ${nums} हैं।` }[lang]
+        : { en: `Sent. Your request number is ${sent.number}.`, te: `పంపించాము. మీ సంఖ్య ${sent.number}.`, hi: `भेज दिया। आपका नंबर ${sent.number} है।` }[lang];
+      return { step: 'done', ticket: sent, tickets, say, clips: catalog.clips.sent(sent.number, sent.others || 0) };
     }
     const spoken = await sahayak.turn({ lang, ward: v.ward, transcript: body.transcript, slots: body.slots, step: body.step });
-    if (spoken.step === 'confirm') spoken.duplicate = similarNeed(v, spoken.slots && spoken.slots.object);
+    if (spoken.step === 'confirm') spoken.duplicate = similarNeed(v, spoken.slots && spoken.slots.object, spoken.slots);
     return spoken;
   }
 

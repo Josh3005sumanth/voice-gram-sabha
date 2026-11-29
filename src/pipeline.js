@@ -80,6 +80,7 @@ async function understand({ audio, lang, ward, browserTranscript, topicPicture }
     ward: c.wardSaid ? c.ward : Number(ward) || c.ward,
     urgency,
     safety: c.safety,
+    asks: c.asks || [],
     confidence,
     candidates: c.candidates,
     summary: topicPicture && !stt.transcript ? `${OBJECTS[object].need.en} (picture), Ward ${Number(ward) || c.ward}` : c.summary,
@@ -91,7 +92,13 @@ async function understand({ audio, lang, ward, browserTranscript, topicPicture }
 /** Find the open group for (ward, object), or a similar "other" group, or null. */
 function findGroup(groups, req) {
   const open = groups.filter((g) => g.ward === req.ward && !['done', 'rejected'].includes(g.status) && !g.mergedInto);
-  if (req.object !== 'other') return open.find((g) => g.object === req.object) || null;
+  if (req.object !== 'other') {
+    const same = open.filter((g) => g.object === req.object);
+    const wantsGuard = (req.asks || []).some((a) => a.key === 'guardrail');
+    const titled = (g) => /guardrail|రేలింగ్|रेलिंग/i.test(`${g.title && g.title.en} ${g.title && g.title.te} ${g.title && g.title.hi}`);
+    const hit = same.find((g) => (wantsGuard ? titled(g) : !titled(g)));
+    return hit || null;
+  }
   let best = null;
   for (const g of open.filter((x) => x.object === 'other')) {
     const s = jaccard(g.summaryEn || g.title.en, req.translation || req.summary);

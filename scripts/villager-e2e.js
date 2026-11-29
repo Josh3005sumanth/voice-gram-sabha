@@ -143,6 +143,11 @@ async function main() {
   });
   const base = { viewport: { width: 390, height: 844 }, userAgent: UA, isMobile: true, hasTouch: true };
   try {
+    if (process.env.ONLY === 'farmer') {
+      await farmerJourney(browser);
+      console.log('farmer only ok');
+      return;
+    }
     const ctx = await browser.newContext(base);
     const page = await ctx.newPage();
     page.setDefaultTimeout(25000);
@@ -401,6 +406,7 @@ async function main() {
     if (again !== 'lg:1.3') throw new Error('settings did not persist ' + again);
     await noOverflow(v, 'home-te');
 
+    await farmerJourney(browser);
     if (process.env.LIVE === '1') await liveSmoke(browser);
     await reviewQueue(browser);
     await consolePhone(browser);
@@ -544,6 +550,138 @@ async function reviewQueue(browser) {
   await anil.waitForSelector('#toast');
   if (!/Marked reviewed/.test(await anil.locator('#toast').innerText())) throw new Error('secretary could not mark reviewed');
   console.log('review queue ok');
+}
+
+async function sayTo(page, text) {
+  const before = await page.locator('[data-testid=sahayak-caption]').innerText();
+  await page.fill('[data-testid=sahayak-say]', text);
+  await page.click('[data-testid=sahayak-send]');
+  await page.waitForFunction((old) => {
+    const t = document.querySelector('[data-testid=sahayak-caption]')?.textContent || '';
+    return t && t !== old;
+  }, before);
+}
+
+async function farmerJourney(browser) {
+  const shotAt = path.join(ROOT, 'docs/screenshots');
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 }, userAgent: UA, isMobile: true, hasTouch: true, deviceScaleFactor: 2,
+  });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(25000);
+  await unlock(page);
+  await page.click('[data-act=pick][data-lang=te]');
+  await page.click('[data-act=ok]');
+  await consent(page);
+  await signPhone(page, '9876500044');
+  const code = await page.getAttribute('[data-testid=demo-otp]', 'data-code');
+  await enterOtp(page, code);
+  await page.waitForFunction(() => document.body.dataset.screen === 'ward');
+  await page.click('[data-act=pick][data-w="2"]');
+  await page.click('[data-act=ok]');
+  await page.waitForFunction(() => document.body.dataset.screen === 'home');
+  await page.click('[data-testid=verify-state]');
+  await page.waitForSelector('[data-testid=verify-name]');
+  await page.fill('[data-testid=verify-name]', 'Ramu');
+  await page.fill('[data-testid=verify-house]', '2-44');
+  await page.click('[data-testid=verify-send]');
+  await page.waitForFunction(() => document.querySelector('[data-testid=verify-card]')?.getAttribute('data-state') === 'pending');
+
+  const admin = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const staff = await admin.newPage();
+  await staff.goto(`http://127.0.0.1:${PORT}/admin`, { waitUntil: 'domcontentloaded' });
+  await staff.fill('[data-testid=staff-user]', 'anil');
+  await staff.fill('[data-testid=staff-pass]', 'anil-demo');
+  await staff.click('[data-testid=signin]');
+  await staff.waitForFunction(() => /Ranked needs/.test(document.querySelector('h1')?.textContent || ''));
+  const reason = await staff.evaluate(async () => {
+    const list = await fetch('/api/admin/users?q=9876500044', { credentials: 'include' }).then((r) => r.json());
+    const row = list.users.find((u) => String(u.phone).includes('0044') || u.phone === '9876500044');
+    if (!row) throw new Error('farmer missing from the roll');
+    const res = await fetch('/api/admin/users/' + row.id + '/decision', {
+      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decision: 'approve', reason: 'Farms the canal fields in Ward 2' }),
+    });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.message || body.error || 'verify failed');
+    return body.verifyReason || body.verification;
+  });
+  if (!/canal fields|verified/.test(String(reason))) throw new Error('reason not recorded: ' + reason);
+
+  await page.waitForFunction(() => {
+    const card = document.querySelector('[data-testid=verify-card]');
+    return card && card.getAttribute('data-state') === 'verified';
+  }, null, { timeout: 20000 });
+  await page.click('[data-act=home]');
+  await page.waitForFunction(() => document.body.dataset.screen === 'home');
+  await page.click('[data-testid=sahayak]');
+  await page.waitForSelector('[data-testid=sahayak-say]');
+  await sayTo(page, 'వ్యవసాయానికి నీళ్లు లేవు, కాలువ ఎండిపోయింది');
+  await page.waitForFunction(() => /పొలాలు/.test(document.querySelector('[data-testid=sahayak-caption]')?.textContent || ''));
+  await sayTo(page, 'కాలువ పక్కన పొలాలు');
+  await page.waitForFunction(() => /ఎకరాలు/.test(document.querySelector('[data-testid=sahayak-caption]')?.textContent || ''));
+  await sayTo(page, 'ఇరవై ఎకరాలు');
+  await sayTo(page, 'పది రోజులు');
+  await page.waitForFunction(() => /పంట/.test(document.querySelector('[data-testid=sahayak-caption]')?.textContent || ''));
+  await sayTo(page, 'వరి');
+  await page.waitForFunction(() => /వ్యవసాయానికి నీళ్లు లేవు/.test(document.querySelector('[data-testid=sahayak-caption]')?.textContent || ''));
+  const water = await page.locator('[data-testid=sahayak-caption]').innerText();
+  if (/తాగునీరు|చేతి పంపు|ఇళ్లు/.test(water)) throw new Error('farm water misread: ' + water);
+  if (!/వరి/.test(water)) throw new Error('crop missing from read-back: ' + water);
+  await page.screenshot({ path: path.join(shotAt, 'farmer-sahayak-water-390.png') });
+
+  await page.setViewportSize({ width: 412, height: 915 });
+  const wide = await fitsWidth(page);
+  if (!wide.ok) throw new Error('sahayak overflows at 412 ' + JSON.stringify(wide));
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await page.evaluate(() => { window.__vgs.state().sahayak = null; });
+  await page.click('[data-act=back]');
+  await page.waitForFunction(() => document.body.dataset.screen === 'home');
+  await page.click('[data-testid=sahayak]');
+  await page.waitForSelector('[data-testid=sahayak-say]');
+  await sayTo(page, 'వ్యవసాయానికి నీళ్లు లేవు, కాలువ ఎండిపోయింది. కొండ మీద గుడి దాకా రోడ్డు ప్రమాదం, గార్డు రేలింగ్ కావాలి');
+  await page.waitForSelector('[data-testid=sahayak-split]');
+  const split = await page.locator('[data-testid=sahayak-caption]').innerText();
+  if (!/రెండు/.test(split) || !/రేలింగ్/.test(split)) throw new Error('split offer missed a need: ' + split);
+  await page.screenshot({ path: path.join(shotAt, 'farmer-two-needs-split-390.png') });
+  await page.click('[data-testid=sahayak-one]');
+  await page.waitForSelector('[data-testid=sahayak-number]');
+
+  await page.evaluate(() => { window.__vgs.state().sahayak = null; });
+  await page.click('[data-act=home]');
+  await page.waitForFunction(() => document.body.dataset.screen === 'home');
+  await page.click('[data-testid=sahayak]');
+  await page.waitForSelector('[data-testid=sahayak-say]');
+  await sayTo(page, 'కొండ మీద గుడి దాకా రోడ్డు జిగ్‌జాగ్‌గా ఉంది, ప్రమాదం. మేము మంచి రోడ్డు మరియు మలుపులకు గార్డు రేలింగ్ కావాలి');
+  await page.waitForFunction(() => /ఎక్కడ/.test(document.querySelector('[data-testid=sahayak-caption]')?.textContent || ''));
+  await sayTo(page, 'కొండ మీద గుడి దగ్గర');
+  await sayTo(page, 'ఒక నెల');
+  await sayTo(page, 'ఊరంతా');
+  await page.waitForFunction(() => /రేలింగ్/.test(document.querySelector('[data-testid=sahayak-caption]')?.textContent || ''));
+  const road = await page.locator('[data-testid=sahayak-caption]').innerText();
+  if (!/రోడ్డు/.test(road)) throw new Error('road read-back dropped the road: ' + road);
+  await page.screenshot({ path: path.join(shotAt, 'farmer-road-guardrail-390.png') });
+  await page.click('[data-testid=sahayak-file]');
+  await page.waitForSelector('[data-testid=sahayak-number]');
+
+  await page.click('[data-act=home]');
+  await page.waitForFunction(() => document.body.dataset.screen === 'home');
+  await page.click('[data-act=my]');
+  await page.waitForFunction(() => /వ్యవసాయ|రోడ్డు|సాగు/.test(document.body.innerText));
+
+  await staff.fill('#q', 'Ward 2');
+  await staff.waitForTimeout(600);
+  await staff.waitForFunction(() => /Farm irrigation/.test(document.body.innerText) && /guardrail/.test(document.body.innerText));
+  await staff.evaluate(() => {
+    const row = [...document.querySelectorAll('b')].find((b) => /Farm irrigation/i.test(b.textContent || ''));
+    if (row) row.scrollIntoView({ block: 'center' });
+  });
+  await staff.waitForTimeout(200);
+  await staff.screenshot({ path: path.join(shotAt, 'admin-farmer-needs-1280.png') });
+  console.log('farmer journey ok', water.slice(0, 80));
+  await ctx.close();
+  await admin.close();
 }
 
 async function liveSmoke(browser) {

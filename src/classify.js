@@ -26,10 +26,17 @@ const LEXICON = {
   housing: { strong: ['house', 'housing', 'awas', 'आवास', 'मकान', 'ఇల్లు', 'ఇళ్ల', 'ఇందిరమ్మ', 'గృహ'], weak: ['roof', 'छत', 'పైకప్పు'] },
 };
 
-const SAFETY = ['live wire', 'electric shock', 'shock', 'contaminated', 'snake', 'snakebite', 'child fell', 'collapsed', 'fire', 'dying', 'करंट', 'सांप', 'गंदा पानी', 'बिजली का तार', 'కరెంటు షాక్', 'పాము', 'కలుషిత', 'తీగ తెగి', 'కూలిపోయింది'];
-const URGENT = ['urgent', 'emergency', 'two months', 'months', 'pregnant', 'elderly', 'women walk', 'far for water', 'तुरंत', 'जल्दी', 'महीने', 'महीनों', 'गर्भवती', 'అత్యవసర', 'నెలలుగా', 'నెలల నుంచి', 'దూరం', 'గర్భిణీ', 'వృద్ధులు'];
+const SAFETY = ['live wire', 'electric shock', 'shock', 'contaminated', 'snake', 'snakebite', 'child fell', 'collapsed', 'fire', 'dying', 'dangerous', 'danger', 'accident', 'accidents', 'zigzag', 'zig-zag', 'guardrail', 'guard rail', 'guardrails', 'crash barrier', 'crash barriers', 'करंट', 'सांप', 'गंदा पानी', 'बिजली का तार', 'खतरनाक', 'दुर्घटना', 'रेलिंग', 'కరెంటు షాక్', 'పాము', 'కలుషిత', 'తీగ తెగి', 'కూలిపోయింది', 'ప్రమాదం', 'ప్రమాద', 'జిగ్జాగ్', 'జిగ్‌జాగ్', 'గార్డు', 'రేలింగ్'];
+// Farm water is its own topic. These words are not drinking water and not a handpump.
+const FARM_STRONG = ['irrigation', 'irrigate', 'agriculture', 'farming', 'farmland', 'crops', 'crop', 'canal', 'సాగు', 'వ్యవసాయ', 'పంటలు', 'పంట', 'खेती', 'सिंचाई', 'नहर', 'फसल', 'खेत'];
+const WATER_WORKS = ['borewell', 'bore well', 'bore-well', 'बोरवेल', 'బోరు', 'బోర్', 'కాలువ', 'canal', 'नहर'];
+const DRY = ['dry', 'drying', 'dried', 'ఎండ', 'सूख', 'सूखी'];
+const SEWAGE = ['drain', 'gutter', 'sewage', 'nala', 'nali', 'नाली', 'नाला', 'गटर', 'మురుగు'];
+const GUARD_WORDS = ['guardrail', 'guard rail', 'guardrails', 'crash barrier', 'crash barriers', 'railing', 'railings', 'గార్డు', 'రేలింగ్', 'रेलिंग'];
+const ROAD_WORDS = ['road', 'roads', 'pothole', 'potholes', 'రోడ్డు', 'రోడ్', 'రహదారి', 'सड़क', 'सडक'];
+const URGENT = ['urgent', 'emergency', 'two months', 'months', 'pregnant', 'elderly', 'women walk', 'far for water', 'drying', 'dried', 'तुरंत', 'जल्दी', 'महीने', 'महीनों', 'गर्भवती', 'सूख', 'అత్యవసర', 'నెలలుగా', 'నెలల నుంచి', 'దూరం', 'గర్భిణీ', 'వృద్ధులు', 'ఎండ'];
 const MODERATE = ['children', 'school', 'night', 'weeks', 'days', 'mosquito', 'बच्चे', 'रात', 'हफ्ते', 'దోమలు', 'పిల్లలు', 'రాత్రి', 'వారాలు', 'రోజులు'];
-const BASE_URGENCY = { water: 'high', health: 'high', power: 'medium', sanitation: 'medium', roads: 'medium', pension: 'medium', ration: 'medium', education: 'medium', work: 'medium', housing: 'low', other: 'low' };
+const BASE_URGENCY = { water: 'high', irrigation: 'medium', health: 'high', power: 'medium', sanitation: 'medium', roads: 'medium', pension: 'medium', ration: 'medium', education: 'medium', work: 'medium', housing: 'low', other: 'low' };
 
 const NUMBER_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, ek: 1, do: 2, teen: 3, char: 4, 'एक': 1, 'दो': 2, 'तीन': 3, 'चार': 4, 'पाँच': 5, 'ఒకటి': 1, 'ఒకటో': 1, 'రెండు': 2, 'రెండో': 2, 'మూడు': 3, 'మూడో': 3, 'నాలుగు': 4, 'నాలుగో': 4 };
 const DIGITS = { '०': 0, '१': 1, '२': 2, '३': 3, '४': 4, '५': 5, '६': 6, '७': 7, '८': 8, '९': 9, '౦': 0, '౧': 1, '౨': 2, '౩': 3, '౪': 4, '౫': 5, '౬': 6, '౭': 7, '౮': 8, '౯': 9 };
@@ -39,6 +46,17 @@ function normalise(text) {
 }
 const hits = (text, words) => words.reduce((n, w) => n + (text.includes(w) ? 1 : 0), 0);
 
+function irrigationScore(text) {
+  const strong = hits(text, FARM_STRONG);
+  const works = hits(text, WATER_WORKS);
+  const dry = hits(text, DRY);
+  const sewage = hits(text, SEWAGE);
+  if (sewage && !strong) return 0;
+  if (strong) return strong * 3 + works + dry;
+  if (works && dry) return 3 + works;
+  return 0;
+}
+
 /** Score every object; returns candidates sorted by score with a 0..1 share. */
 function candidates(text) {
   const scored = [];
@@ -46,13 +64,44 @@ function candidates(text) {
     const s = hits(text, lex.strong) * 3 + hits(text, lex.weak);
     if (s > 0) scored.push({ object: key, score: s });
   }
+  const farm = irrigationScore(text);
+  const handpumpSaid = hits(text, LEXICON.handpump.strong) > 0;
+  if (farm && !handpumpSaid) {
+    scored.push({ object: 'irrigation', score: farm });
+    for (const c of scored) {
+      if (c.object === 'water' || c.object === 'handpump' || c.object === 'drain') c.score = 0;
+    }
+  }
+  const kept = scored.filter((c) => c.score > 0);
   // "water" is a weak, generic signal when a specific water object is present.
-  const hp = scored.find((c) => c.object === 'handpump');
-  const w = scored.find((c) => c.object === 'water');
+  const hp = kept.find((c) => c.object === 'handpump');
+  const w = kept.find((c) => c.object === 'water');
   if (hp && w) w.score = Math.max(1, w.score - 2);
-  scored.sort((a, b) => b.score - a.score);
-  const total = scored.reduce((n, c) => n + c.score, 0) || 1;
-  return scored.map((c) => ({ ...c, topic: OBJECTS[c.object].topic, share: Math.round((c.score / total) * 100) / 100 }));
+  kept.sort((a, b) => b.score - a.score);
+  const total = kept.reduce((n, c) => n + c.score, 0) || 1;
+  return kept.map((c) => ({ ...c, topic: OBJECTS[c.object].topic, share: Math.round((c.score / total) * 100) / 100 }));
+}
+
+function detectAsks(text, object) {
+  const asks = [];
+  if (object === 'road' && hits(text, ROAD_WORDS)) {
+    asks.push({ key: 'repair', en: 'repair the road', te: 'రోడ్డు మరమ్మతు', hi: 'सड़क की मरम्मत' });
+  }
+  if (hits(text, GUARD_WORDS)) {
+    asks.push({ key: 'guardrail', en: 'guardrails on the bends', te: 'మలుపులకు గార్డు రేలింగ్', hi: 'मोड़ों पर रेलिंग' });
+  }
+  return asks;
+}
+
+const BOTH_ROAD = {
+  en: 'The road needs repair and guardrails on the bends',
+  te: 'రోడ్డు మరమ్మతు కావాలి, మలుపులకు గార్డు రేలింగ్ కావాలి',
+  hi: 'सड़क की मरम्मत और मोड़ों पर रेलिंग चाहिए',
+};
+
+function needLine(object, asks) {
+  if ((asks || []).some((a) => a.key === 'guardrail') && (asks || []).some((a) => a.key === 'repair')) return { ...BOTH_ROAD };
+  return { ...(OBJECTS[object] || OBJECTS.other).need };
 }
 
 function detectWard(text, fallback) {
@@ -99,9 +148,37 @@ function classify(transcript, ctx = {}) {
     if (cands[1] && margin <= 1) confidence = Math.min(confidence, 0.48 + 0.03 * margin);
   }
   confidence = Math.round(confidence * 100) / 100;
+  const asks = detectAsks(text, object);
   const title = OBJECTS[object].title.en;
-  const summary = best ? `${OBJECTS[object].need.en}, Ward ${ward}` : `Need recorded for Ward ${ward}`;
-  return { topic, object, ward, wardSaid: said, urgency, safety, confidence, summary, title, candidates: cands.slice(0, 3), engine: 'keywords' };
+  const heard = needLine(object, asks);
+  const summary = !best && !asks.length ? `Need recorded for Ward ${ward}` : `${heard.en}, Ward ${ward}`;
+  return { topic, object, ward, wardSaid: said, urgency, safety, confidence, summary, title, asks, need: heard, candidates: cands.slice(0, 3), engine: 'keywords' };
 }
 
-module.exports = { classify, candidates, normalise, detectWard, detectUrgency, LEXICON };
+/** Two different topics in one utterance, each with its own excerpt.
+ *  A landmark inside one sentence ("the road to school") stays one need.
+ *  A second sentence, or "and" between two topics, becomes two requests. */
+function splitNeeds(transcript, ctx = {}) {
+  const raw = String(transcript || '').trim();
+  if (!raw) return [];
+  const bits = raw.split(/\s*(?:[।.!?]|(?:\band\b)|(?:మరియు)|(?:और))\s*/i).map((s) => s.trim()).filter((s) => s.length > 3);
+  if (bits.length < 2) return [];
+  const tagged = bits.map((b) => {
+    const scored = candidates(normalise(b)).filter((c) => c.score >= 3);
+    return { b, top: scored[0] || null };
+  });
+  const tops = [];
+  for (const t of tagged) {
+    if (!t.top) continue;
+    if (!tops.some((x) => x.topic === t.top.topic)) tops.push(t.top);
+  }
+  if (tops.length < 2) return [];
+  return tops.slice(0, 2).map((part) => {
+    const mine = tagged.filter((t) => (t.top && t.top.topic === part.topic) || (!t.top && part.topic === 'roads' && hits(normalise(t.b), GUARD_WORDS) > 0));
+    const excerpt = mine.map((t) => t.b).join('. ') || raw;
+    const c = classify(excerpt, ctx);
+    return { ...c, object: part.object, topic: part.topic, excerpt };
+  });
+}
+
+module.exports = { classify, candidates, normalise, detectWard, detectUrgency, splitNeeds, LEXICON };
