@@ -6,11 +6,15 @@ Built for **Scaler × Wispr Flow "India Runs on Voice"**, theme: *Public infrast
 
 > In India's 2.5 lakh+ gram panchayats, Gram Sabhas decide budgets and welfare lists, but women, daily-wage workers, elderly people and anyone who can't read or write rarely get heard. Voice Gram Sabha lets anyone raise a need in **30 seconds, by voice, in their own language**. Requests get counted, grouped and ranked for the sarpanch. Villagers then **vote by voice** and **hear back by voice** when something is decided.
 
-![Sarpanch dashboard](docs/screenshots/11-dashboard.png)
+![Landing for judges](docs/screenshots/landing.png)
 
-| Pick a language by sound | Big mic | Spoken confirmation | Vote by voice | Spoken updates | Missed-call IVR |
+![Sarpanch dashboard](docs/screenshots/dashboard.png)
+
+| Pick a language by sound | Pulsing mic + spoken hint | Listening (timer ring, waveform) | Spoken read-back | Sent + "others like you" | Vote by voice |
 |---|---|---|---|---|---|
-| ![](docs/screenshots/01-villager-language.png) | ![](docs/screenshots/03-villager-mic.png) | ![](docs/screenshots/04-villager-confirm.png) | ![](docs/screenshots/06-villager-vote.png) | ![](docs/screenshots/07-villager-updates.png) | ![](docs/screenshots/08-villager-missed-call.png) |
+| ![](docs/screenshots/villager-390-01-language.png) | ![](docs/screenshots/villager-390-03-mic-idle.png) | ![](docs/screenshots/villager-390-04-mic-listening.png) | ![](docs/screenshots/villager-390-05-confirm.png) | ![](docs/screenshots/villager-390-06-sent.png) | ![](docs/screenshots/villager-390-07-vote.png) |
+
+Also tested on a small 360×640 Android phone (`docs/screenshots/villager-360-*.png`), plus the demo mode (`demo-*.png`) and the missed-call simulator (`villager-390-09-missed-call.png`).
 
 ---
 
@@ -24,9 +28,10 @@ Then open:
 
 | URL | Who it's for |
 |---|---|
-| http://localhost:3000 | 📱 **Villager app** (open it in a mobile viewport, or on your phone) |
+| http://localhost:3000 | 🏠 **Landing page**: one-screen pitch with entry points to everything below |
+| http://localhost:3000/app | 📱 **Villager app** (open it in a mobile viewport, or on your phone) |
 | http://localhost:3000/admin | 🏛️ **Sarpanch dashboard**. Demo PIN: **`1234`** |
-| http://localhost:3000/demo.html | 🎬 **Demo mode**: a guided 10-step story that drives the phone and the dashboard side by side |
+| http://localhost:3000/demo | 🎬 **Demo mode**: a guided 10-step story that drives the phone and the dashboard side by side |
 
 You don't need a `.env` file or any API keys. The app starts with **30 realistic sample requests across 4 wards** in Hindi, Telugu, Tamil, Marathi, Bengali and English, plus agenda items, votes and updates.
 
@@ -60,6 +65,8 @@ Each key is independent, and every AI call has a timeout plus an offline fallbac
 ## ✨ Features
 
 ### 📱 Villager app (mobile-first, almost no text)
+- **Zero-reading onboarding**: a pulsing 🔊 greeting button speaks "namaste" in several languages, a 🌐→📱→🎤 progress trail shows where you are, and the mic screen shows a bouncing 👆 hint and repeats the spoken instruction if nothing happens for 9 seconds.
+- **Clear states**: idle (pulsing mic) → listening (red mic, live waveform, a 30-second timer ring and a running clock) → processing (blue spinner) → read-back → sent (confetti, a crowd of faces showing how many others raised the same need, and a 📨→📊→🗳️→📢 path showing what happens next). Offline and microphone-blocked banners are icon-only.
 - **Language picker by sound**: six large tiles (हिंदी, తెలుగు, தமிழ், मराठी, বাংলা, English). Each one says its name aloud when tapped.
 - **Phone-number login with no password**. Pick your ward with one tap 🏘️. Optional icon taps for 👩/👨 and 📖✓/📖✗ (can or can't read) feed the inclusion metrics.
 - **One huge mic button 🎤**: tap, speak, tap again. Live words appear as you talk. The raw audio clip is recorded at 16 kbps (about 40 KB for 20 s, fine on 2G or 3G) so the sarpanch can hear the real voice.
@@ -72,19 +79,19 @@ Each key is independent, and every AI call has a timeout plus an offline fallbac
 - **Never dead-ends**: no speech recognition → sample phrases plus typing. No device voice for a language → falls back to the default voice with a notice. No network for AI → offline classifier.
 
 ### 🏛️ Sarpanch dashboard (desktop)
-- **Ranked village needs**: score = *people who raised it × urgency weight*. Each issue shows the topic, ward, urgency badge, languages spoken and people count.
+- **Ranked village needs**: gold/silver/bronze rank badges, an urgency colour stripe, a score bar relative to the top issue, and score = *people who raised it × urgency weight*. Each issue shows the topic, ward, urgency badge, languages spoken and people count.
 - **▶️ Voice clips**: plays the villager's real recording, or speaks the transcript in its original language for the seeded samples. Expand an issue to see every transcript with its English translation.
 - **Filters** by ward and topic. **➕ Add to Gram Sabha agenda** in one click, which immediately sends a spoken vote prompt to villagers.
-- **Agenda and live vote counts**.
+- **Agenda and live vote counts** as yes/no bars with turnout.
 - **📢 Send a voice update**: pick a ready-made status (approved, inspection, agenda, forwarded, started, done), optionally type or 🎤 dictate a note, and it's delivered **in all 6 languages**. Marking an issue *done* resolves it.
-- **🌱 Impact panel**, live from the data and matching the Round 1 pilot plan:
+- **🌱 Impact panel** with ring charts, live from the data and matching the Round 1 pilot plan:
   - **Reach**: voices heard vs. the ~8 people who usually speak at a Gram Sabha
   - **Inclusion**: % women, % who can't read or write, % aged 60+, % who spoke an Indian language
   - **Action**: how many of the top 5 issues are on the agenda, and how many are resolved
   - **Speed**: average time from request to first voice update
 - **🆕 Live feed** with a toast when a new voice request arrives. The dashboard polls every 3 s, so a new request shows up ranked within seconds (the target was under a minute).
 
-### 🎬 Demo mode (`/demo.html`)
+### 🎬 Demo mode (`/demo`)
 A scripted, captioned story that drives the **real** app and dashboard side by side through the same code paths a user triggers. It's built for recording the demo video:
 1. Lakshmi (Ward 4, can't read) picks Hindi by sound → 2. logs in with her phone number → 3. speaks about the broken handpump → 4. hears the confirmation and sends → 5. the issue jumps to **#1** on the dashboard and a villager clip plays → 6. the sarpanch adds it to the agenda → 7. villagers vote by saying **"हाँ"** → 8. the sarpanch posts "Approved, work starts Monday" and Lakshmi hears it in Hindi → 9. the impact panel → 10. the missed-call flow.
 
@@ -127,8 +134,8 @@ src/ai.js              optional Sarvam + OpenAI-compatible LLM clients with time
 src/store.js           JSON-file database with atomic, batched writes
 src/seed.js            30 sample requests, agenda, votes, updates
 shared/i18n.js         prompts, issue names, statuses, yes/no words in 6 languages (browser + server)
-public/                index.html + app.js (villager), admin.html + admin.js, demo.html + demo.js,
-                       voice.js (TTS/STT/recorder/beep), style.css
+public/                landing.html, index.html + app.js (villager), admin.html + admin.js, demo.html + demo.js,
+                       voice.js (TTS/STT/recorder/beep), style.css (tokens + villager), desk.css (landing, dashboard, demo)
 test/core.test.js      classifier, grouping, pipeline, i18n, metrics tests
 ```
 
