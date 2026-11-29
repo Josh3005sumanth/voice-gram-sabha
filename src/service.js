@@ -57,6 +57,13 @@ function createService(store) {
   const groupVotes = (g) => D().votes.filter((v) => v.groupId === g.id && isVerified(villager(v.villagerId)));
   const why = (g, now = Date.now()) => breakdown(groupRequests(g), groupVotes(g), now);
 
+  function womenShare(g) {
+    const people = [...new Map(groupRequests(g).map((r) => [r.villagerId, villager(r.villagerId)])).values()].filter(Boolean);
+    const known = people.filter((p) => p.gender != null);
+    if (people.length < 5 || !known.length) return null;
+    return Math.round((known.filter((p) => p.gender === 'f').length / known.length) * 100);
+  }
+
   function groupView(g, now = Date.now()) {
     const w = why(g, now);
     const o = OBJECTS[g.object] || OBJECTS.other;
@@ -67,7 +74,7 @@ function createService(store) {
       ageDays: w.firstAt ? Math.max(0, Math.floor((now - Date.parse(w.firstAt)) / DAY)) : 0,
       why: { ...w, text: explain(w) }, languages: [...new Set(groupRequests(g).map((r) => r.lang))],
       needsReview: groupRequests(g).some((r) => r.review && r.review.state === 'needs'),
-      pipeline: pipelineOf(g), proof: g.proof || null, work: g.work || null,
+      pipeline: pipelineOf(g), proof: g.proof || null, work: g.work || null, women: womenShare(g),
     };
   }
 

@@ -285,7 +285,7 @@
     ui.groupId = g.id;
     var segs = items.map(function (_, i) { return '<i class="' + (i === ui.meet ? 'on' : '') + '"></i>'; }).join('');
     var yes = g.why.Y, no = g.why.N, tot = yes + no || 1;
-    var women = g.who && g.who.women != null ? g.who.women + '%' : '—';
+    var womenPct = (g.who && g.who.women != null) ? g.who.women : g.women;
     var clip = (g.clips && g.clips[0]) || null;
     var rail = items.map(function (it, i) {
       return '<button class="ai' + (i === ui.meet ? ' on' : '') + '" data-act="meet" data-i="' + i + '" data-id="' + it.id + '" type="button"><span class="n">' + (i + 1) + '</span><span style="text-align:left"><b>' + esc(it.title.en) + '</b><span>Ward ' + it.ward + ' · ' + it.why.D + ' people</span></span><span class="s' + (i === ui.meet ? ' s--now' : '') + '">' + (i === ui.meet ? 'Now' : it.why.score) + '</span></button>';
@@ -300,10 +300,12 @@
       '<div class="te">' + esc(g.title.te) + '</div><div class="stats">' +
       '<div class="st"><span>' + ico('users-round', 18, 2.2) + 'People raised it</span><b class="num">' + g.why.D + '</b></div>' +
       '<div class="st"><span>' + ico('vote', 18, 2.2) + 'Villagers\' votes</span><b class="num">' + yes + ' <small>yes</small> · ' + no + ' <small>no</small></b><div class="vbar"><i style="width:' + Math.round(100 * yes / tot) + '%;background:var(--ok-600)"></i><i style="width:' + Math.round(100 * no / tot) + '%;background:#E36A60"></i></div></div>' +
-      '<div class="st"><span>' + ico('venus', 18, 2.2) + 'Raised by women</span><b class="num">' + women + '</b></div></div>' +
+      '<div class="st"><span>' + ico('venus', 18, 2.2) + 'Raised by women</span>' + (womenPct != null ? '<b class="num">' + womenPct + '%</b>' : '<p class="not-recorded">Not recorded</p>') + '</div></div>' +
+      (ui.toast ? '<div id="toast" class="toast-meet" role="status">' + esc(ui.toast) + '</div>' : '') +
       (clip ? '<div class="clipbox"><button class="pl" data-act="play" data-url="' + esc(clip.url) + '" aria-label="Play a villager">' + ico('play', 28, 2.6) + '</button><div class="lb"><b>Hear a villager</b><span>Request ' + esc(clip.number) + ' · shared with consent</span></div><span style="font:600 16px/1 var(--font-num);color:rgba(255,244,224,.7)">' + (clip.duration ? Math.round(clip.duration) + 's' : '') + '</span></div>' +
-        (clip.translation ? '<blockquote style="margin:22px 0 0;padding:0 0 0 22px;border-left:3px solid var(--clay-500);font:500 21px/1.5 var(--font-text);color:rgba(255,244,224,.88)">“' + esc(clip.translation) + '”<div style="font:500 14px/1.4 var(--font-text);color:rgba(255,244,224,.5);margin-top:8px">Translated · Request ' + esc(clip.number) + '</div></blockquote>' : '') : '') +
-      '<div style="margin-top:auto;display:flex;justify-content:space-between;align-items:center;padding:18px 0 12px;font:600 14px/1 var(--font-text);color:rgba(255,244,224,.6);letter-spacing:.04em;text-transform:uppercase"><span>Decision</span><span style="text-transform:none;letter-spacing:0;font-weight:500;display:inline-flex;gap:8px;align-items:center">' + ico('megaphone', 15, 2.2) + 'Spoken to villagers in their language</span></div>' +
+        (clip.translation ? '<blockquote class="meet-quote">“' + esc(clip.translation) + '”<div>Translated · Request ' + esc(clip.number) + '</div></blockquote>' : '')
+        : '<div class="clipbox"><div class="lb"><b>Hear a villager</b><span class="muted">No shared voice clip for this need.</span></div></div>') +
+      '<div class="meet-decision"><span>Decision</span><span>' + ico('megaphone', 15, 2.2) + 'Spoken to villagers in their language</span></div>' +
       (g.status === 'approved' || g.status === 'in_progress'
         ? workflowHtml(g, true)
         : (S.role === 'sarpanch'
@@ -315,7 +317,7 @@
           : '<div class="decide-note" data-testid="decide-locked">Only the sarpanch can record the Gram Sabha decision. You\'re signed in as ' + esc(S.name || 'the secretary') + '. <button type="button" data-act="logout">Sign out and sign in as padma</button>.</div>')) +
       '</section>' +
       '<aside class="rail"><h3>Agenda <span>' + items.length + '</span></h3>' + rail +
-      '<div class="livevote">' + ico('megaphone', 22, 2.2) + '<div><b>Votes stay open until you decide</b><span>' + yes + ' yes · ' + no + ' no on this item</span></div></div></aside></div></div>' + toastEl();
+      '<div class="livevote">' + ico('megaphone', 22, 2.2) + '<div><b>Votes stay open until you decide</b><span>' + yes + ' yes · ' + no + ' no on this item</span></div></div></aside></div></div>';
     if (!ui.meetStarted) ui.meetStarted = Date.now();
   }
   function mmss(s) { return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
@@ -561,6 +563,10 @@
     if (ui.view === 'agenda' || ui.view === 'meeting') jobs.push(loadAgenda().then(function () {
       if (ui.view !== 'meeting') return null;
       var items = ((ui.agenda && ui.agenda.items) || []).filter(function (g) { return g.status === 'on_agenda' || g.status === 'approved' || g.status === 'in_progress' || !g.decision; });
+      if (ui.holdId) {
+        var held = items.findIndex(function (it) { return it.id === ui.holdId; });
+        if (held >= 0) ui.meet = held;
+      }
       var g = items[Math.min(ui.meet, Math.max(0, items.length - 1))] || items[0];
       if (g) { ui.groupId = g.id; return loadDetail(); }
       return null;
