@@ -1,0 +1,349 @@
+/*
+ * Voice Gram Sabha: shared catalog (server + browser + audio generator).
+ * One source of truth for topics, issue objects, status phrases, voice
+ * prompt scripts (docs/05 §5.2–5.3) and every villager-facing UI string,
+ * in Telugu (te), Hindi (hi) and English (en).
+ *
+ * Fixed prompts are pre-recorded MP3s in public/audio/<lang>/<ID>.mp3,
+ * generated from this file by scripts/gen-audio.js. Nothing here depends
+ * on a network service at runtime.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.VGS = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const LANGS = ['te', 'hi', 'en'];
+  const LANG_INFO = {
+    te: { name: 'తెలుగు', en: 'Telugu', glyph: 'తె', bcp: 'te-IN' },
+    hi: { name: 'हिंदी', en: 'Hindi', glyph: 'हि', bcp: 'hi-IN' },
+    en: { name: 'English', en: 'English', glyph: 'Aa', bcp: 'en-IN' },
+  };
+  const SOON_LANGS = [
+    { code: 'ta', name: 'தமிழ்', en: 'Tamil', glyph: 'த', font: 'Noto Sans Tamil' },
+    { code: 'mr', name: 'मराठी', en: 'Marathi', glyph: 'म', font: 'Noto Sans Devanagari' },
+    { code: 'bn', name: 'বাংলা', en: 'Bengali', glyph: 'বা', font: 'Noto Sans Bengali' },
+  ];
+
+  // Number words used inside TTS scripts so every voice says the number in its own language.
+  const NUM_WORD = {
+    te: ['సున్నా', 'ఒకటి', 'రెండు', 'మూడు', 'నాలుగు', 'ఐదు', 'ఆరు', 'ఏడు', 'ఎనిమిది', 'తొమ్మిది'],
+    hi: ['शून्य', 'एक', 'दो', 'तीन', 'चार', 'पाँच', 'छह', 'सात', 'आठ', 'नौ'],
+    en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'],
+  };
+  const MAX_WARD_AUDIO = 4;   // read-back/vote prompts are recorded per ward 1..4
+  const MAX_CROWD_AUDIO = 60; // "k others also raised this" recorded for k = 1..60
+
+  /* ---------------- Topics and issue objects ---------------- */
+  // tone = CSS tile class (ico--water…); icon = icon name in public/js/icons.js
+  const TOPICS = {
+    water:      { tone: 'water',   icon: 'droplet',      en: 'Drinking water', te: 'తాగునీరు', hi: 'पीने का पानी' },
+    power:      { tone: 'power',   icon: 'zap',          en: 'Electricity',    te: 'కరెంటు', hi: 'बिजली' },
+    sanitation: { tone: 'sanit',   icon: 'drain',        en: 'Sanitation',     te: 'పారిశుధ్యం', hi: 'सफ़ाई' },
+    roads:      { tone: 'road',    icon: 'construction', en: 'Roads',          te: 'రోడ్లు', hi: 'सड़क' },
+    pension:    { tone: 'pension', icon: 'hand-coins',   en: 'Pension',        te: 'పింఛను', hi: 'पेंशन' },
+    ration:     { tone: 'ration',  icon: 'wheat',        en: 'Ration',         te: 'రేషన్', hi: 'राशन' },
+    health:     { tone: 'health',  icon: 'heart-pulse',  en: 'Health',         te: 'ఆరోగ్యం', hi: 'स्वास्थ्य' },
+    education:  { tone: 'edu',     icon: 'baby',         en: 'Anganwadi & school', te: 'అంగన్‌వాడీ, బడి', hi: 'आंगनवाड़ी, स्कूल' },
+    work:       { tone: 'work',    icon: 'pickaxe',      en: 'Work (MGNREGA)', te: 'ఉపాధి పని', hi: 'मनरेगा काम' },
+    housing:    { tone: 'work',    icon: 'house',        en: 'Housing',        te: 'ఇల్లు', hi: 'आवास' },
+    other:      { tone: 'brand',   icon: 'more-horizontal', en: 'Other',       te: 'ఇతర', hi: 'अन्य' },
+  };
+
+  // need = what the villager said (read-back); title = short group name.
+  const OBJECTS = {
+    handpump:    { topic: 'water', icon: 'handpump',
+      need: { en: 'Handpump broken', te: 'చేతి పంపు పాడైంది', hi: 'हैंडपंप खराब है' },
+      title: { en: 'Handpump repair', te: 'చేతి పంపు రిపేర్', hi: 'हैंडपंप की मरम्मत' } },
+    water:       { topic: 'water', icon: 'droplet',
+      need: { en: 'No drinking water', te: 'తాగునీరు రావడం లేదు', hi: 'पीने का पानी नहीं आ रहा' },
+      title: { en: 'Drinking water supply', te: 'తాగునీటి సరఫరా', hi: 'पीने के पानी की आपूर्ति' } },
+    streetlight: { topic: 'power', icon: 'streetlight',
+      need: { en: 'Streetlights not working', te: 'వీధి దీపాలు వెలగడం లేదు', hi: 'स्ट्रीट लाइट नहीं जल रही' },
+      title: { en: 'Streetlights', te: 'వీధి దీపాలు', hi: 'स्ट्रीट लाइट' } },
+    electricity: { topic: 'power', icon: 'zap',
+      need: { en: 'Power cuts', te: 'కరెంటు సమస్య', hi: 'बिजली की कटौती' },
+      title: { en: 'Power supply', te: 'కరెంటు సరఫరా', hi: 'बिजली आपूर्ति' } },
+    drain:       { topic: 'sanitation', icon: 'drain',
+      need: { en: 'Drain overflowing', te: 'మురుగు కాలువ పొంగుతోంది', hi: 'नाली उफन रही है' },
+      title: { en: 'Drain overflow', te: 'మురుగు కాలువ', hi: 'नाली की सफ़ाई' } },
+    garbage:     { topic: 'sanitation', icon: 'trash-2',
+      need: { en: 'Garbage not cleared', te: 'చెత్త తీయడం లేదు', hi: 'कचरा नहीं उठ रहा' },
+      title: { en: 'Garbage clearing', te: 'చెత్త తొలగింపు', hi: 'कचरा उठाना' } },
+    road:        { topic: 'roads', icon: 'construction',
+      need: { en: 'Road damaged', te: 'రోడ్డు పాడైంది', hi: 'सड़क खराब है' },
+      title: { en: 'Road repair', te: 'రోడ్డు మరమ్మతు', hi: 'सड़क की मरम्मत' } },
+    pension:     { topic: 'pension', icon: 'hand-coins',
+      need: { en: 'Pension not received', te: 'పింఛను రాలేదు', hi: 'पेंशन नहीं मिली' },
+      title: { en: 'Pension delay', te: 'పింఛను ఆలస్యం', hi: 'पेंशन में देरी' } },
+    ration:      { topic: 'ration', icon: 'wheat',
+      need: { en: 'Ration shop problem', te: 'రేషన్ దుకాణం సమస్య', hi: 'राशन की दुकान की समस्या' },
+      title: { en: 'Ration shop', te: 'రేషన్ దుకాణం', hi: 'राशन की दुकान' } },
+    clinic:      { topic: 'health', icon: 'heart-pulse',
+      need: { en: 'Health centre problem', te: 'ఆరోగ్య కేంద్రం సమస్య', hi: 'स्वास्थ्य केंद्र की समस्या' },
+      title: { en: 'Health centre', te: 'ఆరోగ్య కేంద్రం', hi: 'स्वास्थ्य केंद्र' } },
+    anganwadi:   { topic: 'education', icon: 'baby',
+      need: { en: 'Anganwadi problem', te: 'అంగన్‌వాడీ సమస్య', hi: 'आंगनवाड़ी की समस्या' },
+      title: { en: 'Anganwadi', te: 'అంగన్‌వాడీ', hi: 'आंगनवाड़ी' } },
+    school:      { topic: 'education', icon: 'school',
+      need: { en: 'School problem', te: 'బడి సమస్య', hi: 'स्कूल की समस्या' },
+      title: { en: 'School', te: 'బడి', hi: 'स्कूल' } },
+    mgnrega:     { topic: 'work', icon: 'pickaxe',
+      need: { en: 'No MGNREGA work', te: 'ఉపాధి పని దొరకడం లేదు', hi: 'मनरेगा का काम नहीं मिला' },
+      title: { en: 'MGNREGA work', te: 'ఉపాధి హామీ పని', hi: 'मनरेगा काम' } },
+    housing:     { topic: 'housing', icon: 'house',
+      need: { en: 'Housing problem', te: 'ఇంటి సమస్య', hi: 'घर की समस्या' },
+      title: { en: 'Housing', te: 'ఇళ్ల పథకం', hi: 'आवास योजना' } },
+    other:       { topic: 'other', icon: 'more-horizontal',
+      need: { en: 'A need for the panchayat', te: 'పంచాయతీకి ఒక అవసరం', hi: 'पंचायत के लिए एक ज़रूरत' },
+      title: { en: 'Other need', te: 'ఇతర అవసరం', hi: 'दूसरी ज़रूरत' } },
+  };
+
+  // Topic pictures for the no-mic fallback (V-13) and low-confidence read-back.
+  const PICTURES = [
+    { object: 'handpump', te: 'చేతి పంపు', hi: 'हैंडपंप', en: 'Handpump' },
+    { object: 'road', te: 'రోడ్డు', hi: 'सड़क', en: 'Road' },
+    { object: 'pension', te: 'పింఛను', hi: 'पेंशन', en: 'Pension' },
+    { object: 'ration', te: 'రేషన్', hi: 'राशन', en: 'Ration' },
+    { object: 'clinic', te: 'ఆరోగ్యం', hi: 'स्वास्थ्य', en: 'Health' },
+    { object: 'other', te: 'ఇతర', hi: 'अन्य', en: 'Other' },
+  ];
+
+  /* ---------------- Status phrases (ST-xx, docs/05 §5.3) ---------------- */
+  const STATUS = {
+    'ST-01': { key: 'received', icon: 'inbox', en: 'We have received it.', hi: 'आपकी बात मिल गई है।', te: 'మీ విన్నపం అందింది.',
+      label: { en: 'Received', te: 'అందింది', hi: 'मिल गई' } },
+    'ST-02': { key: 'on_agenda', icon: 'calendar-check', en: 'It is on the Gram Sabha agenda.', hi: 'इसे ग्राम सभा के एजेंडे में रखा गया है।', te: 'దీన్ని గ్రామ సభ ఎజెండాలో చేర్చాము.',
+      label: { en: 'On agenda', te: 'గ్రామ సభ ఎజెండాలో', hi: 'ग्राम सभा एजेंडे में' } },
+    'ST-03': { key: 'approved', icon: 'gavel', en: 'It has been approved.', hi: 'इसे मंज़ूरी मिल गई है।', te: 'దీనికి ఆమోదం లభించింది.',
+      label: { en: 'Approved', te: 'ఆమోదం లభించింది', hi: 'मंज़ूरी मिली' } },
+    'ST-04': { key: 'inspect', icon: 'search', en: 'An officer will inspect it.', hi: 'एक अधिकारी इसकी जाँच करेंगे।', te: 'ఒక అధికారి దీన్ని పరిశీలిస్తారు.',
+      label: { en: 'Officer will inspect', te: 'అధికారి పరిశీలన', hi: 'अधिकारी जाँच' } },
+    'ST-05': { key: 'in_progress', icon: 'pickaxe', en: 'Work has started.', hi: 'काम शुरू हो गया है।', te: 'పని ప్రారంభమైంది.',
+      label: { en: 'Work started', te: 'పని మొదలు', hi: 'काम शुरू' } },
+    'ST-06': { key: 'done', icon: 'circle-check', en: 'The work is complete.', hi: 'काम पूरा हो गया है।', te: 'పని పూర్తయింది.',
+      label: { en: 'Completed', te: 'పూర్తి', hi: 'पूरा' } },
+    'ST-07': { key: 'deferred', icon: 'clock', en: 'It has been postponed for now.', hi: 'इसे अभी के लिए टाल दिया गया है।', te: 'దీన్ని ప్రస్తుతానికి వాయిదా వేశారు.',
+      label: { en: 'Postponed', te: 'వాయిదా', hi: 'टाल दिया' } },
+    'ST-08': { key: 'rejected', icon: 'x', en: 'It has not been taken up for now.', hi: 'इसे अभी नहीं लिया गया है।', te: 'దీన్ని ప్రస్తుతానికి చేపట్టలేదు.',
+      label: { en: 'Not taken up', te: 'చేపట్టలేదు', hi: 'नहीं लिया गया' } },
+  };
+  const STATUS_BY_KEY = Object.fromEntries(Object.entries(STATUS).map(([id, s]) => [s.key, id]));
+  const DECISION_STATUS = { approve: 'ST-03', inspect: 'ST-04', defer: 'ST-07', reject: 'ST-08' };
+
+  const WEEKDAYS = {
+    en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+    te: ['ఆదివారం', 'సోమవారం', 'మంగళవారం', 'బుధవారం', 'గురువారం', 'శుక్రవారం', 'శనివారం'],
+    hi: ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'],
+  };
+
+  /* ---------------- Fixed voice prompts (docs/05 §5.2) ---------------- */
+  const VP = {
+    'VP-02': { en: "Namaste! This is Voice Gram Sabha, your panchayat's voice line. Please choose your language.", hi: 'नमस्ते! यह वॉइस ग्राम सभा है, आपकी पंचायत की आवाज़ लाइन। अपनी भाषा चुनिए।', te: 'నమస్కారం! ఇది వాయిస్ గ్రామ సభ, మీ పంచాయతీ వాయిస్ లైన్. మీ భాషను ఎంచుకోండి.' },
+    'VP-03': { en: 'We will record your voice to tell the panchayat your need. Only panchayat staff can hear it. We keep it for one year after the work is done, and you can delete it anytime. Do you agree? Say yes, or tap the green tick.', hi: "आपकी ज़रूरत पंचायत तक पहुँचाने के लिए हम आपकी आवाज़ रिकॉर्ड करेंगे। इसे सिर्फ़ पंचायत के कर्मचारी सुन सकेंगे। काम पूरा होने के एक साल बाद तक हम इसे रखेंगे, और आप इसे कभी भी मिटवा सकते हैं। क्या आप सहमत हैं? 'हाँ' बोलिए, या हरे निशान को दबाइए।", te: "మీ అవసరాన్ని పంచాయతీకి తెలియజేయడానికి మేము మీ గొంతును రికార్డ్ చేస్తాము. పంచాయతీ సిబ్బంది మాత్రమే దాన్ని వినగలరు. పని పూర్తయిన తర్వాత ఒక సంవత్సరం వరకు దాన్ని ఉంచుతాము, మీరు ఎప్పుడైనా దాన్ని తొలగించవచ్చు. మీకు అంగీకారమేనా? 'అవును' అని చెప్పండి, లేదా ఆకుపచ్చ టిక్ నొక్కండి." },
+    'VP-03a': { en: 'Can the sarpanch hear your own voice? Say yes or no.', hi: "क्या सरपंच आपकी अपनी आवाज़ सुन सकते हैं? 'हाँ' या 'नहीं' बोलिए।", te: "సర్పంచ్ మీ గొంతును నేరుగా వినవచ్చా? 'అవును' లేదా 'వద్దు' అని చెప్పండి." },
+    'VP-03b': { en: 'No problem. Nothing was saved. You can come back anytime.', hi: 'कोई बात नहीं। कुछ भी सेव नहीं हुआ। आप कभी भी वापस आ सकते हैं।', te: 'పర్వాలేదు. ఏదీ సేవ్ కాలేదు. మీరు ఎప్పుడైనా తిరిగి రావచ్చు.' },
+    'VP-04': { en: 'Type your mobile number.', hi: 'अपना मोबाइल नंबर दबाइए।', te: 'మీ మొబైల్ నంబర్ నొక్కండి.' },
+    'VP-04b': { en: 'Tap your ward.', hi: 'अपना वार्ड चुनिए।', te: 'మీ వార్డును ఎంచుకోండి.' },
+    'VP-05': { en: 'Tap the mic and tell us your need.', hi: 'माइक दबाइए और अपनी ज़रूरत बताइए।', te: 'మైక్ నొక్కి, మీ అవసరం చెప్పండి.' },
+    'VP-06': { en: 'Speak now.', hi: 'अब बोलिए।', te: 'ఇప్పుడు చెప్పండి.' },
+    'VP-07': { en: "I didn't hear anything. Please tap the mic and speak after the beep.", hi: 'मुझे कुछ सुनाई नहीं दिया। माइक दबाकर बीप के बाद बोलिए।', te: 'నాకు ఏమీ వినిపించలేదు. మైక్ నొక్కి, బీప్ తర్వాత మాట్లాడండి.' },
+    'VP-07b': { en: 'One moment…', hi: 'एक पल रुकिए…', te: 'ఒక్క క్షణం…' },
+    'VP-09': { en: 'Okay, please say it again.', hi: 'ठीक है, फिर से बोलिए।', te: 'సరే, మళ్ళీ చెప్పండి.' },
+    'VP-09b': { en: 'Shall we send your voice as it is? The panchayat will listen.', hi: 'क्या आपकी आवाज़ जैसी है वैसी ही भेज दें? पंचायत सुनेगी।', te: 'మీ గొంతును ఉన్నది ఉన్నట్టే పంపమంటారా? పంచాయతీ వింటుంది.' },
+    'VP-10': { en: 'Sent! Your request number is', hi: 'भेज दिया! आपका अनुरोध नंबर है', te: 'పంపించాము! మీ అభ్యర్థన సంఖ్య' },
+    'VP-10z': { en: 'You are the first to raise this.', hi: 'यह बात सबसे पहले आपने बताई है।', te: 'ఇది మొదట చెప్పింది మీరే.' },
+    'VP-10m': { en: 'Many others have also raised this.', hi: 'बहुत से और लोगों ने भी यही बताया है।', te: 'చాలా మంది కూడా ఇదే చెప్పారు.' },
+    'VP-11': { en: "We'll tell you here, or call you, when there is news.", hi: 'कोई खबर होने पर हम आपको यहीं बताएँगे या फ़ोन करेंगे।', te: 'ఏదైనా సమాచారం వచ్చినప్పుడు ఇక్కడే చెబుతాము లేదా ఫోన్ చేస్తాము.' },
+    'VP-12i': { en: 'These are your village needs. Tap play to hear one, then say yes or no.', hi: "ये आपके गाँव की ज़रूरतें हैं। सुनने के लिए चलाइए, फिर 'हाँ' या 'नहीं' बोलिए।", te: "ఇవి మీ ఊరి అవసరాలు. వినడానికి ప్లే నొక్కండి, తర్వాత 'అవును' లేదా 'కాదు' అని చెప్పండి." },
+    'VP-13': { en: 'Thank you. Your vote is counted.', hi: 'धन्यवाद। आपका वोट गिन लिया गया है।', te: 'ధన్యవాదాలు. మీ ఓటు లెక్కలోకి తీసుకున్నాము.' },
+    'VP-14': { en: 'Sorry, please say yes or no, or tap a button.', hi: "माफ़ कीजिए, 'हाँ' या 'नहीं' बोलिए, या बटन दबाइए।", te: "క్షమించండి, 'అవును' లేదా 'కాదు' అని చెప్పండి, లేదా బటన్ నొక్కండి." },
+    'VP-16': { en: 'Here is the news on your request.', hi: 'आपकी अर्ज़ी की खबर सुनिए।', te: 'మీ విన్నపం గురించి సమాచారం వినండి.' },
+    'VP-20': { en: "Namaste. This is your Gram Panchayat's Voice Gram Sabha. For English, press 3.", hi: 'नमस्ते। यह आपकी ग्राम पंचायत की वॉइस ग्राम सभा है। हिंदी के लिए 2 दबाइए।', te: 'నమస్కారం. ఇది మీ గ్రామ పంచాయతీ వాయిస్ గ్రామ సభ. తెలుగు కోసం 1 నొక్కండి.' },
+    'VP-21': { en: 'After the beep, tell us your need. Press any key when done.', hi: 'बीप के बाद अपनी ज़रूरत बताइए। बोलने के बाद कोई भी बटन दबाइए।', te: 'బీప్ తర్వాత మీ అవసరం చెప్పండి. పూర్తయ్యాక ఏదైనా బటన్ నొక్కండి.' },
+    'VP-22': { en: 'Press 1 if this is right. Press 2 to say it again.', hi: 'सही है तो 1 दबाइए। फिर से बोलने के लिए 2 दबाइए।', te: 'సరైనదైతే 1 నొక్కండి. మళ్ళీ చెప్పడానికి 2 నొక్కండి.' },
+    'VP-23': { en: "To hear your ward's top needs and vote, press 3. To hear this again, press 9.", hi: 'अपने वार्ड की मुख्य ज़रूरतें सुनने और वोट देने के लिए 3 दबाइए। दोबारा सुनने के लिए 9 दबाइए।', te: 'మీ వార్డులోని ముఖ్యమైన అవసరాలు విని ఓటు వేయడానికి 3 నొక్కండి. మళ్ళీ వినడానికి 9 నొక్కండి.' },
+    'VP-24': { en: 'Press 1 for yes, 2 for no.', hi: 'हाँ के लिए 1, नहीं के लिए 2 दबाइए।', te: 'అవును అయితే 1, కాదు అయితే 2 నొక్కండి.' },
+    'VP-25': { en: 'Thank you. Call again anytime. Goodbye.', hi: 'धन्यवाद। कभी भी फिर से कॉल कीजिए। नमस्ते।', te: 'ధన్యవాదాలు. ఎప్పుడైనా మళ్ళీ కాల్ చేయండి. నమస్కారం.' },
+    'VP-30': { en: "Saved on your phone. We'll send it when the network is back.", hi: 'आपके फ़ोन में सेव हो गया। नेटवर्क आने पर हम इसे भेज देंगे।', te: 'మీ ఫోన్‌లో సేవ్ అయింది. నెట్‌వర్క్ వచ్చాక పంపిస్తాము.' },
+    'VP-30s': { en: 'Your saved need has been sent to the panchayat.', hi: 'आपकी सेव की हुई बात पंचायत को भेज दी गई है।', te: 'సేవ్ చేసిన మీ అవసరం పంచాయతీకి పంపించాము.' },
+    'VP-31': { en: 'Please allow the microphone. Or tap a picture to tell us your need.', hi: 'कृपया माइक की अनुमति दीजिए। या तस्वीर दबाकर अपनी ज़रूरत बताइए।', te: 'దయచేసి మైక్‌కు అనుమతి ఇవ్వండి. లేదా బొమ్మను నొక్కి మీ అవసరం చెప్పండి.' },
+    'VP-32': { en: 'Sorry, something went wrong. Your voice is safe. Please try again.', hi: 'माफ़ कीजिए, कुछ गड़बड़ हो गई। आपकी आवाज़ सुरक्षित है। फिर से कोशिश कीजिए।', te: 'క్షమించండి, ఏదో సమస్య వచ్చింది. మీ గొంతు సురక్షితంగా ఉంది. మళ్ళీ ప్రయత్నించండి.' },
+    'VP-33': { en: 'Your data will be deleted within 7 days. Thank you.', hi: 'आपका डेटा 7 दिनों के अंदर मिटा दिया जाएगा। धन्यवाद।', te: 'మీ సమాచారం 7 రోజుల్లో తొలగించబడుతుంది. ధన్యవాదాలు.' },
+    'GEN-01': { en: "Please listen to your panchayat's message.", hi: 'कृपया अपनी पंचायत का संदेश सुनिए।', te: 'దయచేసి మీ పంచాయతీ సందేశం వినండి.' },
+    'GEN-02': { en: 'Thank you.', hi: 'धन्यवाद।', te: 'ధన్యవాదాలు.' },
+  };
+
+  const wardWord = (lang, n) => (n >= 0 && n <= 9 ? NUM_WORD[lang][n] : String(n));
+  const WARD_TXT = { en: (n) => `Ward ${n}`, hi: (n) => `वार्ड ${wardWord('hi', n)}`, te: (n) => `వార్డు ${wardWord('te', n)}` };
+
+  /** Every fixed clip for one language: { id: text }. Used by the generator and the manifest. */
+  function promptScripts(lang) {
+    const out = {};
+    out['VP-01'] = LANG_INFO[lang].name;
+    for (const [id, t] of Object.entries(VP)) out[id] = t[lang];
+    for (const [id, s] of Object.entries(STATUS)) out[id] = s[lang];
+    for (let d = 0; d <= 9; d++) out[`N-${d}`] = NUM_WORD[lang][d];
+    for (let w = 1; w <= MAX_WARD_AUDIO; w++) {
+      out[`VP-08b-${w}`] = {
+        en: `We recorded your need for Ward ${w}. The panchayat will listen to your voice. Send it?`,
+        hi: `वार्ड ${wardWord('hi', w)} के लिए आपकी बात रिकॉर्ड हो गई है। पंचायत आपकी आवाज़ सुनेगी। भेज दें?`,
+        te: `వార్డు ${wardWord('te', w)} కోసం మీ మాట రికార్డ్ అయింది. పంచాయతీ మీ గొంతు వింటుంది. పంపమంటారా?`,
+      }[lang];
+      out[`W-${w}`] = WARD_TXT[lang](w);
+    }
+    for (let k = 1; k <= MAX_CROWD_AUDIO; k++) {
+      out[`K-${k}`] = { en: `${k} ${k === 1 ? 'other person has' : 'others have'} also raised this.`, hi: `${k} और लोगों ने भी यही बताया है।`, te: `మరో ${k} మంది కూడా ఇదే చెప్పారు.` }[lang];
+    }
+    for (const [key, o] of Object.entries(OBJECTS)) {
+      const need = o.need[lang];
+      const title = o.title[lang];
+      out[`UPD-${key}`] = { en: `News from your panchayat about ${title}:`, hi: `${title} के बारे में आपकी पंचायत से खबर:`, te: `${title} గురించి మీ పంచాయతీ నుండి సమాచారం:` }[lang];
+      for (let w = 1; w <= MAX_WARD_AUDIO; w++) {
+        const ward = WARD_TXT[lang](w);
+        out[`RB-${key}-${w}`] = { en: `You said: ${need}, ${ward}. Is this right? Say yes or no.`, hi: `आपने कहा: ${need}, ${ward}। क्या यह सही है? 'हाँ' या 'नहीं' बोलिए।`, te: `మీరు చెప్పింది: ${need}, ${ward}. ఇది సరైనదేనా? 'అవును' లేదా 'కాదు' అని చెప్పండి.` }[lang];
+        out[`VQ-${key}-${w}`] = { en: `${title}, ${ward}. Should this come first? Say yes or no.`, hi: `${ward} में ${title}। क्या यह पहले होना चाहिए? 'हाँ' या 'नहीं' बोलिए।`, te: `${ward}లో ${title}. ఇది ముందుగా జరగాలా? 'అవును' లేదా 'కాదు' అని చెప్పండి.` }[lang];
+        out[`NEED-${key}-${w}`] = `${title}, ${ward}.`;
+      }
+    }
+    for (let d = 0; d < 7; d++) {
+      out[`WS-${d}`] = { en: `Work starts on ${WEEKDAYS.en[d]}.`, hi: `काम ${WEEKDAYS.hi[d]} को शुरू होगा।`, te: `${WEEKDAYS.te[d]} పని మొదలవుతుంది.` }[lang];
+    }
+    return out;
+  }
+
+  /* ---------------- Clip sequences (client playback) ---------------- */
+  const inRange = (w) => w >= 1 && w <= MAX_WARD_AUDIO;
+  const clips = {
+    readback: (o, w, lowConfidence) => (lowConfidence || !OBJECTS[o] ? [inRange(w) ? `VP-08b-${w}` : 'VP-08b-1'] : inRange(w) ? [`RB-${o}-${w}`] : [`RB-${o}-1`]),
+    sent: (number, others) => {
+      const digits = String(number).split('').map((d) => `N-${d}`);
+      const crowd = others <= 0 ? 'VP-10z' : others <= MAX_CROWD_AUDIO ? `K-${others}` : 'VP-10m';
+      return ['VP-10', ...digits, crowd, 'VP-11'];
+    },
+    number: (number) => String(number).split('').map((d) => `N-${d}`),
+    vote: (o, w) => [inRange(w) && OBJECTS[o] ? `VQ-${o}-${w}` : 'VP-12i'],
+    need: (o, w) => [inRange(w) && OBJECTS[o] ? `NEED-${o}-${w}` : 'GEN-01'],
+    update: (o, statusId, workDay) => {
+      const list = [OBJECTS[o] ? `UPD-${o}` : 'VP-16', statusId];
+      if (workDay != null && workDay >= 0 && workDay < 7) list.push(`WS-${workDay}`);
+      return list;
+    },
+  };
+
+  /* ---------------- Spoken answers (docs/05 §5.4) ---------------- */
+  const ANSWERS = {
+    yes: ['yes', 'yeah', 'yep', 'ok', 'okay', 'sure', 'हाँ', 'हां', 'हा', 'जी', 'ठीक है', 'सही', 'అవును', 'ఔను', 'సరే', 'ఓకే', 'అవునండి', 'avunu', 'haan', 'han'],
+    no: ['no', 'nope', 'not', 'wrong', 'नहीं', 'नही', 'ना', 'गलत', 'కాదు', 'లేదు', 'వద్దు', 'kaadu', 'ledu', 'nahi', 'nahin'],
+  };
+  function matchAnswer(text) {
+    const t = ` ${String(text || '').toLowerCase().replace(/[.,!?।'"“”]/g, ' ')} `;
+    const has = (w) => t.includes(` ${w} `) || (/[^\x00-\x7F]/.test(w) && t.includes(w));
+    const no = ANSWERS.no.some(has);
+    const yes = ANSWERS.yes.some(has);
+    if (no && !yes) return 'no';
+    if (yes && !no) return 'yes';
+    return null;
+  }
+
+  /* ---------------- Villager UI strings ---------------- */
+  // Each entry: { te, hi, en, h } where h is the small English helper line.
+  const UI = {
+    gp: { te: 'కొండాపూర్ పంచాయతీ', hi: 'कोंडापुर पंचायत', en: 'Kondapur Panchayat' },
+    start: { te: 'మొదలు పెట్టండి', hi: 'शुरू कीजिए', en: 'Tap to start', h: 'Tap anywhere · sound on' },
+    lang: { te: 'మీ భాష ఎంచుకోండి', hi: 'अपनी भाषा चुनिए', en: 'Choose your language', h: 'Choose your language · tap to hear' },
+    ok: { te: 'సరే', hi: 'ठीक है', en: 'OK' },
+    soon: { te: 'త్వరలో', hi: 'जल्द', en: 'Soon' },
+    consent: { te: 'మీ గొంతు, మీ ఇష్టం', hi: 'आपकी आवाज़, आपकी मर्ज़ी', en: 'Your voice, your choice', h: 'Your voice, your choice' },
+    f_only: { te: 'పంచాయతీకే', hi: 'सिर्फ़ पंचायत', en: 'Panchayat only', h: 'Panchayat only' },
+    f_year: { te: '1 ఏడాది', hi: '1 साल', en: '1 year', h: 'Kept 1 year' },
+    f_del: { te: 'తొలగించవచ్చు', hi: 'मिटा सकते हैं', en: 'Delete it', h: 'Delete anytime' },
+    say_yes: { te: '“అవును” అనండి', hi: '“हाँ” बोलिए', en: 'Say “yes”' },
+    say_yn: { te: '“అవును” లేదా “కాదు” అనండి', hi: '“हाँ” या “नहीं” बोलिए', en: 'Say “yes” or “no”' },
+    yes: { te: 'అవును', hi: 'हाँ', en: 'Yes' },
+    no: { te: 'కాదు', hi: 'नहीं', en: 'No' },
+    no_thanks: { te: 'వద్దు', hi: 'नहीं', en: 'No' },
+    share: { te: 'సర్పంచ్ మీ గొంతు వినవచ్చా?', hi: 'सरपंच आपकी आवाज़ सुनें?', en: 'Can the sarpanch hear you?', h: 'Can the sarpanch hear your own voice?' },
+    declined: { te: 'పర్వాలేదు', hi: 'कोई बात नहीं', en: 'No problem', h: 'Nothing was saved · come back anytime' },
+    again_start: { te: 'మళ్ళీ మొదలు', hi: 'फिर से शुरू', en: 'Start again' },
+    phone: { te: 'మీ మొబైల్ నంబర్', hi: 'आपका मोबाइल नंबर', en: 'Your mobile number', h: 'Type your mobile number' },
+    ward: { te: 'మీ వార్డు', hi: 'आपका वार्ड', en: 'Your ward', h: 'Tap your ward' },
+    hello: { te: 'నమస్కారం', hi: 'नमस्ते', en: 'Namaste' },
+    home: { te: 'మీ అవసరం చెప్పండి', hi: 'अपनी ज़रूरत बताइए', en: 'Tell your need', h: 'Tell your need · tap the mic' },
+    my_reqs: { te: 'నా విన్నపాలు', hi: 'मेरी अर्ज़ियाँ', en: 'My requests' },
+    village: { te: 'ఊరి అవసరాలు', hi: 'गाँव की ज़रूरतें', en: 'Village needs' },
+    new: { te: 'కొత్త', hi: 'नया', en: 'New' },
+    vote: { te: 'ఓటు', hi: 'वोट', en: 'Vote' },
+    listening: { te: 'వింటున్నాను…', hi: 'सुन रहे हैं…', en: 'Listening…', h: 'Listening · speak now' },
+    tap_stop: { te: 'ఆపడానికి నొక్కండి', hi: 'रोकने के लिए दबाइए', en: 'Tap to stop', h: 'Tap to stop · stops by itself after silence' },
+    moment: { te: 'ఒక్క క్షణం…', hi: 'एक पल…', en: 'One moment…', h: 'One moment · understanding your need' },
+    s_heard: { te: 'విన్నాం', hi: 'सुना', en: 'Heard', h: 'Heard' },
+    s_understand: { te: 'అర్థం', hi: 'समझा', en: 'Understood', h: 'Understanding' },
+    s_ward: { te: 'వార్డు', hi: 'वार्ड', en: 'Ward', h: 'Ward' },
+    safe: { te: 'మీ గొంతు భద్రం', hi: 'आवाज़ सुरक्षित', en: 'Your voice is safe' },
+    confirm: { te: 'ఇది సరైనదేనా?', hi: 'क्या यह सही है?', en: 'Is this right?', h: 'Is this right?' },
+    my_voice: { te: 'నా గొంతు', hi: 'मेरी आवाज़', en: 'My voice', h: 'My recording' },
+    again: { te: 'మళ్ళీ', hi: 'फिर से', en: 'Again' },
+    recorded: { te: 'మీ మాట రికార్డ్ అయింది', hi: 'आपकी बात रिकॉर्ड हुई', en: 'Your need is recorded', h: 'The panchayat will listen to your voice' },
+    pick_or: { te: 'లేదా బొమ్మ నొక్కండి', hi: 'या तस्वीर दबाइए', en: 'Or tap a picture' },
+    send_asis: { te: 'ఉన్నది ఉన్నట్టే పంపండి', hi: 'जैसा है, भेजिए', en: 'Send as it is' },
+    sent: { te: 'పంపించాము!', hi: 'भेज दिया!', en: 'Sent!', h: 'Sent to the panchayat' },
+    your_no: { te: 'మీ సంఖ్య', hi: 'आपका नंबर', en: 'Your number', h: 'Your request no.' },
+    others: { te: 'మరో {k} మంది కూడా', hi: '{k} और लोग भी', en: '{k} others too', h: '{k} others raised this too' },
+    first: { te: 'మొదట చెప్పింది మీరే', hi: 'सबसे पहले आपने बताया', en: 'You are the first', h: 'You are the first to raise this' },
+    p_sent: { te: 'పంపారు', hi: 'भेजा', en: 'Sent' },
+    p_rank: { te: 'వరుస', hi: 'क्रम', en: 'Ranked' },
+    p_vote: { te: 'ఓటు', hi: 'वोट', en: 'Vote' },
+    p_news: { te: 'సమాచారం', hi: 'खबर', en: 'News' },
+    home_btn: { te: 'హోమ్', hi: 'होम', en: 'Home' },
+    village_h: { te: 'ఊరి అవసరాలు', hi: 'गाँव की ज़रूरतें', en: 'Village needs', h: 'Village needs · vote' },
+    people: { te: '{n} మంది', hi: '{n} लोग', en: '{n} people' },
+    ward_n: { te: 'వార్డు {n}', hi: 'वार्ड {n}', en: 'Ward {n}' },
+    q_first: { te: 'ముందుగా చేయాలా?', hi: 'पहले करें?', en: 'Do this first?', h: 'Should this come first?' },
+    my_vote_yes: { te: 'మీ ఓటు: అవును', hi: 'आपका वोट: हाँ', en: 'Your vote: yes' },
+    my_vote_no: { te: 'మీ ఓటు: కాదు', hi: 'आपका वोट: नहीं', en: 'Your vote: no' },
+    dock: { te: '“అవును” లేదా “కాదు”', hi: '“हाँ” या “नहीं”', en: '“Yes” or “no”', h: 'Or vote by speaking' },
+    no_needs: { te: 'ఇంకా అవసరాలు లేవు', hi: 'अभी कोई ज़रूरत नहीं', en: 'No needs yet' },
+    my_req: { te: 'నా విన్నపం', hi: 'मेरी अर्ज़ी', en: 'My request', h: 'My request · status' },
+    my_reqs_h: { te: 'నా విన్నపాలు', hi: 'मेरी अर्ज़ियाँ', en: 'My requests', h: 'My requests' },
+    no_n: { te: 'సంఖ్య {n}', hi: 'नंबर {n}', en: 'No. {n}' },
+    hear_all: { te: 'అన్నీ వినండి', hi: 'सब सुनिए', en: 'Hear all' },
+    no_reqs: { te: 'ఇంకా విన్నపాలు లేవు', hi: 'अभी कोई अर्ज़ी नहीं', en: 'No requests yet', h: 'Tap the mic on Home to raise one' },
+    t_next_work: { te: 'పని మొదలు', hi: 'काम शुरू', en: 'Work starts' },
+    t_done: { te: 'పూర్తి', hi: 'पूरा', en: 'Done' },
+    offline: { te: 'ఆఫ్‌లైన్', hi: 'ऑफ़लाइन', en: 'Offline' },
+    saved_phone: { te: 'ఫోన్‌లో సేవ్ అయింది', hi: 'फ़ोन में सेव हुआ', en: 'Saved on your phone', h: 'Saved on your phone · nothing is lost' },
+    to_send: { te: 'పంపాల్సినవి', hi: 'भेजना बाकी', en: 'Waiting to send' },
+    waiting: { te: 'వేచి', hi: 'रुका', en: 'Waiting' },
+    sending: { te: 'పంపుతోంది', hi: 'भेज रहे', en: 'Sending' },
+    recorded_need: { te: 'నా అవసరం', hi: 'मेरी ज़रूरत', en: 'My need' },
+    mic_allow: { te: 'మైక్ అనుమతి ఇవ్వండి', hi: 'माइक की अनुमति दीजिए', en: 'Allow the microphone', h: 'Allow the microphone' },
+    try_again: { te: 'మళ్ళీ ప్రయత్నించండి', hi: 'फिर से कोशिश करें', en: 'Try again' },
+    error: { te: 'ఏదో సమస్య వచ్చింది', hi: 'कुछ गड़बड़ हुई', en: 'Something went wrong', h: 'Your voice is safe · please try again' },
+    insecure: { te: 'https:// లింక్ తెరవండి', hi: 'https:// लिंक खोलिए', en: 'Open the https:// link', h: 'The microphone needs a secure link' },
+    waking: { te: 'పంచాయతీ లైన్ మేలుకుంటోంది…', hi: 'पंचायत लाइन जाग रही है…', en: 'Waking up…', h: 'Connecting to the panchayat' },
+    my_data: { te: 'నా సమాచారం', hi: 'मेरा डेटा', en: 'My data' },
+    delete_data: { te: 'నా సమాచారం తొలగించండి', hi: 'मेरा डेटा मिटाइए', en: 'Delete my data' },
+  };
+  function t(key, lang, vars) {
+    const e = UI[key];
+    if (!e) return key;
+    let s = e[lang] || e.en;
+    if (vars) s = s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] != null ? vars[k] : ''));
+    return s;
+  }
+  function helper(key, vars) {
+    const e = UI[key];
+    if (!e || !e.h) return '';
+    return vars ? e.h.replace(/\{(\w+)\}/g, (_, k) => (vars[k] != null ? vars[k] : '')) : e.h;
+  }
+
+  const URGENCY_WEIGHT = { low: 1.0, medium: 1.5, high: 2.0 };
+
+  return {
+    LANGS, LANG_INFO, SOON_LANGS, NUM_WORD, MAX_WARD_AUDIO, MAX_CROWD_AUDIO,
+    TOPICS, OBJECTS, PICTURES, STATUS, STATUS_BY_KEY, DECISION_STATUS, WEEKDAYS,
+    VP, promptScripts, clips, ANSWERS, matchAnswer, UI, t, helper, URGENCY_WEIGHT,
+  };
+});

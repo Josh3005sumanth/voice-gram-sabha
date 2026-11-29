@@ -1,0 +1,74 @@
+
+  /* ---------------- design partials (ui-design/src/build.py) ---------------- */
+  var SPEAKER = I('volume-2', 28, 2.2);
+  function appbar() {
+    var gp = S.meta && S.meta.gp ? S.meta.gp : { name: { en: 'Kondapur' } };
+    return '<header class="v-appbar"><div class="v-appbar__brand"><img src="/img/icon.svg" alt="" width="44" height="44">' +
+      '<div class="v-appbar__gp"><b style="font-family:' + fontOf(L()) + '">' + esc(t('gp')) + '</b><span>' + esc(gp.name.en) + ' Gram Panchayat</span></div></div>' +
+      replayBtn() + '</header>';
+  }
+  function back(title, helper) {
+    return '<header class="v-appbar"><button class="v-iconbtn v-iconbtn--back" data-act="back" aria-label="Back">' + I('arrow-left', 30, 2.4) + '</button>' +
+      '<div class="v-appbar__gp" style="flex:1"><b style="font-size:22px;font-weight:700;font-family:' + fontOf(L()) + '">' + esc(title) + '</b><span>' + esc(helper) + '</span></div>' + replayBtn() + '</header>';
+  }
+  function replayBtn() {
+    return '<button class="v-iconbtn v-replay' + (A.state().speaking ? ' v-replay--speaking' : '') + '" data-act="replay" aria-label="Hear again">' + SPEAKER + '</button><div class="v-speakbar" aria-hidden="true"><i></i></div>';
+  }
+  function trail(step) {
+    var icons = ['globe', 'hand', 'map-pin', 'mic'];
+    return '<div class="v-trail" aria-label="Step ' + (step + 1) + ' of 4">' + icons.map(function (ic, i) {
+      var cls = i < step ? ' v-trail__step--done' : i === step ? ' v-trail__step--now' : '';
+      var s = '<span class="v-trail__step' + cls + '">' + (i < step ? I('check', 18, 3) : I(ic, 20, 2.2)) + '</span>';
+      if (i < 3) s += '<span class="v-trail__line' + (i < step ? ' v-trail__line--done' : '') + '"></span>';
+      return s;
+    }).join('') + '</div>';
+  }
+  function title(k, opts) {
+    opts = opts || {};
+    return '<div class="v-title" style="' + (opts.style || '') + '"><h1 style="font-family:' + fontOf(L()) + (opts.size ? ';font-size:' + opts.size + 'px' : '') + '">' +
+      esc(opts.text || t(k)) + '</h1><p>' + esc(opts.helper || h(k)) + '</p></div>';
+  }
+  function btn(act, cls, icon, label, extra) {
+    return '<button class="v-btn ' + cls + '" data-act="' + act + '"' + (extra || '') + '>' + (icon ? '<span class="v-btn__ic">' + icon + '</span>' : '') +
+      '<span style="font-family:' + fontOf(L()) + '">' + esc(label) + '</span></button>';
+  }
+  function ico(tone, icon, size, stroke) { return '<span class="ico ico--' + tone + '">' + I(icon, size, stroke) + '</span>'; }
+  function otherIco(size) { return '<span class="ico" style="background:var(--cream-200);color:var(--ink-700)">' + I('more-horizontal', size || 26, 2.4) + '</span>'; }
+  function sayhint(k) {
+    return '<div class="v-sayhint" data-act="listen" role="button" tabindex="0"><span class="v-sayhint__mic">' + I('mic', 16, 2.4) + '</span><span style="font-family:' + fontOf(L()) + '">' + esc(t(k)) + '</span></div>';
+  }
+  function bars(levels, n, lo, hi, played) {
+    var out = '';
+    for (var i = 0; i < n; i++) {
+      var v = levels && levels.length ? levels[Math.floor(i * levels.length / n)] : 0.35 + 0.6 * Math.abs(Math.sin(i * 1.7 + n));
+      out += '<i' + (i < (played || 0) ? ' class="p"' : '') + ' style="height:' + Math.round(lo + (hi - lo) * Math.max(0.12, Math.min(1, v))) + 'px"></i>';
+    }
+    return out;
+  }
+  function wave(seed, n, lo, hi) {
+    var x = seed, out = [];
+    for (var k = 0; k < n; k++) {
+      x = (x * 9301 + 49297) % 233280;
+      out.push((0.55 + 0.45 * Math.abs(Math.sin(k / n * 7.2 + x / 233280))) * (0.45 + 0.55 * x / 233280));
+    }
+    return bars(out, n, lo, hi);
+  }
+  function homeInd() { return '<div class="v-home-ind"></div>'; }
+  function topicChip(topic) {
+    var tp = C.TOPICS[topic] || C.TOPICS.other;
+    return '<span class="v-chip" style="background:var(--t-' + tp.tone + '-bg,var(--cream-200));color:var(--t-' + tp.tone + ',var(--ink-700))">' + I(tp.icon, 18, 2.4) +
+      '<span style="color:var(--ink-900);font-family:' + fontOf(L()) + '">' + esc(tp[L()]) + '</span></span>';
+  }
+  function wardChip(n, sm) { return '<span class="v-chip' + (sm ? ' v-chip--sm' : '') + '">' + I('map-pin', sm ? 15 : 18, 2.4) + esc(t('ward_n', { n: n })) + '</span>'; }
+  function footer1(act, icon, label) { return '<div class="v-footer">' + btn(act, 'v-btn--xl v-btn--primary', icon, label) + '</div>'; }
+  function okFooter(disabled) {
+    return '<div class="v-footer"><button class="v-btn v-btn--xl v-btn--primary" data-act="ok"' + (disabled ? ' disabled' : '') + '><span style="font-family:' + fontOf(L()) + '">' + esc(t('ok')) +
+      '</span><span class="v-btn__ic">' + I('arrow-right', 24, 2.6) + '</span></button></div>';
+  }
+  function pictureButtons(big) {
+    return C.PICTURES.map(function (p) {
+      var o = C.OBJECTS[p.object], tp = C.TOPICS[o.topic];
+      var icon = p.object === 'other' ? otherIco(26) : ico(tp.tone, o.icon, big && p.object === 'handpump' ? 28 : 26, p.object === 'handpump' ? 2 : 2.2);
+      return '<button class="pic" data-act="pic" data-o="' + p.object + '">' + icon + '<b style="font-family:' + fontOf(L()) + '">' + esc(p[L()]) + '</b></button>';
+    }).join('');
+  }

@@ -57,7 +57,7 @@ function hostedLlm() {
 // Local, free LLM via Ollama's OpenAI-compatible API. Reachability is probed
 // in the background and cached, so a missing Ollama never slows a request.
 const ollama = { up: false, checkedAt: 0, models: [] };
-const ollamaBase = () => (process.env.OLLAMA_BASE_URL || '').replace(/\/+$/, '');
+const ollamaBase = () => (process.env.OLLAMA_URL || process.env.OLLAMA_BASE_URL || '').replace(/\/+$/, '');
 
 async function probeOllama(force = false) {
   const base = ollamaBase();
@@ -94,6 +94,17 @@ function llmConfig() {
 }
 
 const sarvamKey = () => envKey('SARVAM_API_KEY');
+// When Sarvam answers 402 (no credits) or 401/403, stop calling it for a while
+// so villagers never wait on a provider that cannot answer.
+const sarvamHealth = { blockedUntil: 0, reason: null };
+function sarvamUsable() { return Boolean(sarvamKey()) && Date.now() >= sarvamHealth.blockedUntil; }
+function noteSarvamError(e) {
+  const m = String(e && e.message);
+  if (/HTTP (401|402|403)|quota|credit/i.test(m)) {
+    sarvamHealth.blockedUntil = Date.now() + 10 * 60000;
+    sarvamHealth.reason = /402|quota|credit/i.test(m) ? 'no_credits' : 'unauthorised';
+  }
+}
 
 function status() {
   const llm = llmConfig();
@@ -101,7 +112,8 @@ function status() {
     llm: llm ? `${llm.name}:${llm.model}` : null,
     provider: llm ? llm.name : 'keywords',
     ollama: ollamaBase() ? { url: ollamaBase(), up: ollama.up, models: ollama.models.slice(0, 5) } : null,
-    sarvam: Boolean(sarvamKey()),
+    sarvam: sarvamUsable(),
+    sarvamState: !sarvamKey() ? 'no_key' : sarvamUsable() ? 'ok' : sarvamHealth.reason,
     notes: [
       llm ? null : 'No LLM key and no local Ollama — using built-in keyword classifier',
       sarvamKey() ? null : 'SARVAM_API_KEY not set — using browser speech + built-in phrase packs',
@@ -127,11 +139,11 @@ async function fetchWithTimeout(url, options, timeoutMs = TIMEOUT_MS) {
 const LLM_SYSTEM = `You help an Indian gram panchayat sort villagers' spoken requests.
 Return ONLY JSON with keys:
  "translation": faithful English translation of the request,
- "topic": one of water|roads|pension|ration|health|other,
- "object": one of handpump|tank|water|road|drain|streetlight|pension|ration|clinic|other,
- "ward": integer ward number if mentioned, else null,
- "urgency": low|medium|high (high = health/safety risk, no drinking water, or no income for elderly),
- "summary": one short English line (max 12 words) a sarpanch can read at a glance.`;
+ "object": one of handpump|water|streetlight|electricity|drain|garbage|road|pension|ration|clinic|anganwadi|school|mgnrega|housing|other,
+ "ward": integer ward number if the speaker says one, else null,
+ "urgency": low|medium|high (high = health or safety risk, no drinking water, or no income for elderly),
+ "summary": one short English line (max 12 words) a sarpanch can read at a glance,
+ "confidence": number 0..1 for the object.`;
 
 /** Ask the LLM to classify. Returns null if no key is configured. */
 async function llmClassify(transcript, { lang, ward, translation } = {}) {
@@ -176,9 +188,10 @@ function parseLlmJson(content) {
 
 const SARVAM_LANG = { hi: 'hi-IN', te: 'te-IN', ta: 'ta-IN', mr: 'mr-IN', bn: 'bn-IN', en: 'en-IN' };
 
-async function sarvamTranslate(text, from, to) {
+async function sarvamTranslateRaw(text, from, to) {
   if (!sarvamKey()) return null;
   if (from === to) return text;
+  if (from === 'auto') from = null;
   const res = await fetchWithTimeout(`${SARVAM_BASE}/translate`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'api-subscription-key': sarvamKey() },
@@ -197,7 +210,7 @@ async function sarvamTranslate(text, from, to) {
  * or throws KeyNotSetError. MP3 by default: ~10x smaller than WAV on slow village networks.
  */
 const TTS_CODEC = process.env.SARVAM_TTS_CODEC === 'wav' ? 'wav' : 'mp3';
-async function sarvamSpeak(text, lang) {
+async function sarvamSpeakRaw(text, lang) {
   if (!sarvamKey()) throw new KeyNotSetError('SARVAM_API_KEY');
   const res = await fetchWithTimeout(`${SARVAM_BASE}/text-to-speech`, {
     method: 'POST',
@@ -221,7 +234,7 @@ async function sarvamSpeak(text, lang) {
 }
 
 /** Speech-to-text for a recorded clip. Returns transcript, or throws KeyNotSetError. */
-async function sarvamTranscribe(audioBuffer, mime, lang) {
+async function sarvamTranscribeRaw(audioBuffer, mime, lang) {
   if (!sarvamKey()) throw new KeyNotSetError('SARVAM_API_KEY');
   const form = new FormData();
   const type = String(mime || 'audio/webm').split(';')[0];
@@ -239,4 +252,18 @@ async function sarvamTranscribe(audioBuffer, mime, lang) {
   return json.transcript || '';
 }
 
-module.exports = { status, probeOllama, parseLlmJson, llmConfig, FREE_OPENROUTER_MODEL, llmClassify, sarvamTranslate, sarvamSpeak, sarvamTranscribe, KeyNotSetError };
+async function guarded(fn, args) {
+  if (!sarvamUsable()) throw new KeyNotSetError('SARVAM_API_KEY');
+  try { return await fn(...args); } catch (e) { noteSarvamError(e); throw e; }
+}
+const sarvamTranslate = (...a) => (sarvamUsable() ? guarded(sarvamTranslateRaw, a).catch(() => null) : Promise.resolve(null));
+const sarvamSpeak = (...a) => guarded(sarvamSpeakRaw, a);
+const sarvamTranscribe = (...a) => guarded(sarvamTranscribeRaw, a);
+
+/** Cheap probe (2 characters) so /api/health knows whether Sarvam can answer right now. */
+async function probeSarvam() {
+  if (!sarvamKey()) return 'no_key';
+  try { await sarvamTranslateRaw('ok', 'en', 'hi'); sarvamHealth.blockedUntil = 0; sarvamHealth.reason = null; return 'ok'; } catch (e) { noteSarvamError(e); return sarvamHealth.reason || 'error'; }
+}
+
+module.exports = { sarvamUsable, probeSarvam, status, probeOllama, parseLlmJson, llmConfig, FREE_OPENROUTER_MODEL, llmClassify, sarvamTranslate, sarvamSpeak, sarvamTranscribe, KeyNotSetError };

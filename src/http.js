@@ -13,7 +13,7 @@ const MIME = {
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
   '.webmanifest': 'application/manifest+json', '.webm': 'audio/webm', '.ogg': 'audio/ogg',
-  '.m4a': 'audio/mp4', '.wav': 'audio/wav',
+  '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.csv': 'text/csv; charset=utf-8',
 };
 const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.svg', '.webmanifest']);
 
@@ -30,6 +30,7 @@ class Router {
 
   get(p, h) { this.add('GET', p, h); }
   post(p, h) { this.add('POST', p, h); }
+  del(p, h) { this.add('DELETE', p, h); }
 
   match(method, pathname) {
     for (const r of this.routes) {
@@ -71,23 +72,40 @@ function readJson(req, limit = 4 * 1024 * 1024) {
   });
 }
 
-/** Serve a file from `root`, guarding against path traversal. */
-function serveStatic(req, res, root, pathname, { maxAge = 300 } = {}) {
-  const safe = path.normalize(decodeURIComponent(pathname)).replace(/^(\.\.[/\\])+/, '');
+/** Serve a file from `root`, guarding against path traversal. Supports Range for audio. */
+function serveStatic(req, res, root, pathname, { maxAge = 300, headers: extra = {} } = {}) {
+  let safe;
+  try { safe = path.normalize(decodeURIComponent(pathname)).replace(/^(\.\.[/\\])+/, ''); } catch { return false; }
   let file = path.join(root, safe);
   if (!file.startsWith(root)) return false;
   if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
   if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return false;
+  const stat = fs.statSync(file);
   const ext = path.extname(file).toLowerCase();
-  const headers = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': `public, max-age=${maxAge}` };
+  const etag = `W/"${stat.size.toString(36)}-${Math.floor(stat.mtimeMs).toString(36)}"`;
+  const headers = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': `public, max-age=${maxAge}`, ETag: etag, 'X-Content-Type-Options': 'nosniff', ...extra };
+  if (req.headers['if-none-match'] === etag) { res.writeHead(304, headers); res.end(); return true; }
   const accepts = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
   if (COMPRESSIBLE.has(ext) && accepts) {
     res.writeHead(200, { ...headers, 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' });
+    if (req.method === 'HEAD') return res.end(), true;
     fs.createReadStream(file).pipe(zlib.createGzip()).pipe(res);
-  } else {
-    res.writeHead(200, headers);
-    fs.createReadStream(file).pipe(res);
+    return true;
   }
+  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+  if (range && !COMPRESSIBLE.has(ext)) {
+    let start = range[1] === '' ? stat.size - Number(range[2]) : Number(range[1]);
+    let end = range[1] !== '' && range[2] !== '' ? Number(range[2]) : stat.size - 1;
+    start = Math.max(0, start); end = Math.min(end, stat.size - 1);
+    if (start > end) { res.writeHead(416, { 'Content-Range': `bytes */${stat.size}` }); res.end(); return true; }
+    res.writeHead(206, { ...headers, 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${start}-${end}/${stat.size}`, 'Content-Length': end - start + 1 });
+    if (req.method === 'HEAD') return res.end(), true;
+    fs.createReadStream(file, { start, end }).pipe(res);
+    return true;
+  }
+  res.writeHead(200, { ...headers, 'Accept-Ranges': 'bytes', 'Content-Length': stat.size });
+  if (req.method === 'HEAD') return res.end(), true;
+  fs.createReadStream(file).pipe(res);
   return true;
 }
 

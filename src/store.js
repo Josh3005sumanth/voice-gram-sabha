@@ -1,64 +1,56 @@
 'use strict';
 /*
- * Tiny JSON-file database. No native modules, so `docker compose up`
- * never fails on a compiler. Writes are atomic (temp file + rename) and
- * batched so bursts of votes don't hammer slow disks.
+ * JSON-file database: no native modules, so `docker compose up` never needs
+ * a compiler or the network. Writes are atomic (temp file + rename) and
+ * batched. `rev` increases on every change so dashboards can live-poll.
  */
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
-const EMPTY = () => ({ users: [], requests: [], groups: [], agenda: [], votes: [], updates: [], seq: {} });
+const TABLES = ['villagers', 'consents', 'requests', 'groups', 'votes', 'updates', 'deliveries', 'audit', 'events'];
+const EMPTY = () => ({ gp: null, counters: { declines: 0 }, seq: {}, rev: 1, ...Object.fromEntries(TABLES.map((t) => [t, []])) });
 
 class Store {
   constructor(dir) {
     this.dir = dir;
     this.file = path.join(dir, 'db.json');
-    this.audioDir = path.join(dir, 'audio');
-    fs.mkdirSync(this.audioDir, { recursive: true });
+    this.mediaDir = path.join(dir, 'media');
+    fs.mkdirSync(this.mediaDir, { recursive: true });
     this.data = EMPTY();
-    this.loaded = false;
     this._timer = null;
     if (fs.existsSync(this.file)) {
       try {
         this.data = { ...EMPTY(), ...JSON.parse(fs.readFileSync(this.file, 'utf8')) };
-        this.loaded = true;
       } catch (err) {
         console.warn(`[store] could not read ${this.file}, starting fresh:`, err.message);
       }
     }
   }
 
-  get isEmpty() {
-    return this.data.requests.length === 0;
-  }
+  get isEmpty() { return !this.data.gp || this.data.requests.length === 0; }
 
   reset() {
     this.data = EMPTY();
-    for (const f of fs.readdirSync(this.audioDir)) fs.unlinkSync(path.join(this.audioDir, f));
+    for (const f of fs.readdirSync(this.mediaDir)) fs.rmSync(path.join(this.mediaDir, f), { force: true, recursive: true });
   }
 
-  nextId(prefix) {
+  id(prefix) {
     this.data.seq[prefix] = (this.data.seq[prefix] || 0) + 1;
     return `${prefix}${this.data.seq[prefix]}`;
   }
 
-  insert(table, row) {
-    this.data[table].push(row);
-    this.save();
-    return row;
-  }
+  insert(table, row) { this.data[table].push(row); this.touch(); return row; }
+  get(table, id) { return this.data[table].find((r) => r.id === id); }
+  find(table, pred) { return this.data[table].find(pred); }
+  filter(table, pred) { return this.data[table].filter(pred); }
+  remove(table, pred) { this.data[table] = this.data[table].filter((r) => !pred(r)); this.touch(); }
 
-  find(table, pred) {
-    return this.data[table].find(pred);
-  }
-
-  filter(table, pred) {
-    return this.data[table].filter(pred);
-  }
-
-  save() {
+  /** Mark data changed: bump the live revision and schedule a save. */
+  touch() {
+    this.data.rev += 1;
     if (this._timer) return;
-    this._timer = setTimeout(() => this.flush(), 150);
+    this._timer = setTimeout(() => this.flush(), 120);
   }
 
   flush() {
@@ -69,17 +61,29 @@ class Store {
     fs.renameSync(tmp, this.file);
   }
 
-  /** Save a base64 data URL (from MediaRecorder) as a file; returns public URL. */
-  saveAudio(id, dataUrl) {
+  audit(actor, action, entity, entityId, detail) {
+    this.data.audit.push({ id: this.id('a'), actor, action, entity, entityId, detail: detail || null, ts: new Date().toISOString() });
+    if (this.data.audit.length > 5000) this.data.audit.splice(0, 1000);
+    this.touch();
+  }
+
+  /** Save a base64 data URL (MediaRecorder output) under media/. Returns metadata or null. */
+  saveAudio(name, dataUrl, maxBytes = 2 * 1024 * 1024) {
     const m = /^data:(audio\/[\w.+-]+)(?:;[^,]*)?;base64,(.+)$/.exec(dataUrl || '');
     if (!m) return null;
-    const ext = m[1].includes('ogg') ? 'ogg' : m[1].includes('mp4') || m[1].includes('aac') ? 'm4a' : m[1].includes('wav') ? 'wav' : 'webm';
     const buf = Buffer.from(m[2], 'base64');
-    if (buf.length > 3 * 1024 * 1024) return null;
-    const name = `${id}.${ext}`;
-    fs.writeFileSync(path.join(this.audioDir, name), buf);
-    return { url: `/audio/${name}`, buffer: buf, mime: m[1] };
+    if (!buf.length || buf.length > maxBytes) return null;
+    const mime = m[1];
+    const ext = mime.includes('ogg') ? 'ogg' : mime.includes('mp4') || mime.includes('aac') ? 'm4a' : mime.includes('wav') ? 'wav' : mime.includes('mpeg') ? 'mp3' : 'webm';
+    const file = `${name}.${ext}`;
+    fs.writeFileSync(path.join(this.mediaDir, file), buf);
+    return { url: `/media/${file}`, mime, bytes: buf.length, hash: crypto.createHash('sha256').update(buf).digest('hex').slice(0, 24), buffer: buf };
+  }
+
+  saveBuffer(file, buf) {
+    fs.writeFileSync(path.join(this.mediaDir, file), buf);
+    return `/media/${file}`;
   }
 }
 
-module.exports = { Store };
+module.exports = { Store, TABLES };

@@ -1,247 +1,163 @@
 'use strict';
-/* All JSON API routes for villagers (/api/*) and the sarpanch (/api/admin/*). */
+/*
+ * HTTP API v1 (docs/06 §8). JSON over HTTPS. Errors are
+ * { error: { code, message_key } } where message_key is a recorded prompt
+ * ID, so the villager app always has something to PLAY, never silence.
+ */
+const fs = require('fs');
+const path = require('path');
 const crypto = require('crypto');
-const ai = require('./ai');
-const I18N = require('../shared/i18n');
 const { send } = require('./http');
-const { processRequest, upsertUser, localiseUpdate } = require('./pipeline');
-const { rankGroups, voteCounts, dailyCounts } = require('./grouping');
-const { seed, WARDS } = require('./seed');
-const { TOPICS, classifyLocal } = require('./classify');
-const { impactMetrics } = require('./metrics');
+const ai = require('./ai');
+const catalog = require('../shared/catalog');
+const { createTts } = require('./tts');
+const { version, build } = require('./version');
 
-const ADMIN_PIN = process.env.ADMIN_PIN || '1234';
+const ROOT = path.join(__dirname, '..');
+const audioManifest = () => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'audio', 'manifest.json'), 'utf8')); } catch { return { langs: {} }; } };
 
-function pinOk(req, pin = req.headers['x-admin-pin']) {
-  const given = Buffer.from(String(pin || ''));
-  const want = Buffer.from(ADMIN_PIN);
-  return given.length === want.length && crypto.timingSafeEqual(given, want);
-}
+function register(router, { store, svc, reseed, startedAt }) {
+  const tts = createTts(store);
+  const sessions = new Map(); // official session token -> {role, name, exp}
+  const pinFails = new Map(); // ip -> {n, until}
+  const PIN = () => String(process.env.ADMIN_PIN || '1234');
+  const manifest = audioManifest();
 
-const cleanPhone = (p) => String(p || '').replace(/\D/g, '').slice(-10);
+  const bearer = (req) => (/^Bearer (.+)$/.exec(req.headers.authorization || '') || [])[1] || req.headers['x-token'] || null;
+  function villagerOf(req) {
+    const v = svc.villagerByToken(bearer(req));
+    if (!v) throw Object.assign(new Error('NO_SESSION'), { status: 401, code: 'NO_SESSION', messageKey: 'VP-04' });
+    return v;
+  }
+  function official(req, roles) {
+    const s = sessions.get(req.headers['x-session'] || bearer(req) || '');
+    if (!s || s.exp < Date.now()) throw Object.assign(new Error('LOGIN_REQUIRED'), { status: 401, code: 'LOGIN_REQUIRED' });
+    if (roles && !roles.includes(s.role)) throw Object.assign(new Error('FORBIDDEN'), { status: 403, code: 'FORBIDDEN' });
+    return s;
+  }
+  const actorOf = (s) => `${s.role}:${s.name}`;
 
-function agendaView(store, item, lang, phone) {
-  const group = store.find('groups', (g) => g.id === item.groupId);
-  if (!group) return null;
-  const mine = phone ? store.find('votes', (v) => v.agendaId === item.id && v.phone === phone) : null;
-  return {
-    id: item.id,
-    groupId: group.id,
-    ward: group.ward,
-    topic: group.topic,
-    object: group.object,
-    icon: (I18N.ITEMS[group.object] || I18N.ITEMS.other).icon,
-    title: group.title,
-    status: group.status,
-    prompt: I18N.prompt(lang, 'votePrompt', { item: I18N.itemLabel(group.object, lang), n: group.ward }),
-    promptEn: I18N.prompt('en', 'votePrompt', { item: I18N.itemLabel(group.object, 'en'), n: group.ward }),
-    myVote: mine ? mine.vote : null,
-    ...voteCounts(store, item.id),
-    createdAt: item.createdAt,
-  };
-}
-
-function register(router, store) {
-  // ---------- public / villager ----------
-  router.get('/api/health', (req, res) => send(res, 200, { ok: true, requests: store.data.requests.length }));
-
-  router.get('/api/config', (req, res) => send(res, 200, { wards: WARDS, topics: TOPICS, langs: I18N.LANGS, ai: ai.status() }));
-
-  // Non-sensitive headline numbers for the landing page.
-  router.get('/api/public-stats', (req, res) => {
-    const reqs = store.data.requests;
+  /* ---------- public ---------- */
+  router.get('/api/health', (req, res) => {
+    const s = ai.status();
+    const clips = Object.values(manifest.langs || {}).reduce((n, l) => n + Object.keys(l).length, 0);
     send(res, 200, {
-      voices: new Set(reqs.map((r) => r.phone)).size,
-      requests: reqs.length,
-      issues: store.data.groups.length,
-      wards: new Set(reqs.map((r) => r.ward)).size,
-      languages: new Set(reqs.map((r) => r.lang)).size,
+      ok: true, service: 'voice-gram-sabha', version, build, commit: (process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || 'local').slice(0, 7),
+      uptimeS: Math.round((Date.now() - startedAt) / 1000), rev: store.data.rev,
+      providers: { stt: s.sarvam ? 'sarvam:saaras:v4' : 'browser', tts: s.sarvam ? 'sarvam:bulbul:v3 (dynamic only)' : 'recorded phrases', llm: s.llm || 'keywords', sarvam: s.sarvamState },
+      audio: { version: manifest.version, clips, langs: Object.keys(manifest.langs || {}) },
+      data: { requests: store.data.requests.length, groups: store.data.groups.length, sample: Boolean(store.data.gp && store.data.gp.sample) },
     });
   });
 
-  router.post('/api/login', (req, res, { body }) => {
-    const phone = cleanPhone(body.phone);
-    if (phone.length < 10) return send(res, 400, { error: 'Enter a 10-digit phone number' });
-    const user = upsertUser(store, { phone, lang: body.lang, ward: body.ward, gender: body.gender, literate: body.literate });
-    send(res, 200, { user });
+  router.get('/api/meta', (req, res) => {
+    const gp = store.data.gp;
+    send(res, 200, { gp: { id: gp.id, name: gp.name, full: gp.full, district: gp.district, state: gp.state, wards: gp.wards, nextMeeting: gp.nextMeeting, sample: gp.sample, officials: gp.officials }, stt: ai.status().sarvam ? 'server' : 'browser' }, { 'Cache-Control': 'no-cache' });
   });
 
-  // Instant, offline topic guess for the villager's confirm card (no LLM call, no storage).
-  router.post('/api/preview', (req, res, { body }) => {
-    const text = String(body.transcript || '').slice(0, 500);
-    if (!text.trim()) return send(res, 422, { error: 'Empty transcript' });
-    const c = classifyLocal(text, { lang: body.lang, ward: Number(body.ward) || undefined });
-    send(res, 200, { object: c.object, topic: c.topic, urgency: c.urgency, ward: c.ward });
+  router.get('/api/prompts/:lang/manifest', (req, res, { params }) => {
+    const lang = catalog.LANGS.includes(params.lang) ? params.lang : null;
+    if (!lang) return send(res, 404, { error: { code: 'NO_LANG', message_key: 'GEN-01' } });
+    const clips = Object.fromEntries(Object.entries(manifest.langs[lang] || {}).map(([id, e]) => [id, { url: `/audio/${lang}/${id}.mp3`, d: e.d, h: e.h }]));
+    send(res, 200, { lang, version: manifest.version, clips }, { 'Cache-Control': 'public, max-age=300' });
   });
 
-  // Speech-to-text only (Sarvam), so the villager hears the read-back before anything is stored.
-  router.post('/api/transcribe', async (req, res, { body }) => {
-    const m = /^data:(audio\/[\w.+-]+)(?:;[^,]*)?;base64,(.+)$/.exec(body.audio || '');
-    if (!m) return send(res, 400, { error: 'audio data URL required' });
-    const buffer = Buffer.from(m[2], 'base64');
-    if (buffer.length > 3 * 1024 * 1024) return send(res, 413, { error: 'clip too long' });
-    try {
-      const transcript = await ai.sarvamTranscribe(buffer, m[1], body.lang);
-      send(res, transcript ? 200 : 422, transcript ? { transcript, engine: 'sarvam' } : { error: 'Nothing heard' });
-    } catch (err) {
-      send(res, err.code === 'KEY_NOT_SET' ? 501 : 502, { error: err.message, fallback: 'browser-speech' });
-    }
-  });
-
-  router.post('/api/requests', async (req, res, { body }) => {
-    const out = await processRequest(store, body);
-    send(res, 201, out);
-  });
-
-  router.get('/api/my-requests', (req, res, { query }) => {
-    const phone = cleanPhone(query.get('phone'));
-    const mine = store.filter('requests', (r) => r.phone === phone).slice(-10).reverse();
-    send(res, 200, { requests: mine.map(({ id, transcript, summary, topic, createdAt, groupId }) => ({ id, transcript, summary, topic, createdAt, groupId })) });
-  });
-
-  router.get('/api/agenda', (req, res, { query }) => {
-    const lang = query.get('lang') || 'en';
-    const phone = cleanPhone(query.get('phone'));
-    const items = store.data.agenda.map((a) => agendaView(store, a, lang, phone)).filter(Boolean);
-    send(res, 200, { items });
-  });
-
-  router.post('/api/votes', (req, res, { body }) => {
-    const phone = cleanPhone(body.phone);
-    const vote = body.vote === 'yes' || body.vote === 'no' ? body.vote : I18N.parseYesNo(body.transcript);
-    if (!phone || !vote) return send(res, 422, { error: 'Say yes or no', heard: body.transcript || '' });
-    const item = store.find('agenda', (a) => a.id === body.agendaId);
-    if (!item) return send(res, 404, { error: 'Agenda item not found' });
-    const existing = store.find('votes', (v) => v.agendaId === item.id && v.phone === phone);
-    if (existing) Object.assign(existing, { vote, via: body.transcript ? 'voice' : 'button', createdAt: new Date().toISOString() });
-    else store.insert('votes', { agendaId: item.id, phone, vote, via: body.transcript ? 'voice' : 'button', createdAt: new Date().toISOString() });
-    store.save();
-    send(res, 200, { vote, ...voteCounts(store, item.id) });
-  });
-
-  router.get('/api/updates', (req, res, { query }) => {
-    const lang = query.get('lang') || 'en';
-    const ward = Number(query.get('ward')) || null;
-    const items = store.data.updates
-      .slice().reverse()
-      // The villager's own ward (and panchayat-wide news) first, then other wards.
-      .sort((a, b) => Number(!ward || !b.ward || b.ward === ward) - Number(!ward || !a.ward || a.ward === ward))
-      .slice(0, 20)
-      .map((u) => ({
-        id: u.id, ward: u.ward, statusKey: u.statusKey, mine: !ward || !u.ward || u.ward === ward,
-        object: (store.find('groups', (g) => g.id === u.groupId) || {}).object || 'other',
-        icon: u.statusKey ? I18N.STATUS[u.statusKey].icon : '📢',
-        text: u.text[lang] || u.text.en,
-        lang: u.text[lang] && !(u.untranslated || []).includes(lang) ? lang : 'en',
-        createdAt: u.createdAt,
-      }));
-    send(res, 200, { items });
-  });
-
-  // Server-side TTS (Sarvam). Without a key the browser's speechSynthesis is used.
-  // Prompts repeat constantly ("Tap the mic…"), so cache audio in memory: faster replies, fewer API credits.
-  const ttsCache = new Map();
+  // Dynamic text only. 503 tells the client to use its recorded fallback.
   router.get('/api/tts', async (req, res, { query }) => {
+    const lang = catalog.LANGS.includes(query.get('lang')) ? query.get('lang') : 'te';
+    const file = await tts(lang, query.get('text'));
+    if (!file) return send(res, 503, { error: { code: 'TTS_UNAVAILABLE', message_key: 'GEN-01' } });
+    res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'public, max-age=86400', 'Content-Length': fs.statSync(file).size });
+    fs.createReadStream(file).pipe(res);
+  });
+
+  // Short STT for spoken yes/no answers. 503 = no server STT; use buttons or browser STT.
+  router.post('/api/stt', async (req, res, { body }) => {
+    if (!ai.status().sarvam) return send(res, 503, { error: { code: 'STT_UNAVAILABLE', message_key: 'VP-14' } });
+    const m = /^data:(audio\/[\w.+-]+)(?:;[^,]*)?;base64,(.+)$/.exec(body.audio || '');
+    if (!m) return send(res, 400, { error: { code: 'NO_AUDIO', message_key: 'VP-14' } });
     try {
-      const text = (query.get('text') || '').slice(0, 2400);
-      const lang = query.get('lang') || 'hi';
-      const key = `${lang}|${text}`;
-      let audio = ttsCache.get(key);
-      if (!audio) {
-        audio = await ai.sarvamSpeak(text, lang);
-        ttsCache.set(key, audio);
-        if (ttsCache.size > 300) ttsCache.delete(ttsCache.keys().next().value);
-      }
-      send(res, 200, audio, { 'Content-Type': audio.mime || 'audio/wav', 'Cache-Control': 'public, max-age=86400' });
-    } catch (err) {
-      send(res, err.code === 'KEY_NOT_SET' ? 501 : 502, { error: err.message, fallback: 'browser-speech' });
+      const text = await ai.sarvamTranscribe(Buffer.from(m[2], 'base64'), m[1], body.lang || 'te');
+      send(res, 200, { transcript: text, answer: catalog.matchAnswer(text) });
+    } catch (e) {
+      send(res, 503, { error: { code: 'STT_FAILED', message_key: 'VP-14' } });
     }
   });
 
-  // ---------- sarpanch / admin ----------
+  router.post('/api/events', (req, res, { body }) => {
+    const list = Array.isArray(body.events) ? body.events.slice(0, 20) : [body];
+    for (const e of list) if (e && e.type) svc.logEvent(e.type, e.props);
+    send(res, 200, { ok: true });
+  });
+
+  /* ---------- villager ---------- */
+  router.post('/api/auth/villager', (req, res, { body }) => send(res, 200, svc.registerVillager(body)));
+  router.get('/api/me', (req, res) => send(res, 200, { villager: svc.publicVillager(villagerOf(req)) }));
+  router.post('/api/consents', (req, res, { body }) => send(res, 200, svc.recordConsent(villagerOf(req), body)));
+  router.post('/api/consents/declined', (req, res) => send(res, 200, svc.declined()));
+  router.post('/api/requests', async (req, res, { body }) => send(res, 200, await svc.createDraft(villagerOf(req), body)));
+  router.post('/api/requests/:id/confirm', async (req, res, { params, body }) => send(res, 200, await svc.confirm(villagerOf(req), params.id, body)));
+  router.post('/api/requests/:id/topic', (req, res, { params, body }) => send(res, 200, svc.setPicture(villagerOf(req), params.id, body.object)));
+  router.post('/api/requests/:id/discard', (req, res, { params }) => send(res, 200, svc.discard(villagerOf(req), params.id)));
+  router.get('/api/me/requests', (req, res) => send(res, 200, { requests: svc.myRequests(villagerOf(req)) }));
+  router.post('/api/me/updates/:id/heard', (req, res, { params }) => send(res, 200, svc.markHeard(villagerOf(req), params.id)));
+  router.get('/api/votes/open', (req, res) => send(res, 200, { needs: svc.openNeeds(villagerOf(req)) }));
+  router.post('/api/votes', (req, res, { body }) => send(res, 200, svc.vote(villagerOf(req), body)));
+  router.del('/api/me', (req, res) => send(res, 200, svc.deleteMe(villagerOf(req))));
+
+  /* ---------- officials ---------- */
   router.post('/api/admin/login', (req, res, { body }) => {
-    const ok = pinOk(req, body.pin);
-    send(res, ok ? 200 : 401, ok ? { ok: true } : { error: 'Wrong PIN' });
-  });
-
-  const admin = (handler) => async (req, res, ctx) => (pinOk(req) ? handler(req, res, ctx) : send(res, 401, { error: 'Admin PIN required' }));
-
-  router.get('/api/admin/issues', admin((req, res, { query }) => {
-    send(res, 200, { issues: rankGroups(store, { ward: query.get('ward'), topic: query.get('topic') }) });
-  }));
-
-  router.get('/api/admin/stats', admin((req, res) => {
-    const reqs = store.data.requests;
-    const dayAgo = Date.now() - 864e5;
-    const byLang = {};
-    const byTopic = {};
-    const byWard = {};
-    for (const r of reqs) {
-      byLang[r.lang] = (byLang[r.lang] || 0) + 1;
-      byTopic[r.topic] = (byTopic[r.topic] || 0) + 1;
-      byWard[r.ward] = (byWard[r.ward] || 0) + 1;
+    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    const f = pinFails.get(ip) || { n: 0, until: 0 };
+    if (f.until > Date.now()) return send(res, 429, { error: { code: 'LOCKED', message: 'Too many wrong PINs. Try again in 15 minutes.' } });
+    const ok = typeof body.pin === 'string' && body.pin.length === PIN().length && crypto.timingSafeEqual(Buffer.from(body.pin), Buffer.from(PIN()));
+    if (!ok) {
+      f.n += 1;
+      if (f.n >= 5) { f.until = Date.now() + 15 * 60000; f.n = 0; }
+      pinFails.set(ip, f);
+      return send(res, 401, { error: { code: 'BAD_PIN', message: 'Wrong PIN', triesLeft: 5 - f.n } });
     }
-    send(res, 200, {
-      requests: reqs.length,
-      people: new Set(reqs.map((r) => r.phone)).size,
-      issues: store.data.groups.length,
-      last24h: reqs.filter((r) => new Date(r.createdAt).getTime() > dayAgo).length,
-      viaMissedCall: reqs.filter((r) => r.source === 'missed-call').length,
-      agenda: store.data.agenda.length,
-      votes: store.data.votes.length,
-      byLang,
-      byTopic,
-      byWard,
-      daily: {
-        requests: dailyCounts(reqs.map((r) => r.createdAt)),
-        votes: dailyCounts(store.data.votes.map((v) => v.createdAt)),
-        updates: dailyCounts(store.data.updates.map((u) => u.createdAt)),
-      },
-      resolved: store.data.groups.filter((g) => g.status === 'resolved').length,
-      ai: ai.status(),
-    });
-  }));
+    pinFails.delete(ip);
+    const role = body.role === 'secretary' ? 'secretary' : 'sarpanch';
+    const off = store.data.gp.officials.find((o) => o.role === role);
+    const token = crypto.randomBytes(24).toString('base64url');
+    sessions.set(token, { role, name: off.name, title: off.title, initials: off.initials, exp: Date.now() + 12 * 3600000 });
+    store.audit(`${role}:${off.name}`, 'login', 'official', role);
+    send(res, 200, { token, role, name: off.name, title: off.title, initials: off.initials, demoPin: PIN() === '1234' });
+  });
+  router.post('/api/admin/logout', (req, res) => { sessions.delete(req.headers['x-session'] || ''); send(res, 200, { ok: true }); });
+  router.get('/api/admin/rev', (req, res) => { official(req); send(res, 200, { rev: store.data.rev }); });
+  router.get('/api/admin/summary', (req, res) => { official(req); send(res, 200, svc.summary()); });
+  router.get('/api/admin/groups', (req, res, { query }) => {
+    official(req);
+    send(res, 200, { groups: svc.ranked({ ward: query.get('ward'), topic: query.get('topic'), status: query.get('status') || 'open', q: query.get('q') }), rev: store.data.rev });
+  });
+  router.get('/api/admin/groups/:id', (req, res, { params }) => { const s = official(req); send(res, 200, svc.groupDetail(params.id, s.role)); });
+  router.post('/api/admin/groups/:id/merge', (req, res, { params, body }) => { const s = official(req, ['secretary', 'sarpanch']); send(res, 200, svc.mergeGroups(params.id, body.intoId, actorOf(s))); });
+  router.get('/api/admin/agenda', (req, res) => { official(req); send(res, 200, svc.agenda()); });
+  router.post('/api/admin/agenda', (req, res, { body }) => { const s = official(req); send(res, 200, svc.addToAgenda(body.groupId, actorOf(s), body.meetingDate)); });
+  router.del('/api/admin/agenda/:id', (req, res, { params }) => { const s = official(req); send(res, 200, svc.removeFromAgenda(params.id, actorOf(s))); });
+  router.post('/api/admin/agenda/:id/decision', (req, res, { params, body }) => { const s = official(req, ['sarpanch', 'secretary']); send(res, 200, svc.decide(params.id, body, `Sarpanch ${s.role === 'sarpanch' ? s.name : 'Padma'}`)); });
+  router.post('/api/admin/updates/preview', (req, res, { body }) => { official(req); send(res, 200, svc.previewUpdate(body.groupId, body)); });
+  router.post('/api/admin/updates', (req, res, { body }) => { const s = official(req); send(res, 200, svc.publishUpdate(body.groupId, body, s.role === 'sarpanch' ? `Sarpanch ${s.name}` : `Secretary ${s.name}`)); });
+  router.get('/api/admin/review', (req, res, { query }) => { official(req); send(res, 200, svc.reviewQueue(query.get('tab') || 'needs')); });
+  router.post('/api/admin/requests/:id/recategorise', (req, res, { params, body }) => { const s = official(req); send(res, 200, svc.recategorise(params.id, body, actorOf(s))); });
+  router.post('/api/admin/requests/:id/merge', (req, res, { params, body }) => { const s = official(req); send(res, 200, svc.mergeRequest(params.id, body.groupId, actorOf(s))); });
+  router.post('/api/admin/requests/:id/split', (req, res, { params }) => { const s = official(req); send(res, 200, svc.splitRequest(params.id, actorOf(s))); });
+  router.post('/api/admin/requests/:id/:action', (req, res, { params }) => { const s = official(req); send(res, 200, svc.moderate(params.id, params.action, actorOf(s))); });
+  router.get('/api/admin/export/requests.csv', (req, res) => {
+    official(req);
+    send(res, 200, svc.exportCsv(), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="kondapur-requests.csv"' });
+  });
+  router.get('/api/admin/audit', (req, res) => { official(req, ['secretary']); send(res, 200, { audit: store.data.audit.slice(-100).reverse() }); });
 
-  router.get('/api/admin/impact', admin((req, res) => send(res, 200, impactMetrics(store))));
-
-  router.get('/api/admin/feed', admin((req, res) => {
-    const latest = store.data.requests.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 12);
-    send(res, 200, { requests: latest });
-  }));
-
-  router.post('/api/admin/agenda', admin((req, res, { body }) => {
-    const group = store.find('groups', (g) => g.id === body.groupId);
-    if (!group) return send(res, 404, { error: 'Issue not found' });
-    let item = store.find('agenda', (a) => a.groupId === group.id);
-    if (!item) item = store.insert('agenda', { id: store.nextId('a'), groupId: group.id, createdAt: new Date().toISOString() });
-    group.onAgenda = true;
-    store.save();
-    send(res, 201, { item: agendaView(store, item, 'en') });
-  }));
-
-  router.get('/api/admin/agenda', admin((req, res) => {
-    send(res, 200, { items: store.data.agenda.map((a) => agendaView(store, a, 'en')).filter(Boolean) });
-  }));
-
-  router.post('/api/admin/updates', admin(async (req, res, { body }) => {
-    const text = String(body.text || '').trim().slice(0, 300);
-    const statusKey = I18N.STATUS[body.statusKey] ? body.statusKey : null;
-    if (!statusKey && !text) return send(res, 400, { error: 'Pick a status or type a message' });
-    const group = body.groupId ? store.find('groups', (g) => g.id === body.groupId) : null;
-    const localised = await localiseUpdate({ statusKey, text, object: group?.object, ward: group?.ward });
-    if (statusKey === 'done' && group) group.status = 'resolved';
-    const update = store.insert('updates', {
-      id: store.nextId('u'), groupId: group?.id || null, ward: group?.ward || null, statusKey,
-      text: localised.text, untranslated: localised.untranslated, createdAt: new Date().toISOString(),
-    });
-    send(res, 201, { update, note: localised.untranslated.length ? 'SARVAM_API_KEY not set — free text will be spoken in English; pick a ready-made status for all languages' : null });
-  }));
-
-  router.get('/api/admin/updates', admin((req, res) => {
-    send(res, 200, { items: store.data.updates.slice().reverse() });
-  }));
-
-  router.post('/api/admin/reset', admin((req, res) => send(res, 200, seed(store))));
+  /* ---------- demo ---------- */
+  router.post('/api/demo/reset', (req, res) => {
+    if (process.env.DEMO_MODE === 'false') return send(res, 403, { error: { code: 'DEMO_OFF' } });
+    const r = reseed();
+    sessions.clear();
+    send(res, 200, { ok: true, ...r });
+  });
 }
 
 module.exports = { register };

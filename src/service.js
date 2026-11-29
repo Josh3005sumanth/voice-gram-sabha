@@ -1,0 +1,646 @@
+'use strict';
+/*
+ * Domain logic: villagers, consent, requests, groups, votes, agenda,
+ * decisions and spoken status updates. Routes stay thin; everything that
+ * changes data goes through here so the audit log and live revision stay right.
+ */
+const crypto = require('crypto');
+const catalog = require('../shared/catalog');
+const { breakdown, sortRanked, explain } = require('./ranking');
+const pipeline = require('./pipeline');
+const ai = require('./ai');
+
+const { OBJECTS, TOPICS, STATUS, STATUS_BY_KEY, DECISION_STATUS, LANGS } = catalog;
+const DAY = 86400000;
+const OPEN = ['open', 'on_agenda', 'inspect', 'deferred'];
+const DECIDED = ['approved', 'in_progress', 'rejected'];
+const VOTABLE = OPEN;
+const REVIEW_LOW = 0.65; // review-queue tab; the villager read-back uses the stricter 0.5
+const IST = 5.5 * 3600000;
+const istMidnight = (t = Date.now()) => Math.floor((t + IST) / DAY) * DAY - IST;
+const STATUS_FOR_TEMPLATE = { 'ST-01': null, 'ST-02': 'on_agenda', 'ST-03': 'approved', 'ST-04': 'inspect', 'ST-05': 'in_progress', 'ST-06': 'done', 'ST-07': 'deferred', 'ST-08': 'rejected' };
+
+const err = (status, code, messageKey = 'VP-32') => Object.assign(new Error(code), { status, code, messageKey });
+const nowIso = () => new Date().toISOString();
+
+/* ---------- phone privacy: salted hash for lookup, AES-GCM for follow-up ---------- */
+const SECRET = crypto.createHash('sha256').update(process.env.PHONE_SECRET || 'vgs-demo-only-secret-change-me').digest();
+const phoneHash = (p) => crypto.createHmac('sha256', SECRET).update(String(p)).digest('hex').slice(0, 32);
+function encPhone(p) {
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', SECRET, iv);
+  const enc = Buffer.concat([c.update(String(p), 'utf8'), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), enc]).toString('base64');
+}
+function decPhone(s) {
+  try {
+    const b = Buffer.from(s, 'base64');
+    const d = crypto.createDecipheriv('aes-256-gcm', SECRET, b.subarray(0, 12));
+    d.setAuthTag(b.subarray(12, 28));
+    return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8');
+  } catch { return null; }
+}
+const maskPhone = (p) => (p && p.length >= 10 ? `${p.slice(0, 2)}•• ••• •${p.slice(-2)}` : '••••');
+const tokenHash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
+
+function createService(store) {
+  const D = () => store.data;
+
+  /* ---------------- helpers ---------------- */
+  const groupRequests = (g) => D().requests.filter((r) => r.groupId === g.id && r.status === 'confirmed');
+  const groupVotes = (g) => D().votes.filter((v) => v.groupId === g.id);
+  const why = (g, now = Date.now()) => breakdown(groupRequests(g), groupVotes(g), now);
+  const villager = (id) => store.get('villagers', id);
+
+  function groupView(g, now = Date.now()) {
+    const w = why(g, now);
+    const o = OBJECTS[g.object] || OBJECTS.other;
+    return {
+      id: g.id, ward: g.ward, topic: g.topic, object: g.object, icon: o.icon, tone: TOPICS[g.topic].tone,
+      title: g.title, status: g.status, onAgenda: Boolean(g.agenda), agenda: g.agenda || null,
+      decision: g.decision || null, createdAt: g.createdAt, firstAt: w.firstAt,
+      ageDays: w.firstAt ? Math.max(0, Math.floor((now - Date.parse(w.firstAt)) / DAY)) : 0,
+      why: { ...w, text: explain(w) }, languages: [...new Set(groupRequests(g).map((r) => r.lang))],
+      needsReview: groupRequests(g).some((r) => r.review && r.review.state === 'needs'),
+    };
+  }
+
+  function ranked({ ward, topic, status = 'open', q } = {}) {
+    const now = Date.now();
+    let groups = D().groups.filter((g) => !g.mergedInto && groupRequests(g).length);
+    if (status === 'open') groups = groups.filter((g) => OPEN.includes(g.status));
+    else if (status === 'on_agenda') groups = groups.filter((g) => g.agenda && OPEN.includes(g.status));
+    else if (status === 'decided') groups = groups.filter((g) => DECIDED.includes(g.status));
+    else if (status === 'done') groups = groups.filter((g) => g.status === 'done');
+    if (ward) groups = groups.filter((g) => g.ward === Number(ward));
+    if (topic) groups = groups.filter((g) => g.topic === topic);
+    let list = sortRanked(groups.map((g) => groupView(g, now)));
+    if (q) {
+      const s = String(q).toLowerCase();
+      list = list.filter((g) => [g.title.en, g.title.te, g.title.hi, `ward ${g.ward}`, `w${g.ward}`].join(' ').toLowerCase().includes(s)
+        || groupRequests(store.get('groups', g.id)).some((r) => String(r.number) === s.replace('#', '')));
+    }
+    list.forEach((g, i) => { g.rank = i + 1; });
+    return list;
+  }
+
+  /** Rank among all open groups (stable "#N" used across screens). */
+  function openRankOf(groupId) {
+    const r = ranked({ status: 'open' }).find((g) => g.id === groupId);
+    return r ? r.rank : null;
+  }
+
+  /* ---------------- villagers & consent ---------------- */
+  function registerVillager({ phone, lang, ward, channel = 'app' }) {
+    const digits = String(phone || '').replace(/\D/g, '').slice(-10);
+    if (digits.length !== 10) throw err(400, 'BAD_PHONE', 'VP-04');
+    const w = Number(ward);
+    if (!D().gp.wards.some((x) => x.n === w)) throw err(400, 'BAD_WARD', 'VP-04b');
+    const lg = LANGS.includes(lang) ? lang : 'te';
+    const h = phoneHash(digits);
+    let v = store.find('villagers', (x) => x.phoneHash === h && !x.deletedAt);
+    const token = crypto.randomBytes(24).toString('base64url');
+    if (!v) {
+      v = store.insert('villagers', { id: store.id('v'), phoneHash: h, phoneEnc: encPhone(digits), phoneMasked: maskPhone(digits), lang: lg, ward: w, channel, gender: null, age: null, literate: null, createdAt: nowIso(), tokens: [] });
+    }
+    v.lang = lg; v.ward = w;
+    v.tokens = [...(v.tokens || []).slice(-4), tokenHash(token)];
+    store.touch();
+    return { token, villager: publicVillager(v) };
+  }
+  const publicVillager = (v) => ({ id: v.id, lang: v.lang, ward: v.ward, phone: v.phoneMasked, consent: hasConsent(v, 'intake'), shareVoice: hasConsent(v, 'voice_share') });
+  function villagerByToken(token) {
+    if (!token) return null;
+    const h = tokenHash(token);
+    return store.find('villagers', (v) => !v.deletedAt && (v.tokens || []).includes(h)) || null;
+  }
+  function hasConsent(v, purpose) {
+    const rows = D().consents.filter((c) => c.villagerId === v.id && c.purpose === purpose);
+    return rows.length ? rows[rows.length - 1].granted : false;
+  }
+  function recordConsent(v, { purpose = 'intake', granted, method = 'tap', promptVersion = 'VP-03@1.0', lang, channel = 'app' }) {
+    if (!['intake', 'voice_share', 'outbound_calls', 'inclusion_q'].includes(purpose)) throw err(400, 'BAD_PURPOSE');
+    const row = store.insert('consents', { id: store.id('c'), villagerId: v.id, purpose, granted: Boolean(granted), method, promptVersion, lang: lang || v.lang, channel, ts: nowIso() });
+    return row;
+  }
+  function declined() { D().counters.declines += 1; store.touch(); return { declines: D().counters.declines }; }
+
+  /* ---------------- requests ---------------- */
+  async function createDraft(v, body) {
+    if (!hasConsent(v, 'intake')) throw err(403, 'NO_CONSENT', 'VP-03');
+    const key = String(body.idempotencyKey || '').slice(0, 80);
+    if (key) {
+      const prev = store.find('requests', (r) => r.idempotencyKey === key && r.villagerId === v.id);
+      if (prev) return requestView(prev, v.lang);
+    }
+    // Rate limit (F17): at most 12 requests per villager per hour.
+    const hourAgo = Date.now() - 3600000;
+    if (D().requests.filter((r) => r.villagerId === v.id && Date.parse(r.createdAt) > hourAgo).length >= 12) throw err(429, 'RATE_LIMITED');
+    const id = store.id('r');
+    const audio = body.audio ? store.saveAudio(id, body.audio) : null;
+    if (audio) {
+      const dup = store.find('requests', (r) => r.villagerId === v.id && r.audio && r.audio.hash === audio.hash && r.status !== 'discarded');
+      if (dup) return requestView(dup, v.lang);
+    }
+    const lang = LANGS.includes(body.lang) ? body.lang : v.lang;
+    const u = await pipeline.understand({ audio, lang, ward: v.ward, browserTranscript: body.transcript, topicPicture: body.topicPicture });
+    const req = {
+      id, number: null, villagerId: v.id, channel: body.channel === 'ivr' ? 'ivr' : 'app', lang,
+      audio: audio ? { url: audio.url, mime: audio.mime, bytes: audio.bytes, hash: audio.hash, duration: Number(body.durationS) || null } : null,
+      shareVoice: hasConsent(v, 'voice_share'), hidden: false,
+      ...u, groupId: null, status: 'draft', retries: Number(body.retries) || 0,
+      review: u.lowConfidence || !u.transcript ? { state: 'needs', reason: !u.transcript ? (audio ? 'no_transcript' : 'picture_only') : 'low_confidence' } : null,
+      idempotencyKey: key || null, createdAt: body.recordedAt && Date.parse(body.recordedAt) < Date.now() ? new Date(body.recordedAt).toISOString() : nowIso(), confirmedAt: null,
+    };
+    delete req.lowConfidence;
+    if (req.audio && !req.transcript && !body.topicPicture) req.summary = `Voice note, Ward ${req.ward} (listen)`;
+    store.insert('requests', req);
+    if (body.autoConfirm) await confirm(v, req.id, {});
+    return requestView(req, v.lang);
+  }
+
+  function requestView(r, lang) {
+    const o = OBJECTS[r.object] || OBJECTS.other;
+    const low = r.confidence < pipeline.LOW_CONFIDENCE;
+    const g = r.groupId ? store.get('groups', r.groupId) : null;
+    const others = g ? Math.max(0, why(g).D - 1) : null;
+    return {
+      id: r.id, number: r.number, status: r.status, ward: r.ward, topic: r.topic, object: r.object, icon: o.icon,
+      tone: TOPICS[r.topic].tone, urgency: r.urgency, confidence: r.confidence, lowConfidence: low,
+      need: o.need, title: o.title, transcript: r.transcript, engines: r.engines, audio: r.audio ? { url: r.audio.url, duration: r.audio.duration } : null,
+      readback: catalog.clips.readback(r.object, r.ward, low),
+      sent: r.number ? catalog.clips.sent(r.number, others) : null, others, groupId: r.groupId,
+      createdAt: r.createdAt,
+    };
+  }
+
+  function ownDraft(v, id) {
+    const r = store.get('requests', id);
+    if (!r || r.villagerId !== v.id) throw err(404, 'NOT_FOUND');
+    return r;
+  }
+
+  function setPicture(v, id, object) {
+    const r = ownDraft(v, id);
+    if (!OBJECTS[object]) throw err(400, 'BAD_OBJECT');
+    r.object = object; r.topic = OBJECTS[object].topic; r.confidence = 1;
+    r.engines = { ...r.engines, classify: 'picture' };
+    if (!r.transcript) r.summary = `${OBJECTS[object].need.en} (picture), Ward ${r.ward}`;
+    if (r.urgency === 'low') r.urgency = 'medium';
+    store.touch();
+    return requestView(r, v.lang);
+  }
+
+  function attachToGroup(r) {
+    let g = pipeline.findGroup(D().groups, r);
+    if (!g) {
+      const o = OBJECTS[r.object] || OBJECTS.other;
+      const prior = D().groups.find((x) => x.ward === r.ward && x.object === r.object && ['done', 'rejected'].includes(x.status));
+      g = store.insert('groups', {
+        id: store.id('g'), ward: r.ward, topic: r.topic, object: r.object,
+        title: r.object === 'other' ? { en: r.summary.slice(0, 60), te: o.title.te, hi: o.title.hi } : { ...o.title },
+        summary: { en: r.translation || r.summary, local: r.transcript || '' , lang: r.lang }, summaryEn: r.translation || r.summary,
+        status: 'open', agenda: null, decision: null, history: [{ status: 'received', at: r.createdAt }],
+        linkedGroupId: prior ? prior.id : null, createdAt: r.createdAt,
+      });
+    }
+    r.groupId = g.id;
+    return g;
+  }
+
+  async function confirm(v, id, { topicPicture } = {}) {
+    const r = ownDraft(v, id);
+    if (topicPicture) setPicture(v, id, topicPicture);
+    if (r.status === 'discarded') throw err(409, 'DISCARDED');
+    if (r.status !== 'confirmed') {
+      r.status = 'confirmed';
+      r.confirmedAt = nowIso();
+      r.number = nextNumber();
+      attachToGroup(r);
+      store.audit(`villager:${v.id}`, 'request.confirm', 'request', r.id, { number: r.number, group: r.groupId });
+      store.touch();
+      // LLM refinement runs after the read-back and only updates the dashboard.
+      setImmediate(() => refine(r).catch(() => {}));
+    }
+    return requestView(r, v.lang);
+  }
+
+  function nextNumber() {
+    const used = new Set(D().requests.map((x) => x.number).filter(Boolean));
+    let n = (D().seq.num || 0) + 1;
+    while (used.has(n)) n++;
+    D().seq.num = n;
+    return n;
+  }
+
+  async function refine(r) {
+    if (!ai.llmConfig() && !process.env.OLLAMA_URL && !process.env.OLLAMA_BASE_URL) return;
+    const out = await pipeline.refineWithLlm(r);
+    if (!out) return;
+    r.engines = { ...r.engines, classify: `${r.engines.classify}+${out.engine}` };
+    if (out.translation && (!r.translation || r.translationSource === 'gist')) r.translation = out.translation;
+    if (out.summary) r.summary = out.summary;
+    if (out.object && out.object !== r.object && r.confidence < pipeline.LOW_CONFIDENCE && !String(r.engines.classify).startsWith('picture')) {
+      recategorise(r.id, { object: out.object }, 'llm');
+    }
+    store.touch();
+  }
+
+  function discard(v, id) {
+    const r = ownDraft(v, id);
+    if (r.status === 'draft') { r.status = 'discarded'; store.touch(); }
+    return { ok: true };
+  }
+
+  /* ---------------- villager views ---------------- */
+  function timelineFor(g, r) {
+    const steps = [];
+    const hist = g.history || [];
+    const at = (st) => { const h = [...hist].reverse().find((x) => x.status === st); return h ? h.at : null; };
+    steps.push({ key: 'received', st: 'ST-01', at: r.createdAt, state: 'done' });
+    const agendaAt = at('on_agenda') || (g.agenda && g.agenda.addedAt);
+    steps.push({ key: 'on_agenda', st: 'ST-02', at: agendaAt, state: agendaAt ? 'done' : 'next' });
+    const decisionKey = ['approved', 'inspect', 'deferred', 'rejected'].find((k) => at(k)) || (['in_progress', 'done'].some((k) => at(k)) ? 'approved' : null);
+    if (decisionKey) steps.push({ key: decisionKey, st: STATUS_BY_KEY[decisionKey], at: at(decisionKey), state: 'done' });
+    else steps.push({ key: 'approved', st: 'ST-03', at: null, state: 'next' });
+    if (decisionKey !== 'rejected') {
+      const wAt = at('in_progress');
+      const upd = latestUpdate(g);
+      steps.push({ key: 'in_progress', st: 'ST-05', at: wAt, plannedAt: !wAt && upd && upd.workDate ? upd.workDate : null, state: wAt ? 'done' : 'next' });
+      steps.push({ key: 'done', st: 'ST-06', at: at('done'), state: at('done') ? 'done' : 'next' });
+    }
+    const lastDone = steps.map((s) => s.state).lastIndexOf('done');
+    if (lastDone >= 0) steps[lastDone].state = 'now';
+    return steps;
+  }
+  const latestUpdate = (g) => D().updates.filter((u) => u.groupId === g.id).sort((a, b) => (a.ts < b.ts ? 1 : -1))[0] || null;
+
+  function updateView(u, lang, villagerId) {
+    const g = store.get('groups', u.groupId);
+    const st = STATUS[u.template];
+    const heard = villagerId ? D().deliveries.some((d) => d.updateId === u.id && d.villagerId === villagerId && d.heardAt) : false;
+    return {
+      id: u.id, template: u.template, statusKey: st.key, label: st.label, text: u.text[lang] || u.text.en,
+      note: u.note ? (u.noteLocal && u.noteLocal[lang]) || u.note : null,
+      clips: u.clips[lang] || u.clips.en, noteAudio: (u.noteAudio && u.noteAudio[lang]) || null,
+      author: u.author, ts: u.ts, heard, new: !heard, groupId: g.id, workDate: u.workDate || null,
+    };
+  }
+
+  function myRequests(v) {
+    const mine = D().requests.filter((r) => r.villagerId === v.id && r.status === 'confirmed').sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+    return mine.map((r) => {
+      const g = store.get('groups', r.groupId);
+      const ups = D().updates.filter((u) => u.groupId === g.id).sort((a, b) => (a.ts < b.ts ? 1 : -1)).map((u) => updateView(u, v.lang, v.id));
+      return { ...requestView(r, v.lang), groupTitle: g.title, groupStatus: g.status, timeline: timelineFor(g, r), updates: ups, people: why(g).D };
+    });
+  }
+
+  function openNeeds(v) {
+    const list = ranked({ status: 'open' }).slice(0, 8);
+    return list.map((g) => {
+      const mine = D().votes.filter((x) => x.groupId === g.id && x.villagerId === v.id).sort((a, b) => (a.ts < b.ts ? 1 : -1))[0];
+      const total = g.why.Y + g.why.N;
+      return { ...g, myVote: mine ? mine.value : null, votes: { yes: g.why.Y, no: g.why.N, total, yesPct: total ? Math.round((g.why.Y / total) * 100) : 0 },
+        question: catalog.clips.vote(g.object, g.ward), needClip: catalog.clips.need(g.object, g.ward) };
+    });
+  }
+
+  function vote(v, { groupId, value, transcript, channel = 'app' }) {
+    const g = store.get('groups', groupId);
+    if (!g || !VOTABLE.includes(g.status)) throw err(404, 'NOT_VOTABLE', 'VP-14');
+    let val = value;
+    if (!val && transcript) val = catalog.matchAnswer(transcript);
+    if (!['yes', 'no'].includes(val)) throw err(422, 'VOTE_UNCLEAR', 'VP-14');
+    // One vote per phone: a new vote replaces the old one.
+    store.remove('votes', (x) => x.groupId === groupId && x.villagerId === v.id);
+    store.insert('votes', { id: store.id('vt'), groupId, villagerId: v.id, value: val, channel, method: transcript ? 'voice' : 'tap', ts: nowIso() });
+    const w = why(g);
+    return { value: val, yes: w.Y, no: w.N, total: w.Y + w.N, yesPct: w.Y + w.N ? Math.round((w.Y / (w.Y + w.N)) * 100) : 0 };
+  }
+
+  function deleteMe(v) {
+    v.deletedAt = nowIso();
+    v.phoneEnc = null; v.phoneMasked = 'deleted'; v.tokens = []; v.gender = null; v.age = null; v.literate = null;
+    for (const r of D().requests.filter((x) => x.villagerId === v.id)) {
+      r.transcript = ''; r.shareVoice = false; r.hidden = true;
+      if (r.audio) { try { require('fs').rmSync(require('path').join(store.mediaDir, require('path').basename(r.audio.url)), { force: true }); } catch {} r.audio = null; }
+    }
+    store.audit(`villager:${v.id}`, 'villager.delete', 'villager', v.id);
+    return { ok: true, prompt: 'VP-33' };
+  }
+
+  /* ---------------- console ---------------- */
+  function audienceOf(g) {
+    const raisers = new Set(groupRequests(g).map((r) => r.villagerId));
+    const voters = new Set(groupVotes(g).map((x) => x.villagerId).filter((id) => !raisers.has(id)));
+    const all = [...raisers, ...voters].map(villager).filter((x) => x && !x.deletedAt);
+    const by = (f) => all.reduce((m, x) => { const k = f(x); m[k] = (m[k] || 0) + 1; return m; }, {});
+    return { total: all.length, raised: raisers.size, voted: voters.size, channel: by((x) => x.channel), lang: by((x) => x.lang), ids: all.map((x) => x.id) };
+  }
+
+  function groupDetail(id, role = 'sarpanch') {
+    const g = store.get('groups', id);
+    if (!g) throw err(404, 'NOT_FOUND');
+    const view = groupView(g);
+    view.rank = openRankOf(g.id);
+    view.openCount = ranked({ status: 'open' }).length;
+    const reqs = groupRequests(g).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+    const people = [...new Map(reqs.map((r) => [r.villagerId, villager(r.villagerId)])).values()].filter(Boolean);
+    const known = (f) => people.filter((p) => p[f] != null);
+    const share = (arr, pred) => (arr.length ? Math.round((arr.filter(pred).length / arr.length) * 100) : null);
+    const enough = people.length >= 5; // groups under 5 people: no breakdowns (privacy)
+    const clips = reqs.filter((r) => r.audio && r.shareVoice && !r.hidden).slice(0, 6).map((r) => {
+      const p = villager(r.villagerId) || {};
+      return { requestId: r.id, number: r.number, url: r.audio.url, duration: r.audio.duration, lang: r.lang, channel: r.channel, createdAt: r.createdAt,
+        transcript: r.transcript, translation: r.translationSource === 'gist' ? null : r.translation, who: enough ? { gender: p.gender, age: p.age } : null };
+    });
+    const conf = reqs.length ? Math.round((reqs.reduce((n, r) => n + (r.confidence || 0), 0) / reqs.length) * 100) : 0;
+    return {
+      ...view, summary: g.summary, confidence: conf, reviewed: reqs.some((r) => r.review && r.review.state === 'reviewed'),
+      clips, sampleOf: reqs.length, sharedCount: reqs.filter((r) => r.audio && r.shareVoice && !r.hidden).length,
+      who: enough ? {
+        people: people.length, women: share(known('gender'), (p) => p.gender === 'f'),
+        app: people.filter((p) => p.channel === 'app').length, ivr: people.filter((p) => p.channel === 'ivr').length,
+        aged60: share(known('age'), (p) => p.age >= 60),
+        langs: reqs.reduce((m, r) => { m[r.lang] = (m[r.lang] || 0) + 1; return m; }, {}),
+      } : { people: people.length, hidden: true },
+      wardCounts: reqs.reduce((m, r) => { m[r.ward] = (m[r.ward] || 0) + 1; return m; }, {}),
+      requests: reqs.map((r) => ({ id: r.id, number: r.number, lang: r.lang, channel: r.channel, createdAt: r.createdAt, summary: r.summary, confidence: r.confidence,
+        phone: role === 'secretary' ? (decPhone((villager(r.villagerId) || {}).phoneEnc || '') || 'deleted') : (villager(r.villagerId) || {}).phoneMasked })),
+      updates: D().updates.filter((u) => u.groupId === g.id).sort((a, b) => (a.ts < b.ts ? 1 : -1)).map((u) => updateView(u, 'en')),
+      audience: (({ ids, ...rest }) => rest)(audienceOf(g)),
+      history: g.history,
+    };
+  }
+
+  function addToAgenda(id, actor, meetingDate) {
+    const g = store.get('groups', id);
+    if (!g) throw err(404, 'NOT_FOUND');
+    if (!g.agenda) {
+      const order = D().groups.filter((x) => x.agenda && OPEN.includes(x.status)).length + 1;
+      g.agenda = { addedAt: nowIso(), meetingDate: meetingDate || D().gp.nextMeeting.date, order };
+      if (g.status === 'open') g.status = 'on_agenda';
+      g.history.push({ status: 'on_agenda', at: g.agenda.addedAt });
+      store.audit(actor, 'agenda.add', 'group', g.id);
+      // Everyone who raised it hears "It is on the Gram Sabha agenda" (ST-02).
+      publishUpdate(g.id, { template: 'ST-02' }, actor, { silentHistory: true });
+    }
+    return groupView(g);
+  }
+  function removeFromAgenda(id, actor) {
+    const g = store.get('groups', id);
+    if (!g) throw err(404, 'NOT_FOUND');
+    if (g.agenda) { g.agenda = null; if (g.status === 'on_agenda') g.status = 'open'; store.audit(actor, 'agenda.remove', 'group', g.id); }
+    return groupView(g);
+  }
+
+  function agenda() {
+    const items = D().groups.filter((g) => g.agenda && !g.mergedInto).map((g) => groupView(g));
+    items.sort((a, b) => (a.status === 'on_agenda' ? 0 : 1) - (b.status === 'on_agenda' ? 0 : 1) || b.why.score - a.why.score);
+    items.forEach((g, i) => { g.order = i + 1; });
+    return { meeting: D().gp.nextMeeting, items, decided: items.filter((g) => !OPEN.includes(g.status) || g.decision).length };
+  }
+
+  function decide(id, { decision, note }, actor) {
+    const g = store.get('groups', id);
+    if (!g) throw err(404, 'NOT_FOUND');
+    const template = DECISION_STATUS[decision];
+    if (!template) throw err(400, 'BAD_DECISION');
+    g.decision = { value: decision, note: note || '', at: nowIso(), by: actor };
+    store.audit(actor, 'decision', 'group', g.id, { decision });
+    const u = publishUpdate(g.id, { template, note }, actor);
+    return { group: groupView(g), update: u };
+  }
+
+  function updateTexts(g, template, workDate) {
+    const st = STATUS[template];
+    const o = OBJECTS[g.object] || OBJECTS.other;
+    const wd = workDate ? new Date(`${workDate}T12:00:00+05:30`).getDay() : null;
+    const text = {}; const clips = {};
+    for (const lang of LANGS) {
+      const frame = { en: `News from your panchayat about ${o.title.en}:`, hi: `${o.title.hi} के बारे में आपकी पंचायत से खबर:`, te: `${o.title.te} గురించి మీ పంచాయతీ నుండి సమాచారం:` }[lang];
+      const work = wd != null && ['ST-03', 'ST-05'].includes(template) ? ` ${catalog.promptScripts(lang)[`WS-${wd}`]}` : '';
+      text[lang] = `${frame} ${st[lang]}${work}`;
+      clips[lang] = catalog.clips.update(g.object, template, work ? wd : null);
+    }
+    return { text, clips, workDay: wd };
+  }
+
+  function previewUpdate(id, { template = 'ST-03', note = '', workDate = null }) {
+    const g = store.get('groups', id);
+    if (!g) throw err(404, 'NOT_FOUND');
+    const t = updateTexts(g, template, workDate);
+    return { ...t, note, audience: (({ ids, ...rest }) => rest)(audienceOf(g)), number: (groupRequests(g)[0] || {}).number || null };
+  }
+
+  function publishUpdate(id, { template, note = '', workDate = null }, actor, opts = {}) {
+    const g = store.get('groups', id);
+    if (!g) throw err(404, 'NOT_FOUND');
+    if (!STATUS[template]) throw err(400, 'BAD_TEMPLATE');
+    const t = updateTexts(g, template, workDate);
+    const u = store.insert('updates', {
+      id: store.id('u'), groupId: g.id, template, note: String(note || '').slice(0, 500), noteLocal: null, noteAudio: null,
+      text: t.text, clips: t.clips, workDate: workDate || null, author: actor, ts: nowIso(), audience: 0,
+    });
+    const newStatus = STATUS_FOR_TEMPLATE[template];
+    if (newStatus && g.status !== newStatus) {
+      g.status = newStatus;
+      if (!opts.silentHistory || newStatus !== 'on_agenda') g.history.push({ status: newStatus, at: u.ts, updateId: u.id });
+    }
+    const aud = audienceOf(g);
+    u.audience = aud.total;
+    for (const vid of aud.ids) {
+      const v = villager(vid);
+      store.insert('deliveries', { id: store.id('d'), updateId: u.id, villagerId: vid, channel: v.channel, lang: v.lang, state: v.channel === 'ivr' ? 'call_queued' : 'in_app', heardAt: null, ts: u.ts });
+    }
+    store.audit(actor, 'update.publish', 'group', g.id, { template, audience: aud.total });
+    if (u.note) setImmediate(() => voiceNote(u).catch((e) => console.warn('[update] note audio:', e.message)));
+    return { id: u.id, template, text: u.text, clips: u.clips, audience: aud.total, channel: aud.channel, lang: aud.lang };
+  }
+
+  /** Dynamic part of an update (the sarpanch's note): translated + synthesised when Sarvam is set. */
+  async function voiceNote(u) {
+    if (!ai.status().sarvam) return;
+    u.noteLocal = {}; u.noteAudio = {};
+    for (const lang of LANGS) {
+      try {
+        const text = (await ai.sarvamTranslate(u.note, 'auto', lang).catch(() => null)) || u.note;
+        u.noteLocal[lang] = text;
+        const buf = await ai.sarvamSpeak(text, lang);
+        u.noteAudio[lang] = store.saveBuffer(`${u.id}-note-${lang}.mp3`, buf);
+      } catch (e) { console.warn('[update] note', lang, e.message); }
+    }
+    store.touch();
+  }
+
+  function markHeard(v, updateId) {
+    const d = store.find('deliveries', (x) => x.updateId === updateId && x.villagerId === v.id);
+    if (d && !d.heardAt) { d.heardAt = nowIso(); store.touch(); }
+    return { ok: true };
+  }
+
+  /* ---------------- secretary ---------------- */
+  function reviewQueue(tab = 'needs') {
+    const today = new Date(istMidnight());
+    let list = D().requests.filter((r) => r.status === 'confirmed');
+    if (tab === 'needs') list = list.filter((r) => r.review && (r.review.state === 'needs' || r.review.state === 'flagged'));
+    else if (tab === 'low') list = list.filter((r) => r.confidence < REVIEW_LOW && (!r.review || r.review.state !== 'reviewed'));
+    else if (tab === 'flagged') list = list.filter((r) => r.review && r.review.state === 'flagged');
+    else if (tab === 'reviewed') list = list.filter((r) => r.review && r.review.state === 'reviewed' && Date.parse(r.review.at) >= today.getTime());
+    list.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+    const counts = {
+      needs: D().requests.filter((r) => r.status === 'confirmed' && r.review && ['needs', 'flagged'].includes(r.review.state)).length,
+      low: D().requests.filter((r) => r.status === 'confirmed' && r.confidence < REVIEW_LOW && (!r.review || r.review.state !== 'reviewed')).length,
+      flagged: D().requests.filter((r) => r.status === 'confirmed' && r.review && r.review.state === 'flagged').length,
+      reviewed: D().requests.filter((r) => r.review && r.review.state === 'reviewed' && Date.parse(r.review.at) >= today.getTime()).length,
+    };
+    return { counts, items: list.map(reviewItem) };
+  }
+
+  function reviewItem(r) {
+    const g = store.get('groups', r.groupId);
+    const sims = D().groups.filter((x) => !x.mergedInto && OPEN.includes(x.status) && x.id !== r.groupId && (x.topic === r.topic || x.ward === r.ward))
+      .map((x) => ({ x, s: (x.topic === r.topic ? 0.5 : 0) + (x.ward === r.ward ? 0.3 : 0) + (x.object === r.object ? 0.14 : 0) + 0.2 * pipeline.jaccard(x.summaryEn || x.title.en, r.translation || r.summary) }))
+      .sort((a, b) => b.s - a.s).slice(0, 2)
+      .map(({ x, s }) => ({ id: x.id, title: x.title, ward: x.ward, object: x.object, icon: (OBJECTS[x.object] || OBJECTS.other).icon, tone: TOPICS[x.topic].tone, people: why(x).D, similar: Math.min(99, Math.round(s * 100)) }));
+    return {
+      id: r.id, number: r.number, lang: r.lang, channel: r.channel, createdAt: r.createdAt, transcript: r.transcript, translation: r.translationSource === 'gist' ? null : r.translation,
+      summary: r.summary, confidence: r.confidence, candidates: r.candidates || [], object: r.object, topic: r.topic, ward: r.ward,
+      icon: (OBJECTS[r.object] || OBJECTS.other).icon, tone: TOPICS[r.topic].tone, review: r.review, hidden: r.hidden,
+      audio: r.audio ? { url: r.audio.url, duration: r.audio.duration } : null, group: g ? { id: g.id, title: g.title, people: why(g).D } : null, similar: sims,
+    };
+  }
+
+  function reviewed(r, actor, state = 'reviewed', reason) {
+    r.review = { state, reason: reason || (r.review && r.review.reason) || null, at: nowIso(), by: actor };
+  }
+
+  function recategorise(reqId, { object, ward }, actor) {
+    const r = store.get('requests', reqId);
+    if (!r) throw err(404, 'NOT_FOUND');
+    if (object && !OBJECTS[object]) throw err(400, 'BAD_OBJECT');
+    const before = { object: r.object, ward: r.ward, groupId: r.groupId };
+    if (object) { r.object = object; r.topic = OBJECTS[object].topic; }
+    if (ward) r.ward = Number(ward);
+    if (r.status === 'confirmed' && (r.object !== before.object || r.ward !== before.ward)) { r.groupId = null; attachToGroup(r); cleanupGroup(before.groupId); }
+    if (actor !== 'llm') reviewed(r, actor);
+    store.audit(actor, 'request.recategorise', 'request', r.id, { before, after: { object: r.object, ward: r.ward, groupId: r.groupId } });
+    return reviewItem(r);
+  }
+
+  function mergeRequest(reqId, groupId, actor) {
+    const r = store.get('requests', reqId);
+    const g = store.get('groups', groupId);
+    if (!r || !g) throw err(404, 'NOT_FOUND');
+    const before = r.groupId;
+    r.groupId = g.id; r.object = g.object; r.topic = g.topic; r.ward = g.ward;
+    reviewed(r, actor);
+    cleanupGroup(before);
+    store.audit(actor, 'request.merge', 'request', r.id, { from: before, into: g.id });
+    return reviewItem(r);
+  }
+
+  function splitRequest(reqId, actor) {
+    const r = store.get('requests', reqId);
+    if (!r) throw err(404, 'NOT_FOUND');
+    const before = r.groupId;
+    const o = OBJECTS[r.object] || OBJECTS.other;
+    const g = store.insert('groups', { id: store.id('g'), ward: r.ward, topic: r.topic, object: r.object, title: r.object === 'other' ? { en: r.summary.slice(0, 60), te: o.title.te, hi: o.title.hi } : { ...o.title },
+      summary: { en: r.translation || r.summary, local: r.transcript, lang: r.lang }, summaryEn: r.translation || r.summary, status: 'open', agenda: null, decision: null,
+      history: [{ status: 'received', at: r.createdAt }], linkedGroupId: before, createdAt: nowIso() });
+    r.groupId = g.id;
+    reviewed(r, actor);
+    cleanupGroup(before);
+    store.audit(actor, 'request.split', 'request', r.id, { from: before, into: g.id });
+    return reviewItem(r);
+  }
+
+  function mergeGroups(srcId, dstId, actor) {
+    const s = store.get('groups', srcId); const d = store.get('groups', dstId);
+    if (!s || !d || s.id === d.id) throw err(400, 'BAD_MERGE');
+    for (const r of D().requests.filter((x) => x.groupId === s.id)) { r.groupId = d.id; r.object = d.object; r.topic = d.topic; }
+    for (const v of D().votes.filter((x) => x.groupId === s.id)) {
+      if (D().votes.some((x) => x.groupId === d.id && x.villagerId === v.villagerId)) v.dropped = true; else v.groupId = d.id;
+    }
+    store.data.votes = D().votes.filter((v) => !v.dropped);
+    s.mergedInto = d.id;
+    store.audit(actor, 'group.merge', 'group', s.id, { into: d.id });
+    return groupView(d);
+  }
+
+  function cleanupGroup(id) {
+    const g = id && store.get('groups', id);
+    if (g && !groupRequests(g).length && !g.agenda) g.mergedInto = 'empty';
+  }
+
+  function moderate(reqId, action, actor) {
+    const r = store.get('requests', reqId);
+    if (!r) throw err(404, 'NOT_FOUND');
+    if (action === 'approve') reviewed(r, actor);
+    else if (action === 'flag') reviewed(r, actor, 'flagged', 'flagged_by_secretary');
+    else if (action === 'hide') { r.hidden = true; reviewed(r, actor, r.review ? r.review.state : 'reviewed'); }
+    else if (action === 'unhide') r.hidden = false;
+    else throw err(400, 'BAD_ACTION');
+    store.audit(actor, `request.${action}`, 'request', r.id);
+    return reviewItem(r);
+  }
+
+  /* ---------------- KPIs ---------------- */
+  function summary() {
+    const now = Date.now();
+    const t0 = istMidnight(now); const y0 = t0 - DAY;
+    const conf = D().requests.filter((r) => r.status === 'confirmed');
+    const today = conf.filter((r) => Date.parse(r.createdAt) >= t0);
+    const yesterday = conf.filter((r) => { const t = Date.parse(r.createdAt); return t >= y0 && t < t0; });
+    const since = now - 30 * DAY;
+    const ids = new Set([...conf.filter((r) => Date.parse(r.createdAt) >= since).map((r) => r.villagerId), ...D().votes.filter((v) => Date.parse(v.ts) >= since).map((v) => v.villagerId)]);
+    const people = [...ids].map(villager).filter((v) => v && !v.deletedAt);
+    const pct = (arr, pred) => (arr.length ? Math.round((arr.filter(pred).length / arr.length) * 100) : 0);
+    const wards = D().gp.wards.map((w) => ({ n: w.n, people: people.filter((p) => p.ward === w.n).length }));
+    const ag = agenda();
+    const open = ranked({ status: 'open' });
+    return {
+      gp: D().gp, rev: D().rev,
+      newToday: today.length, deltaYesterday: today.length - yesterday.length, ivrToday: today.filter((r) => r.channel === 'ivr').length,
+      peopleHeard: people.length, wardsCovered: wards.filter((w) => w.people > 0).length,
+      women: pct(people.filter((p) => p.gender), (p) => p.gender === 'f'),
+      inclusion: { women: pct(people.filter((p) => p.gender), (p) => p.gender === 'f'), cantRead: pct(people.filter((p) => p.literate != null), (p) => p.literate === false), aged60: pct(people.filter((p) => p.age), (p) => p.age >= 60), ivr: pct(people, (p) => p.channel === 'ivr') },
+      wards, onAgenda: ag.items.filter((g) => g.status === 'on_agenda').length, votesOpen: ag.items.filter((g) => VOTABLE.includes(g.status)).length,
+      openGroups: open.length, openPeople: new Set(open.flatMap((g) => groupRequests(store.get('groups', g.id)).map((r) => r.villagerId))).size,
+      review: reviewQueue('needs').counts, declines: D().counters.declines,
+    };
+  }
+
+  function exportCsv() {
+    const esc = (s) => `"${String(s == null ? '' : s).replace(/"/g, '""')}"`;
+    const rows = [['request_no', 'date', 'ward', 'topic', 'object', 'urgency', 'group', 'group_status', 'language', 'channel', 'transcript', 'translation', 'confidence', 'stt_engine']];
+    for (const r of D().requests.filter((x) => x.status === 'confirmed').sort((a, b) => a.number - b.number)) {
+      const g = store.get('groups', r.groupId) || { title: { en: '' }, status: '' };
+      rows.push([r.number, r.createdAt.slice(0, 10), r.ward, r.topic, r.object, r.urgency, g.title.en, g.status, r.lang, r.channel, r.hidden ? '[hidden]' : r.transcript, r.translation, r.confidence, r.engines && r.engines.stt]);
+    }
+    return rows.map((row) => row.map(esc).join(',')).join('\n');
+  }
+
+  function safeProps(p) {
+    if (!p || typeof p !== 'object') return null;
+    const out = {};
+    for (const [k, v] of Object.entries(p).slice(0, 12)) if (['string', 'number', 'boolean'].includes(typeof v)) out[String(k).slice(0, 30)] = typeof v === 'string' ? v.slice(0, 120) : v;
+    return out;
+  }
+  function logEvent(type, props) {
+    store.data.events.push({ type: String(type).slice(0, 40), props: safeProps(props), ts: nowIso() });
+    if (store.data.events.length > 3000) store.data.events.splice(0, 500);
+    store.touch();
+  }
+
+  return {
+    registerVillager, villagerByToken, publicVillager, recordConsent, declined, hasConsent,
+    createDraft, confirm, discard, setPicture, requestView, myRequests, openNeeds, vote, deleteMe, markHeard,
+    ranked, groupView, groupDetail, addToAgenda, removeFromAgenda, agenda, decide, previewUpdate, publishUpdate,
+    reviewQueue, recategorise, mergeRequest, splitRequest, mergeGroups, moderate, summary, exportCsv, logEvent, audienceOf,
+    _phone: { phoneHash, encPhone, decPhone, maskPhone },
+  };
+}
+
+module.exports = { createService, OPEN, DECIDED };

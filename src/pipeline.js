@@ -1,135 +1,123 @@
 'use strict';
 /*
- * Request processing pipeline:
- *   audio/transcript -> (optional STT) -> translate -> classify -> group -> store
- * Each AI step is optional; failures fall back to the offline path and are
- * recorded on the request so the dashboard can show which engine was used.
+ * Intake pipeline (docs/06 §4): audio → STT → translate → classify → group.
+ * Every stage has a fallback, so a request is never lost:
+ *   STT        Sarvam Saaras v4 → browser Web Speech transcript → none (audio kept)
+ *   Translate  Sarvam translate → keyword gist
+ *   Classify   keyword engine (always) → optional LLM refinement after read-back
+ *   Topic      a tapped topic picture always wins (confidence 1.0)
  */
 const ai = require('./ai');
-const { classifyLocal, TOPICS } = require('./classify');
-const { assignGroup } = require('./grouping');
-const I18N = require('../shared/i18n');
+const { classify } = require('./classify');
+const { OBJECTS } = require('../shared/catalog');
 
-const LANG_CODES = I18N.LANGS.map((l) => l.code);
-const URGENCIES = ['low', 'medium', 'high'];
-const OBJECT_KEYS = Object.keys(I18N.ITEMS);
+const STT_TIMEOUT = Number(process.env.STT_TIMEOUT_MS || 8000);
+const LOW_CONFIDENCE = 0.5;
 
-// Optional self-reported profile (tapped as icons) powers the inclusion metrics.
-const GENDERS = ['f', 'm'];
-const LITERACY = ['yes', 'no'];
-
-function upsertUser(store, { phone, lang, ward, gender, literate }) {
-  let user = store.find('users', (u) => u.phone === phone);
-  if (!user) {
-    user = store.insert('users', { phone, lang: lang || 'hi', ward: Number(ward) || 1, gender: null, literate: null, createdAt: new Date().toISOString() });
-  }
-  if (lang) user.lang = lang;
-  if (ward) user.ward = Number(ward);
-  if (GENDERS.includes(gender)) user.gender = gender;
-  if (LITERACY.includes(literate)) user.literate = literate;
-  store.save();
-  return user;
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+const tokens = (s) => new Set(String(s || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2));
+function jaccard(a, b) {
+  const A = tokens(a); const B = tokens(b);
+  if (!A.size || !B.size) return 0;
+  let inter = 0;
+  for (const w of A) if (B.has(w)) inter++;
+  return inter / (A.size + B.size - inter);
 }
 
-/** Merge LLM output over the local result, keeping only valid values. */
-function mergeLlm(local, llm) {
-  if (!llm) return local;
-  const out = { ...local, engine: llm.engine };
-  if (TOPICS.includes(llm.topic)) out.topic = llm.topic;
-  if (OBJECT_KEYS.includes(llm.object)) out.object = llm.object;
-  if (URGENCIES.includes(llm.urgency)) out.urgency = llm.urgency;
-  if (Number.isInteger(llm.ward) && llm.ward > 0 && llm.ward < 50) out.ward = llm.ward;
-  if (typeof llm.summary === 'string' && llm.summary.trim()) out.summary = llm.summary.trim().slice(0, 140);
-  if (typeof llm.translation === 'string' && llm.translation.trim() && local.translationSource !== 'sarvam') {
-    out.translation = llm.translation.trim();
-    out.translationSource = 'llm';
+/** Speech to text with the provider chain. Returns {transcript, engine}. */
+async function transcribe(audio, lang, browserTranscript) {
+  if (audio && audio.buffer && ai.status().sarvam) {
+    try {
+      const text = await withTimeout(ai.sarvamTranscribe(audio.buffer, audio.mime, lang), STT_TIMEOUT);
+      if (text && text.trim()) return { transcript: text.trim(), engine: 'sarvam:saaras:v4' };
+    } catch (e) {
+      console.warn('[stt] sarvam failed, falling back:', e.message);
+    }
   }
-  return out;
+  if (browserTranscript && browserTranscript.trim()) return { transcript: browserTranscript.trim(), engine: 'browser:webspeech' };
+  return { transcript: '', engine: 'none' };
 }
 
-async function processRequest(store, input) {
-  const phone = String(input.phone || '').replace(/\D/g, '').slice(-10);
-  if (phone.length < 6) throw Object.assign(new Error('phone required'), { status: 400 });
-  const lang = LANG_CODES.includes(input.lang) ? input.lang : 'hi';
-  const user = upsertUser(store, { phone, lang, ward: input.ward });
-  const id = store.nextId('r');
-  const notes = [];
-
-  const audio = input.audio ? store.saveAudio(id, input.audio) : null;
-  let transcript = String(input.transcript || '').trim().slice(0, 1000);
-
-  if (!transcript && audio) {
+async function translate(transcript, lang) {
+  if (!transcript) return { translation: '', engine: 'none' };
+  if (lang === 'en') return { translation: transcript, engine: 'original' };
+  if (ai.status().sarvam) {
     try {
-      transcript = await ai.sarvamTranscribe(audio.buffer, audio.mime, lang);
-    } catch (err) {
-      notes.push(err.code === 'KEY_NOT_SET' ? 'server STT: key not set' : `server STT failed: ${err.message}`);
+      const t = await withTimeout(ai.sarvamTranslate(transcript, lang, 'en'), 5000);
+      if (t) return { translation: t, engine: 'sarvam:translate' };
+    } catch (e) {
+      console.warn('[translate] sarvam failed:', e.message);
     }
   }
-  if (!transcript) throw Object.assign(new Error('Nothing heard — please speak or pick a phrase'), { status: 422 });
+  return { translation: '', engine: 'gist' };
+}
 
-  let translation = null;
-  if (lang !== 'en') {
-    try {
-      translation = await ai.sarvamTranslate(transcript, lang, 'en');
-    } catch (err) {
-      notes.push(`translate failed: ${err.message}`);
-    }
+/**
+ * Build a draft request from what the phone sent. Pure of storage, so it is unit-testable.
+ * @returns {Promise<object>} fields to store on the request
+ */
+async function understand({ audio, lang, ward, browserTranscript, topicPicture }) {
+  const stt = await transcribe(audio, lang, browserTranscript);
+  const tr = await translate(stt.transcript, lang);
+  const c = classify(stt.transcript, { ward, translation: tr.translation, lang });
+  let object = c.object;
+  let confidence = c.confidence;
+  let classifyEngine = c.engine;
+  if (topicPicture && OBJECTS[topicPicture]) {
+    object = topicPicture;
+    confidence = 1;
+    classifyEngine = stt.transcript ? 'picture+keywords' : 'picture';
   }
+  const topic = OBJECTS[object].topic;
+  const urgency = topicPicture && !stt.transcript ? (topic === 'water' || topic === 'health' ? 'high' : 'medium') : c.urgency;
+  const translation = tr.translation || (stt.transcript ? `${OBJECTS[object].need.en} (keyword gist)` : '');
+  return {
+    transcript: stt.transcript,
+    translation,
+    translationSource: tr.engine,
+    topic,
+    object,
+    ward: c.wardSaid ? c.ward : Number(ward) || c.ward,
+    urgency,
+    safety: c.safety,
+    confidence,
+    candidates: c.candidates,
+    summary: topicPicture && !stt.transcript ? `${OBJECTS[object].need.en} (picture), Ward ${Number(ward) || c.ward}` : c.summary,
+    lowConfidence: confidence < LOW_CONFIDENCE,
+    engines: { stt: stt.engine, translate: tr.engine, classify: classifyEngine },
+  };
+}
 
-  let result = classifyLocal(transcript, { lang, ward: user.ward, translation });
-  if (translation) result.translationSource = 'sarvam';
+/** Find the open group for (ward, object), or a similar "other" group, or null. */
+function findGroup(groups, req) {
+  const open = groups.filter((g) => g.ward === req.ward && !['done', 'rejected'].includes(g.status) && !g.mergedInto);
+  if (req.object !== 'other') return open.find((g) => g.object === req.object) || null;
+  let best = null;
+  for (const g of open.filter((x) => x.object === 'other')) {
+    const s = jaccard(g.summaryEn || g.title.en, req.translation || req.summary);
+    if (s >= 0.25 && (!best || s > best.s)) best = { g, s };
+  }
+  return best ? best.g : null;
+}
+
+/** Optional LLM pass after the read-back. Never blocks the villager. */
+async function refineWithLlm(req) {
+  if (!req.transcript) return null;
   try {
-    result = mergeLlm(result, await ai.llmClassify(transcript, { lang, ward: user.ward, translation }));
-  } catch (err) {
-    notes.push(`LLM failed, used keywords: ${err.message}`);
+    const out = await ai.llmClassify(req.transcript, { lang: req.lang, ward: req.ward, translation: req.translation });
+    if (!out) return null;
+    return {
+      object: OBJECTS[out.object] ? out.object : null,
+      urgency: ['low', 'medium', 'high'].includes(out.urgency) ? out.urgency : null,
+      summary: typeof out.summary === 'string' ? out.summary.slice(0, 120) : null,
+      translation: typeof out.translation === 'string' ? out.translation.slice(0, 600) : null,
+      confidence: Number(out.confidence) || null,
+      engine: out.engine,
+    };
+  } catch (e) {
+    console.warn('[llm] refine failed:', e.message);
+    return null;
   }
-
-  const request = store.insert('requests', {
-    id,
-    phone,
-    lang,
-    transcript,
-    translation: result.translation,
-    translationSource: result.translationSource,
-    topic: result.topic,
-    object: result.object,
-    ward: result.ward,
-    urgency: result.urgency,
-    summary: result.summary,
-    engine: result.engine,
-    audioUrl: audio ? audio.url : null,
-    source: input.source === 'missed-call' ? 'missed-call' : 'app',
-    notes,
-    groupId: null,
-    createdAt: input.createdAt || new Date().toISOString(),
-  });
-  const group = assignGroup(store, request);
-  const people = new Set(store.filter('requests', (r) => r.groupId === group.id).map((r) => r.phone)).size;
-  return { request, group: { id: group.id, title: group.title, ward: group.ward, object: group.object, people } };
 }
 
-/** Localise an official's update into every villager language. */
-async function localiseUpdate({ statusKey, text, object, ward }) {
-  const out = {};
-  const fallbacks = [];
-  for (const { code } of I18N.LANGS) {
-    const prefix = object ? `${I18N.WARD_WORD[code]} ${ward} · ${I18N.itemLabel(object, code)}: ` : '';
-    if (statusKey && I18N.STATUS[statusKey]) {
-      out[code] = prefix + I18N.statusText(statusKey, code) + (text ? ` ${text}` : '');
-      continue;
-    }
-    let translated = null;
-    if (code !== 'en') {
-      try {
-        translated = await ai.sarvamTranslate(text, 'en', code);
-      } catch (err) {
-        console.warn('[update] translate failed', err.message);
-      }
-    }
-    if (!translated && code !== 'en') fallbacks.push(code);
-    out[code] = prefix + (translated || text);
-  }
-  return { text: out, untranslated: fallbacks };
-}
-
-module.exports = { processRequest, upsertUser, localiseUpdate };
+module.exports = { understand, transcribe, translate, findGroup, refineWithLlm, jaccard, LOW_CONFIDENCE };
