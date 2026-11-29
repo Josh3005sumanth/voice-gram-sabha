@@ -261,7 +261,7 @@
 [data-s="13"] .ppl small {color: var(--ink-500); font: 500 12px/1 var(--font-text);}
 [data-s="13"] .vt .d-bar {width:88px}
 [data-s="13"] .vt .d-bar {height: 6px; background: var(--no-100);}
-[data-s="13"] .vt div:last-child {font: 500 11px/1 var(--font-text); color: var(--ink-500); margin-top: 6px; display: flex; justify-content: space-between;}
+[data-s="13"] .vt .vt__n {font: 500 11px/1 var(--font-text); color: var(--ink-500); margin-top: 6px; display: flex; justify-content: space-between;}
 [data-s="13"] .sc .d-bar {width:68px}
 [data-s="13"] .sc b {font: 600 15px/1 var(--font-num);}
 [data-s="13"] .sc .d-bar {margin-top: 7px; height: 4px;}

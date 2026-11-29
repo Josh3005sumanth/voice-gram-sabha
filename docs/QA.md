@@ -53,6 +53,7 @@ Checked on 29 Nov 2026 against the 33-row plan in [docs/product/04-prd.md](produ
 | QA-43 | Pass | Review queue works for the sarpanch and the secretary. Row click and the checkbox stay in step, the detail panel stays beside the list at 1024, Play clip shows Stop or a clear "no recording" message, Flag leaves Needs a listen, Merge toasts an Undo, and Mark reviewed updates the tab and sidebar counts. Screenshots: `review-queue-fixed-1024.png`, `review-queue-after-merge-1024.png`. |
 | QA-44 | Pass | Judge-readiness. Console at 390: login card does not overflow, Fill secretary does not cover Sign in, sidebar is a drawer, ranked needs are cards, no sideways scroll. Reset and sign-out-all require the sarpanch. Status jumps (Done before approval) are refused. Another ward’s vote says which ward can vote. Phone must be 10 digits starting 6–9. Handpump is verified and on the agenda at 68.4. Screenshots: `console-phone-login-390.png`, `console-phone-dashboard-390.png`, `villager-settings-390.png`, `village-needs-otherward-390.png`. |
 | QA-45 | Pass | Landing no longer widens a phone. At 360, 390, 412 and 430 the marketing page, villager app, console login, dashboard, meeting mode and demo story all have `scrollWidth` within the visual viewport. Screenshot: `landing-phone-412.png`. |
+| QA-46 | Pass | Ranked-need cards at 360–430 keep one line for the stepper, a compact rank-and-icon, a 44px action at the title’s top right, and matching vote and score bars. Desktop stays a table. Screenshot: `ranked-needs-phone-412.png`. |
 
 ## Loop that was proved
 

@@ -186,13 +186,13 @@
         '<span class="k">' + ico('zap', 13, 2.2) + urgLabel + ' urgency ×' + g.why.U + '</span><span class="op">×</span>' +
         '<span class="k">' + ico('timer', 13, 2.2) + (g.why.R > 1 ? 'New this week ×1.2' : 'No new this week ×1.0') + '</span>' +
         '<span class="eq">= ' + g.why.score + '</span></div><div style="font:500 12px/1.4 var(--font-text);color:var(--ink-500);margin-top:6px">' + esc(g.why.text) + '</div></td></tr>' : '';
-      return '<tr class="' + (sel ? 'sel' : '') + '" data-id="' + g.id + '"><td style="padding-left:16px"><button class="rank' + (g.rank <= 3 ? ' rank--' + g.rank : '') + '" data-act="why" data-id="' + g.id + '" aria-label="Why ranked ' + g.rank + '">' + g.rank + '</button></td>' +
-        '<td><button class="need" data-act="open" data-id="' + g.id + '" style="background:none;text-align:left;width:100%"><span class="ico ico--' + esc(g.tone) + '">' + ico(g.icon, 20, 2) + '</span><div><b>' + esc(g.title.en) + '</b><span class="meta"><span class="te">' + esc(g.title.te) + '</span> · ' + ago(g.firstAt) + '</span>' + pipeHtml(g) + '</div></button></td>' +
+      return '<tr class="' + (sel ? 'sel' : '') + '" data-id="' + g.id + '"><td class="rk" style="padding-left:16px"><button class="rank' + (g.rank <= 3 ? ' rank--' + g.rank : '') + '" data-act="why" data-id="' + g.id + '" aria-label="Why ranked ' + g.rank + '">' + g.rank + '</button></td>' +
+        '<td class="need-cell"><button class="need" data-act="open" data-id="' + g.id + '" style="background:none;text-align:left;width:100%"><span class="ico ico--' + esc(g.tone) + '">' + ico(g.icon, 20, 2) + '</span><span class="need__copy"><span class="need__text"><b>' + esc(g.title.en) + '</b><span class="meta"><span class="te">' + esc(g.title.te) + '</span><span class="ago"><span class="sep"> · </span>' + ago(g.firstAt) + '</span></span></span>' + pipeHtml(g) + '</span></button></td>' +
         '<td>W' + g.ward + '</td><td><span class="ppl">' + g.why.D + '</span></td>' +
-        '<td class="vt"><div class="d-bar"><i style="width:' + Math.round(100 * yes / tot) + '%;background:var(--ok-600)"></i></div><div><span>' + yes + ' yes</span><span>' + no + ' no</span></div></td>' +
-        '<td><span class="d-chip d-chip--' + urg + '"><span class="dot"></span>' + urgLabel + '</span></td>' +
-        '<td class="sc"><b>' + g.why.score + '</b><div class="d-bar"><i style="width:' + Math.round(100 * g.why.score / maxScore) + '%"></i></div></td>' +
-        '<td>' + ((g.pipeline && g.pipeline.next && (g.pipeline.next.stage === 'in_progress' || g.pipeline.next.stage === 'done'))
+        '<td class="vt"><div class="meter"><div class="d-bar"><i style="width:' + Math.round(100 * yes / tot) + '%;background:var(--ok-600)"></i></div><div class="vt__n"><span>' + yes + ' yes</span><span>' + no + ' no</span></div></div></td>' +
+        '<td class="urg"><span class="d-chip d-chip--' + urg + '"><span class="dot"></span>' + urgLabel + '</span></td>' +
+        '<td class="sc"><div class="meter"><b>' + g.why.score + '</b><div class="d-bar"><i style="width:' + Math.round(100 * g.why.score / maxScore) + '%"></i></div></div></td>' +
+        '<td class="act">' + ((g.pipeline && g.pipeline.next && (g.pipeline.next.stage === 'in_progress' || g.pipeline.next.stage === 'done'))
           ? '<button class="d-btn d-btn--sm d-btn--primary" data-act="stage" data-stage="' + g.pipeline.next.stage + '" data-id="' + g.id + '" data-testid="quick-step">' + esc(g.pipeline.next.label) + '</button>'
           : '<button class="add' + (g.onAgenda ? ' on' : '') + '" data-act="' + (g.onAgenda ? 'open' : 'add') + '" data-id="' + g.id + '" aria-label="' + (g.onAgenda ? 'On the agenda' : 'Add to agenda') + '">' + ico(g.onAgenda ? 'check' : 'plus', 16, 2.6) + '</button>') +
         '</td></tr>' + why;
@@ -562,7 +562,10 @@
   function pipeHtml(g) {
     var stages = (g.pipeline && g.pipeline.stages) || [];
     var cur = g.pipeline && g.pipeline.current;
-    return '<div class="pipe" data-testid="pipeline-compact">' + stages.map(function (s) { return '<span class="' + (s.key === cur ? 'now' : s.on ? 'on' : '') + '">' + esc(s.label) + '</span>'; }).join('<i></i>') + '</div>';
+    var idx = 0;
+    stages.forEach(function (s, i) { if (s.key === cur) idx = i; });
+    var label = (stages[idx] && stages[idx].label) || '';
+    return '<div class="pipe" data-testid="pipeline-compact">' + stages.map(function (s) { return '<span class="' + (s.key === cur ? 'now' : s.on ? 'on' : '') + '">' + esc(s.label) + '</span>'; }).join('<i></i>') + '<b class="pipe-now">' + esc(label) + ' · ' + (idx + 1) + ' of ' + stages.length + '</b></div>';
   }
   function stepperHtml(g) {
     var stages = (g.pipeline && g.pipeline.stages) || [];

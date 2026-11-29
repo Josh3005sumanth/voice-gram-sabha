@@ -1,3 +1,3 @@
 'use strict';
 // Bumped on every release commit so /api/health shows which build is live.
-module.exports = { version: '2.8.0', build: '2026-11-29.16' };
+module.exports = { version: '2.9.0', build: '2026-11-29.17' };
