@@ -10,6 +10,7 @@
 const { createService } = require('./service');
 const { OBJECTS } = require('../shared/catalog');
 const { DEMO_STAFF, hashPassword } = require('./auth');
+const { defaults: defaultSettings } = require('./settings');
 
 const DAY = 86400000;
 const HOUR = 3600000;
@@ -117,6 +118,7 @@ function seed(store, opts = {}) {
   }));
   d.sessions = [];
   d.otps = [];
+  d.settings = defaultSettings();
   const svc = createService(store);
 
   /* ---- villagers: 186 people across 4 wards ---- */

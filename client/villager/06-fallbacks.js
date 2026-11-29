@@ -158,13 +158,14 @@
     var slow = setTimeout(function () {
       $screen.innerHTML = '<div class="waking"><img src="/img/icon.svg" width="80" height="80" alt=""><p style="font-family:' + fontOf(lang) + '">' + esc(C.t('waking', lang)) + '</p><small>' + esc(C.helper('waking')) + '</small></div>';
     }, 1500);
-    var metaP = api('/api/meta', { timeout: 20000 }).then(function (m) { S.meta = m; }).catch(function () { /* offline or waking */ });
+    var metaP = api('/api/meta', { timeout: 20000 }).then(function (m) { S.meta = m; if (typeof applyPersonal === 'function') applyPersonal(S.villager && S.villager.prefs, m.settings); }).catch(function () { /* offline or waking */ });
     var meP = api('/api/me').then(function (r) {
       S.authed = true;
       S.villager = r.villager;
       if (r.villager.ward) S.ward = r.villager.ward;
       if (r.villager.consent) S.consent = true;
       if (r.villager.shareVoice) S.shareVoice = true;
+      if (typeof applyPersonal === 'function') applyPersonal(r.villager.prefs, S.meta && S.meta.settings);
     }).catch(function () { S.authed = false; });
     Promise.all([metaP, A.setLang(lang), meP]).then(function () {
       clearTimeout(slow);

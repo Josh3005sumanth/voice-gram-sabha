@@ -75,6 +75,8 @@ Urgency is the median of the people in the group (low 1, medium 1.5, high 2), un
 
 From the same console: open a group and play the clips people agreed to share, build the agenda, run meeting mode on a projector, record a decision, and post the spoken update. The secretary can recategorise, merge, split, and export a CSV with no phone numbers.
 
+The gear opens Settings. It stores the panchayat profile, languages and voice, ranking weights, verification, notifications, staff, appearance, and a demo reset. Ranking weights are sarpanch-only. Adding a staff account is secretary-only. Theme, text size, voice speed, and auto-verify apply as soon as they are saved. The villager app has its own Settings, from the profile icon, for language, text size, voice speed, spoken updates, ward, and sign-out.
+
 ## How it is built
 
 ```

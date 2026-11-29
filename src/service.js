@@ -10,7 +10,8 @@ const { breakdown, sortRanked, explain } = require('./ranking');
 const pipeline = require('./pipeline');
 const ai = require('./ai');
 const sahayak = require('./sahayak');
-const { sendSms } = require('./auth');
+const { sendSms, hashPassword, verifyPassword } = require('./auth');
+const settingsLib = require('./settings');
 
 const { OBJECTS, TOPICS, STATUS, STATUS_BY_KEY, DECISION_STATUS, LANGS } = catalog;
 const DAY = 86400000;
@@ -54,8 +55,11 @@ function createService(store) {
   const villager = (id) => store.get('villagers', id);
   const isVerified = (v) => Boolean(v && v.verification === 'verified' && !v.deletedAt);
   // Ranking counts a vote only when that person is a verified resident.
-  const groupVotes = (g) => D().votes.filter((v) => v.groupId === g.id && isVerified(villager(v.villagerId)));
-  const why = (g, now = Date.now()) => breakdown(groupRequests(g), groupVotes(g), now);
+  const cfg = () => settingsLib.merge(D().settings);
+  const groupVotes = (g) => D().votes.filter((v) => v.groupId === g.id && (cfg().ranking.showUnverifiedVotes || isVerified(villager(v.villagerId))));
+  const why = (g, now = Date.now()) => breakdown(groupRequests(g), groupVotes(g), now, {
+    urgency: cfg().ranking.urgency, recencyDays: cfg().ranking.recencyDays, recencyBoost: cfg().ranking.recencyBoost,
+  });
 
   function womenShare(g) {
     const people = [...new Map(groupRequests(g).map((r) => [r.villagerId, villager(r.villagerId)])).values()].filter(Boolean);
@@ -143,7 +147,8 @@ function createService(store) {
     if (digits.length !== 10) throw err(400, 'BAD_PHONE', 'VP-04');
     const w = ward == null || ward === '' ? null : Number(ward);
     if (w != null && !D().gp.wards.some((x) => x.n === w)) throw err(400, 'BAD_WARD', 'VP-04b');
-    const lg = LANGS.includes(lang) ? lang : 'te';
+    const enabled = cfg().voice.enabled || LANGS;
+    const lg = LANGS.includes(lang) && enabled.includes(lang) ? lang : (enabled[0] || 'te');
     const h = phoneHash(digits);
     let v = store.find('villagers', (x) => x.phoneHash === h && !x.deletedAt);
     if (!v) {
@@ -179,15 +184,20 @@ function createService(store) {
     return (D().residents || []).find((r) => r.active !== false && r.phoneHash === phoneHashValue && Number(r.ward) === Number(ward));
   }
 
-  /** The roll is the source of truth. A matching phone and ward is verified. */
+  /** The roll is the source of truth when auto-verify is on. Turning it off does not un-verify anyone. */
   function refreshVerification(v) {
     const hit = v.ward && findResident(v.phoneHash, v.ward);
-    if (hit) {
+    const auto = cfg().verification.autoVerify !== false;
+    if (hit && auto) {
       v.verification = 'verified';
       v.verifiedAt = v.verifiedAt || nowIso();
       v.name = v.name || hit.name;
       v.residentId = hit.id;
       v.verifyReason = null;
+      return v;
+    }
+    if (hit) {
+      if (!v.verification) v.verification = 'none';
       return v;
     }
     if (!v.verification || v.verification === 'verified') v.verification = 'none';
@@ -206,6 +216,7 @@ function createService(store) {
   }
   const publicVillager = (v) => ({
     id: v.id, lang: v.lang, ward: v.ward, phone: v.phoneMasked, name: v.name || null,
+    prefs: v.prefs || null,
     verification: v.verification || 'none', verifyReason: v.verifyReason || null,
     consent: hasConsent(v, 'intake'), shareVoice: hasConsent(v, 'voice_share'),
   });
@@ -486,6 +497,8 @@ function createService(store) {
     const g = store.get('groups', id);
     if (!g) throw err(404, 'NOT_FOUND');
     if (!g.agenda) {
+      const min = cfg().ranking.minVotesForAgenda || 0;
+      if (min && why(g).Y < min) throw Object.assign(err(400, 'FEW_VOTES'), { message: `This need needs at least ${min} yes votes before it can go on the agenda.` });
       const order = D().groups.filter((x) => x.agenda && OPEN.includes(x.status)).length + 1;
       g.agenda = { addedAt: nowIso(), meetingDate: meetingDate || D().gp.nextMeeting.date, order };
       if (g.status === 'open') g.status = 'on_agenda';
@@ -556,14 +569,17 @@ function createService(store) {
       g.status = newStatus;
       if (!opts.silentHistory || newStatus !== 'on_agenda') g.history.push({ status: newStatus, at: u.ts, updateId: u.id });
     }
+    const noteCfg = cfg().notifications;
+    const statusKey = { 'ST-01': 'received', 'ST-03': 'approved', 'ST-05': 'in_progress', 'ST-06': 'done', 'ST-08': 'rejected' }[template];
+    const notify = noteCfg.spoken !== false && (!statusKey || (noteCfg.on || []).includes(statusKey));
     const aud = audienceOf(g);
-    u.audience = aud.total;
-    for (const vid of aud.ids) {
+    u.audience = notify ? aud.total : 0;
+    if (notify) for (const vid of aud.ids) {
       const v = villager(vid);
       store.insert('deliveries', { id: store.id('d'), updateId: u.id, villagerId: vid, channel: v.channel, lang: v.lang, state: v.channel === 'ivr' ? 'call_queued' : 'in_app', heardAt: null, ts: u.ts });
     }
-    store.audit(actor, 'update.publish', 'group', g.id, { template, audience: aud.total });
-    if (actor !== 'seed' && (process.env.SMS_WEBHOOK_URL || '').trim()) {
+    store.audit(actor, 'update.publish', 'group', g.id, { template, audience: u.audience });
+    if (notify && actor !== 'seed' && noteCfg.sms !== false && (process.env.SMS_WEBHOOK_URL || '').trim()) {
       for (const vid of aud.ids) {
         const person = villager(vid);
         const phone = person && decPhone(person.phoneEnc || '');
@@ -999,8 +1015,88 @@ function createService(store) {
     return spoken;
   }
 
+  function viewSettings() {
+    const gp = D().gp || {};
+    return {
+      settings: settingsLib.merge(D().settings),
+      gp: {
+        nameEn: gp.name && gp.name.en, district: gp.district, state: gp.state,
+        officeEn: gp.office || (gp.nextMeeting && gp.nextMeeting.place && gp.nextMeeting.place.en) || 'Panchayat office',
+        meetingDate: gp.nextMeeting && gp.nextMeeting.date, meetingTime: gp.nextMeeting && gp.nextMeeting.time,
+        wards: (gp.wards || []).map((w) => ({ n: w.n, en: w.name && w.name.en })),
+      },
+      staff: (D().staff || []).map((s) => ({ username: s.username, name: s.name, role: s.role })),
+      smsConfigured: Boolean((process.env.SMS_WEBHOOK_URL || '').trim()),
+      voiceProvider: ai.status().sarvam ? 'Sarvam Bulbul' : 'Recorded clips',
+    };
+  }
+  function updateSettings(patch, role, actor) {
+    D().settings = settingsLib.save(D().settings, patch.settings || {}, role);
+    const gp = D().gp;
+    const p = patch.gp || {};
+    if (p.nameEn) gp.name = { ...gp.name, en: String(p.nameEn).slice(0, 60) };
+    if (p.district) gp.district = String(p.district).slice(0, 40);
+    if (p.state) gp.state = String(p.state).slice(0, 40);
+    if (p.officeEn && gp.nextMeeting) gp.nextMeeting.place = { ...(gp.nextMeeting.place || {}), en: String(p.officeEn).slice(0, 80) };
+    if (gp.nextMeeting && (p.meetingDate || p.meetingTime)) {
+      if (p.meetingDate) gp.nextMeeting.date = String(p.meetingDate).slice(0, 10);
+      if (p.meetingTime) gp.nextMeeting.time = String(p.meetingTime).slice(0, 5);
+    }
+    if (Array.isArray(p.wards)) {
+      for (const w of p.wards) {
+        const row = (gp.wards || []).find((x) => x.n === Number(w.n));
+        if (row && w.en) row.name = { ...row.name, en: String(w.en).slice(0, 40) };
+      }
+    }
+    store.audit(actor, 'settings.save', 'gp', gp.id, { role });
+    store.touch();
+    return viewSettings();
+  }
+  function changeStaffPassword(username, current, nextPassword) {
+    const staff = (D().staff || []).find((s) => s.username === username);
+    if (!staff || !verifyPassword(current || '', staff.passwordHash)) throw Object.assign(err(401, 'BAD_LOGIN'), { message: 'That current password is not right.' });
+    if (String(nextPassword || '').length < 8) throw Object.assign(err(400, 'WEAK_PASSWORD'), { message: 'Use at least 8 characters.' });
+    staff.passwordHash = hashPassword(nextPassword);
+    store.audit(`staff:${username}`, 'password.change', 'staff', staff.id);
+    store.touch();
+    return { ok: true };
+  }
+  function addStaffAccount({ username, name, role, password }, actor) {
+    const user = String(username || '').trim().toLowerCase();
+    if (!/^[a-z][a-z0-9-]{2,20}$/.test(user)) throw Object.assign(err(400, 'BAD_USERNAME'), { message: 'Username should be 3–21 letters, starting with a letter.' });
+    if ((D().staff || []).some((s) => s.username === user)) throw Object.assign(err(409, 'TAKEN'), { message: 'That username is already in use.' });
+    if (!['sarpanch', 'secretary'].includes(role)) throw Object.assign(err(400, 'BAD_ROLE'), { message: 'Role must be sarpanch or secretary.' });
+    if (String(password || '').length < 8) throw Object.assign(err(400, 'WEAK_PASSWORD'), { message: 'Use at least 8 characters.' });
+    const row = store.insert('staff', {
+      id: store.id('st'), username: user, name: String(name || user).slice(0, 60), role,
+      passwordHash: hashPassword(password), phone: '', initials: user.slice(0, 2).toUpperCase(), title: role === 'sarpanch' ? 'Sarpanch' : 'Secretary',
+    });
+    store.audit(actor, 'staff.add', 'staff', row.id, { role });
+    return { username: row.username, name: row.name, role: row.role };
+  }
+  function revokeSessions() {
+    D().sessions = [];
+    store.touch();
+    return { ok: true };
+  }
+  function setPrefs(v, prefs) {
+    const body = prefs || {};
+    v.prefs = {
+      textSize: ['sm', 'md', 'lg'].includes(body.textSize) ? body.textSize : ((v.prefs && v.prefs.textSize) || 'md'),
+      speed: Math.round(Math.min(1.4, Math.max(0.8, Number(body.speed) || (v.prefs && v.prefs.speed) || 1)) * 10) / 10,
+      replayIntro: body.replayIntro !== false,
+      notifySpoken: body.notifySpoken !== false,
+      theme: ['light', 'dark', 'system'].includes(body.theme) ? body.theme : ((v.prefs && v.prefs.theme) || 'system'),
+      contrast: body.contrast == null ? Boolean(v.prefs && v.prefs.contrast) : Boolean(body.contrast),
+    };
+    if (['te', 'hi', 'en'].includes(body.lang)) v.lang = body.lang;
+    store.touch();
+    return { villager: publicVillager(v) };
+  }
+
   return {
     registerVillager, ensureVillager, setProfile, logoutVillager, villagerByToken, publicVillager, recordConsent, declined, hasConsent,
+    viewSettings, updateSettings, changeStaffPassword, addStaffAccount, revokeSessions, setPrefs,
     addResident, importResidents, editResident, submitClaim, listUsers, decideUser, usersCsv, advanceNeed, sahayakTurn,
     createDraft, confirm, discard, setPicture, requestView, myRequests, openNeeds, vote, deleteMe, markHeard,
     ranked, groupView, groupDetail, addToAgenda, removeFromAgenda, agenda, decide, previewUpdate, publishUpdate,

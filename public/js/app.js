@@ -63,6 +63,7 @@
     var gp = S.meta && S.meta.gp ? S.meta.gp : { name: { en: 'Kondapur' } };
     return '<header class="v-appbar"><div class="v-appbar__brand"><img src="/img/icon.svg" alt="" width="44" height="44">' +
       '<div class="v-appbar__gp"><b style="font-family:' + fontOf(L()) + '">' + esc(t('gp')) + '</b><span>' + esc(gp.name.en) + ' Gram Panchayat</span></div></div>' +
+      '<button class="v-iconbtn" data-act="settings" aria-label="Settings">' + I('settings', 26, 2.2) + '</button>' +
       replayBtn() + '</header>';
   }
   function back(title, helper) {
@@ -147,7 +148,8 @@
     if (!opts.noHash && location.hash !== hash) history[opts.replace ? 'replaceState' : 'pushState'](null, '', hash);
     if (sc.enter) cur.leave = sc.enter(cur.params) || null;
     var prompt = sc.prompt ? sc.prompt(cur.params) : null;
-    if (prompt && !opts.silent) speak(prompt, sc.afterPrompt);
+    var replay = !(S.villager && S.villager.prefs && S.villager.prefs.replayIntro === false);
+    if (prompt && !opts.silent && replay) speak(prompt, sc.afterPrompt);
     var h1 = $screen.querySelector('h1');
     if (h1) { h1.setAttribute('tabindex', '-1'); try { h1.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
     window.scrollTo(0, 0);
@@ -170,7 +172,7 @@
     if (!S.consent) return show('consent', {}, { replace: true });
     if (!S.authed) return show('phone', {}, { replace: true });
     if (!S.ward) return show('ward', {}, { replace: true });
-    var allowed = ['home', 'needs', 'my', 'req', 'offline', 'data', 'lang', 'verify', 'sahayak'];
+    var allowed = ['home', 'needs', 'my', 'req', 'offline', 'data', 'lang', 'verify', 'sahayak', 'settings'];
     if (name && allowed.indexOf(name) >= 0) return show(name, m[2] ? { id: m[2] } : {}, { noHash: fromPop });
     show('home', {}, { replace: true });
   }
@@ -179,7 +181,7 @@
   var ACT = {
     replay: function () { if (A.state().speaking) A.stop(); else A.replay(); },
     back: function () {
-      var parent = { needs: 'home', my: 'home', req: 'my', data: 'my', phone: 'consent', otp: 'phone', ward: 'phone', offline: 'home', mic: 'home', verify: 'home', sahayak: 'home' }[cur.name] || 'home';
+      var parent = { needs: 'home', my: 'home', req: 'my', data: 'my', phone: 'consent', otp: 'phone', ward: 'phone', offline: 'home', mic: 'home', verify: 'home', sahayak: 'home', settings: 'home' }[cur.name] || 'home';
       if (cur.name === 'req' && myReqs && myReqs.length <= 1) parent = 'home';
       show(parent);
     },
@@ -908,6 +910,7 @@
     return items;
   }
   function curReq() { return (myReqs || []).filter(function (x) { return x.id === cur.params.id; })[0]; }
+  function wantsSpoken() { var p = S.villager && S.villager.prefs; return !p || p.notifySpoken !== false; }
   function playUpdate(u) { speak(['VP-16'].concat(updateItems(u))).then(function (f) { if (f) { markHeard(u); if (cur.name === 'req') rerender(); } }); }
   function markHeard(u) { if (!u.new) return; u.new = false; api('/api/me/updates/' + u.id + '/heard', { body: {} }).catch(function () { /* ignore */ }); }
 
@@ -937,17 +940,17 @@
         if (cur.name !== 'req') return;
         rerender();
         var r = curReq();
-        if (r && r.updates[0] && r.updates[0].new) playUpdate(r.updates[0]);
+        if (r && r.updates[0] && r.updates[0].new && wantsSpoken()) playUpdate(r.updates[0]);
         else if (r && !SCREENS.req._spoke) speak(SCREENS.req.prompt());
       };
       SCREENS.req._spoke = Boolean(curReq());
-      if (!curReq()) refreshMine().then(go); else setTimeout(function () { var r = curReq(); if (r.updates[0] && r.updates[0].new) playUpdate(r.updates[0]); }, 0);
+      if (!curReq()) refreshMine().then(go); else setTimeout(function () { var r = curReq(); if (r.updates[0] && r.updates[0].new && wantsSpoken()) playUpdate(r.updates[0]); }, 0);
       var iv = setInterval(function () {
         refreshMine().then(function (ch) {
           if (!ch || cur.name !== 'req') return;
           rerender();
           var r = curReq();
-          if (r && r.updates[0] && r.updates[0].new) A.sfx('chime').then(function () { playUpdate(r.updates[0]); });
+          if (r && r.updates[0] && r.updates[0].new && wantsSpoken()) A.sfx('chime').then(function () { playUpdate(r.updates[0]); });
         });
       }, 5000);
       return function () { clearInterval(iv); };
@@ -1049,6 +1052,68 @@
       }, 2500);
     }).catch(function () { var el = document.getElementById('sahayak-say'); if (el) el.focus(); });
   }
+
+  /* ---------------- villager settings ---------------- */
+  function applyPersonal(prefs, pub) {
+    prefs = prefs || {};
+    var theme = prefs.theme || (pub && pub.appearance && pub.appearance.theme) || 'system';
+    if (theme === 'system') theme = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.text = prefs.textSize || (pub && pub.appearance && pub.appearance.textSize) || 'md';
+    document.documentElement.dataset.contrast = prefs.contrast ? 'high' : 'off';
+    document.documentElement.dataset.rate = prefs.speed || (pub && pub.voice && pub.voice.speed) || 1;
+    var aiOn = pub && pub.voice ? pub.voice.aiVoice !== false : true;
+    document.documentElement.dataset.ai = aiOn ? 'on' : 'off';
+  }
+  var ACT_SETTINGS = {
+    settings: function () { if (!S.authed) return show('phone'); show('settings'); },
+  };
+  var _oldClick = null;
+  SCREENS.settings = {
+    n: 'S2',
+    render: function () {
+      var p = (S.villager && S.villager.prefs) || {};
+      var v = S.villager || {};
+      var speed = p.speed || 1;
+      return back('Settings', 'Your phone') +
+        '<form id="v-settings" class="v-settings" data-testid="app-settings">' +
+        '<section class="v-card setcard"><h2 style="font-family:' + fontOf(L()) + '">Language and voice</h2>' +
+        '<label class="set-field"><span>Language</span><select name="lang">' + ['te', 'hi', 'en'].map(function (l) { return '<option value="' + l + '"' + (L() === l ? ' selected' : '') + '>' + esc(C.LANG_INFO[l].name) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="set-field"><span>Text size</span><select name="textSize">' + [['sm', 'Small'], ['md', 'Medium'], ['lg', 'Large']].map(function (o) { return '<option value="' + o[0] + '"' + ((p.textSize || 'md') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+        '<label class="set-field"><span>Voice speed</span><input name="speed" type="range" min="0.8" max="1.4" step="0.1" value="' + speed + '"></label>' +
+        '<label class="set-check"><input name="replayIntro" type="checkbox"' + (p.replayIntro !== false ? ' checked' : '') + '> Replay the intro on each screen</label>' +
+        '<label class="set-check"><input name="notifySpoken" type="checkbox"' + (p.notifySpoken !== false ? ' checked' : '') + '> Hear spoken updates</label></section>' +
+        '<section class="v-card setcard"><h2>My ward</h2><p>Ward ' + esc(S.ward || '–') + ' · ' + esc(v.phone || '') + '</p><p>Verification: <b data-testid="v-verify">' + esc(v.verification || 'none') + '</b></p></section>' +
+        '<div class="v-footer"><button class="v-btn v-btn--yes" type="button" data-act="save-prefs" data-testid="save-prefs">Save</button>' +
+        '<button class="v-btn v-btn--outline" type="button" data-act="signout">Sign out</button></div></form>' + homeInd();
+    },
+    prompt: function () { return ['GEN-01']; },
+    act: {
+      'save-prefs': function () {
+        var f = document.getElementById('v-settings');
+        var body = {
+          lang: f.lang.value, textSize: f.textSize.value, speed: Number(f.speed.value),
+          replayIntro: f.replayIntro.checked, notifySpoken: f.notifySpoken.checked,
+          theme: (S.villager.prefs && S.villager.prefs.theme) || 'system',
+        };
+        api('/api/me/prefs', { body: body }).then(function (r) {
+          S.villager = r.villager; S.lang = r.villager.lang; save();
+          applyPersonal(r.villager.prefs, S.meta && S.meta.settings);
+          A.setLang(S.lang);
+          show('home');
+        }).catch(failed);
+      },
+      signout: function () {
+        api('/api/auth/logout', { body: {} }).catch(function () {}).then(function () {
+          S.authed = false; S.villager = null; save(); show('phone');
+        });
+      },
+    },
+  };
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act=settings]');
+    if (el) ACT_SETTINGS.settings();
+  });
 
   /* ---------------- screens: offline, mic denied, error, my data ---------------- */
 
@@ -1209,13 +1274,14 @@
     var slow = setTimeout(function () {
       $screen.innerHTML = '<div class="waking"><img src="/img/icon.svg" width="80" height="80" alt=""><p style="font-family:' + fontOf(lang) + '">' + esc(C.t('waking', lang)) + '</p><small>' + esc(C.helper('waking')) + '</small></div>';
     }, 1500);
-    var metaP = api('/api/meta', { timeout: 20000 }).then(function (m) { S.meta = m; }).catch(function () { /* offline or waking */ });
+    var metaP = api('/api/meta', { timeout: 20000 }).then(function (m) { S.meta = m; if (typeof applyPersonal === 'function') applyPersonal(S.villager && S.villager.prefs, m.settings); }).catch(function () { /* offline or waking */ });
     var meP = api('/api/me').then(function (r) {
       S.authed = true;
       S.villager = r.villager;
       if (r.villager.ward) S.ward = r.villager.ward;
       if (r.villager.consent) S.consent = true;
       if (r.villager.shareVoice) S.shareVoice = true;
+      if (typeof applyPersonal === 'function') applyPersonal(r.villager.prefs, S.meta && S.meta.settings);
     }).catch(function () { S.authed = false; });
     Promise.all([metaP, A.setLang(lang), meP]).then(function () {
       clearTimeout(slow);

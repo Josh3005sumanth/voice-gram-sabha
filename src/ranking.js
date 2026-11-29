@@ -26,7 +26,7 @@ function median(nums) {
  * @param {object[]} votes votes of that group
  * @param {number} now epoch ms
  */
-function breakdown(requests, votes, now = Date.now()) {
+function breakdown(requests, votes, now = Date.now(), opts = {}) {
   // One person = one count: keep each villager's earliest request.
   const byPerson = new Map();
   for (const r of requests) {
@@ -41,15 +41,18 @@ function breakdown(requests, votes, now = Date.now()) {
   let Y = 0; let N = 0;
   for (const val of latest.values()) (val === 'yes' ? Y++ : N++);
   const net = Math.max(0, Y - N);
+  const weights = opts.urgency || URGENCY_WEIGHT;
+  const windowDays = opts.recencyDays || 7;
+  const boost = opts.recencyBoost == null ? 1.2 : opts.recencyBoost;
   const safety = requests.some((r) => r.safety);
-  const Umedian = median(people.map((r) => URGENCY_WEIGHT[r.urgency] || 1));
+  const Umedian = median(people.map((r) => weights[r.urgency] || 1));
   const U = safety ? 2.0 : Umedian;
-  const newThisWeek = people.filter((r) => now - Date.parse(r.createdAt) <= 7 * DAY).length;
-  const R = newThisWeek > 0 ? 1.2 : 1.0;
+  const newThisWeek = people.filter((r) => now - Date.parse(r.createdAt) <= windowDays * DAY).length;
+  const R = newThisWeek > 0 ? boost : 1.0;
   const score = round1((D + 0.5 * net) * U * R);
   const firstAt = people.reduce((m, r) => (!m || r.createdAt < m ? r.createdAt : m), null);
   const urgency = U >= 2 ? 'high' : U >= 1.5 ? 'medium' : 'low';
-  return { D, Y, N, net, half: net * 0.5, U, R, safety, urgency, newThisWeek, score, firstAt };
+  return { D, Y, N, net, half: net * 0.5, U, R, safety, urgency, newThisWeek, score, firstAt, recencyDays: windowDays };
 }
 
 /** Sort groups (already annotated with .rank breakdown) by score, then D, then oldest. */
@@ -60,7 +63,8 @@ function sortRanked(list) {
 /** Human sentence used in the UI and in exports: "23 people + ½ × 11 net yes × High ×2 × New this week ×1.2 = 68.4" */
 function explain(w) {
   const u = w.U === 2 ? 'High' : w.U === 1.5 ? 'Medium' : w.U === 1 ? 'Low' : 'Mixed';
-  return `${w.D} people + ½ × ${w.net} net yes × ${u} urgency ×${w.U} × ${w.R > 1 ? 'new this week ×1.2' : 'no new this week ×1.0'} = ${w.score}`;
+  const window = w.recencyDays || 7;
+  return `${w.D} people + ½ × ${w.net} net yes × ${u} urgency ×${w.U} × ${w.R > 1 ? `new in ${window} days ×${w.R}` : `none in ${window} days ×1.0`} = ${w.score}`;
 }
 
 module.exports = { breakdown, sortRanked, explain, median, round1 };

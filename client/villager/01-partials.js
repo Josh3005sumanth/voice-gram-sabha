@@ -5,6 +5,7 @@
     var gp = S.meta && S.meta.gp ? S.meta.gp : { name: { en: 'Kondapur' } };
     return '<header class="v-appbar"><div class="v-appbar__brand"><img src="/img/icon.svg" alt="" width="44" height="44">' +
       '<div class="v-appbar__gp"><b style="font-family:' + fontOf(L()) + '">' + esc(t('gp')) + '</b><span>' + esc(gp.name.en) + ' Gram Panchayat</span></div></div>' +
+      '<button class="v-iconbtn" data-act="settings" aria-label="Settings">' + I('settings', 26, 2.2) + '</button>' +
       replayBtn() + '</header>';
   }
   function back(title, helper) {

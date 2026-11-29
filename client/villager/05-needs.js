@@ -117,6 +117,7 @@
     return items;
   }
   function curReq() { return (myReqs || []).filter(function (x) { return x.id === cur.params.id; })[0]; }
+  function wantsSpoken() { var p = S.villager && S.villager.prefs; return !p || p.notifySpoken !== false; }
   function playUpdate(u) { speak(['VP-16'].concat(updateItems(u))).then(function (f) { if (f) { markHeard(u); if (cur.name === 'req') rerender(); } }); }
   function markHeard(u) { if (!u.new) return; u.new = false; api('/api/me/updates/' + u.id + '/heard', { body: {} }).catch(function () { /* ignore */ }); }
 
@@ -146,17 +147,17 @@
         if (cur.name !== 'req') return;
         rerender();
         var r = curReq();
-        if (r && r.updates[0] && r.updates[0].new) playUpdate(r.updates[0]);
+        if (r && r.updates[0] && r.updates[0].new && wantsSpoken()) playUpdate(r.updates[0]);
         else if (r && !SCREENS.req._spoke) speak(SCREENS.req.prompt());
       };
       SCREENS.req._spoke = Boolean(curReq());
-      if (!curReq()) refreshMine().then(go); else setTimeout(function () { var r = curReq(); if (r.updates[0] && r.updates[0].new) playUpdate(r.updates[0]); }, 0);
+      if (!curReq()) refreshMine().then(go); else setTimeout(function () { var r = curReq(); if (r.updates[0] && r.updates[0].new && wantsSpoken()) playUpdate(r.updates[0]); }, 0);
       var iv = setInterval(function () {
         refreshMine().then(function (ch) {
           if (!ch || cur.name !== 'req') return;
           rerender();
           var r = curReq();
-          if (r && r.updates[0] && r.updates[0].new) A.sfx('chime').then(function () { playUpdate(r.updates[0]); });
+          if (r && r.updates[0] && r.updates[0].new && wantsSpoken()) A.sfx('chime').then(function () { playUpdate(r.updates[0]); });
         });
       }, 5000);
       return function () { clearInterval(iv); };

@@ -110,7 +110,8 @@
       '<input id="q" value="' + esc(ui.q) + '" placeholder="Search needs, wards, request no." aria-label="Search" style="flex:1;border:0;background:transparent;font:inherit;color:inherit;outline:none">' +
       '<kbd>/</kbd></label><span class="d-live"><i></i>Live · updated ' + sec + 's ago</span><span style="flex:1"></span>' +
       '<div class="d-seg"><button class="on" type="button">EN</button><button class="te" type="button" disabled title="Console copy is English in this release">తెలుగు</button></div>' +
-      '<a class="d-btn d-btn--secondary" href="/app" style="width:40px;padding:0;justify-content:center" aria-label="Open the villager app">' + ico('smartphone', 18, 2) + '</a></div>';
+      '<a class="d-btn d-btn--secondary" href="/app" style="width:40px;padding:0;justify-content:center" aria-label="Open the villager app">' + ico('smartphone', 18, 2) + '</a>' +
+      '<button class="d-btn d-btn--secondary" data-act="nav" data-v="settings" aria-label="Settings" style="width:40px;padding:0;justify-content:center">' + ico('settings', 18, 2) + '</button></div>';
   }
   function shell(inner) {
     return '<div class="d-app">' + side() + '<main class="d-main">' + top() + '<div class="d-content">' + inner + '</div></main></div>' + toastEl();
@@ -393,13 +394,117 @@
       '<div class="d-kpis">' + kpi('users-round', 'People heard', s.peopleHeard || 0, '30 days', 'Distinct phones') + kpi('venus', 'Women', (inc.women || 0) + '%', 'of known', 'Target 50% is a marker, not a weight') + kpi('ear', "Can't read", (inc.cantRead || 0) + '%', 'self-reported', 'Optional, never required') + kpi('phone', 'Missed call', (inc.ivr || 0) + '%', 'of voices', 'Basic-phone share') + '</div>' +
       '<section class="d-card" style="padding:8px 8px 16px"><div class="inc">' + incRow('Women', inc.women, 'var(--clay-500)', 50) + incRow("Can't read", inc.cantRead, 'var(--info-600)') + incRow('Aged 60+', inc.aged60, 'var(--t-pension)') + incRow('Via missed call', inc.ivr, 'var(--ok-600)') + '</div><div class="note">' + ico('shield-check', 14, 2) + 'Groups under 5 people are not broken down.</div></section>');
   }
+  function applyLook(a) {
+    if (!a) return;
+    var theme = a.theme || 'system';
+    if (theme === 'system') theme = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.text = a.textSize || 'md';
+    document.documentElement.dataset.contrast = a.contrast ? 'high' : 'off';
+  }
+  function setField(label, control, help) {
+    return '<label class="set-field"><span>' + label + '</span>' + control + (help ? '<small>' + help + '</small>' : '') + '</label>';
+  }
   function renderSettings() {
-    document.body.dataset.s = '13';
-    $app.innerHTML = shell('<div class="d-pagehead"><div><h1>Settings</h1><p>This release is a single panchayat, Kondapur, with sample data you can reset.</p></div></div>' +
-      '<section class="d-card" style="padding:20px;max-width:640px;display:grid;gap:12px"><p style="margin:0">Signed in as <b>' + esc(S.name || '') + '</b> (' + esc(S.role || '') + '). Demo passwords are in the README: padma / padma-demo and anil / anil-demo.</p>' +
-      '<p style="margin:0">Villager app <a href="/app">/app</a> · Missed-call simulator <a href="/ivr">/ivr</a> · Story <a href="/demo">/demo</a></p>' +
-      '<p style="margin:0">Keys are optional. With none set, speech-to-text is the browser, ranking is the keyword engine, and every fixed prompt is a recording in this repo.</p>' +
-      '<button class="d-btn d-btn--primary" data-act="reset">' + ico('refresh-cw', 16, 2.2) + 'Reset sample data</button></section>');
+    document.body.dataset.s = '20';
+    var pack = ui.settings;
+    if (!pack) {
+      $app.innerHTML = shell('<div class="d-pagehead"><h1>Settings</h1></div><p>Loading…</p>');
+      api('/api/admin/settings').then(function (r) { ui.settings = r; applyLook(r.settings.appearance); render(); });
+      return;
+    }
+    var s = pack.settings, g = pack.gp, role = S.role;
+    var nav = [['profile', 'Panchayat'], ['voice', 'Languages and voice'], ['ranking', 'Ranking'], ['verification', 'Verification'], ['notifications', 'Notifications'], ['security', 'Staff and security'], ['appearance', 'Appearance'], ['data', 'Data']];
+    var lock = function (who) { return '<span class="set-lock">' + who + ' only</span>'; };
+    var wards = (g.wards || []).map(function (w) {
+      return setField('Ward ' + w.n, '<input name="ward-' + w.n + '" value="' + esc(w.en || '') + '">');
+    }).join('');
+    var reasons = (s.verification.reasons || []).join('\n');
+    var staff = (pack.staff || []).map(function (p) { return '<li><b>' + esc(p.name) + '</b> <span>' + esc(p.username) + ' · ' + esc(p.role) + '</span></li>'; }).join('');
+    var on = function (k) { return (s.notifications.on || []).indexOf(k) >= 0 ? ' checked' : ''; };
+    var body = '<div class="settings" data-testid="settings"><nav class="settings-nav">' + nav.map(function (n) {
+      return '<a href="#set-' + n[0] + '">' + n[1] + '</a>';
+    }).join('') + '</nav><form id="settings-form" class="settings-main">' +
+      '<section class="set-card" id="set-profile"><h2>Panchayat profile</h2><p class="desc">Shown on the villager app and the meeting screen. Both roles can edit this.</p><div class="set-grid">' +
+      setField('Name', '<input name="nameEn" value="' + esc(g.nameEn || '') + '">') +
+      setField('District', '<input name="district" value="' + esc(g.district || '') + '">') +
+      setField('State', '<input name="state" value="' + esc(g.state || '') + '">') +
+      setField('Office', '<input name="officeEn" value="' + esc(g.officeEn || '') + '">') +
+      setField('Gram Sabha date', '<input name="meetingDate" type="date" value="' + esc(g.meetingDate || '') + '">') +
+      setField('Gram Sabha time', '<input name="meetingTime" value="' + esc(g.meetingTime || '') + '">') +
+      wards + '</div></section>' +
+      '<section class="set-card" id="set-voice"><h2>Languages and voice</h2><p class="desc">Default language for new villagers. Voice provider: <b>' + esc(pack.voiceProvider) + '</b>. Keys stay on the server.</p><div class="set-grid">' +
+      setField('Default language', '<select name="defaultLang">' + ['te', 'hi', 'en'].map(function (l) { return '<option value="' + l + '"' + (s.voice.defaultLang === l ? ' selected' : '') + '>' + l + '</option>'; }).join('') + '</select>') +
+      setField('Voice speed', '<input name="speed" type="range" min="0.8" max="1.4" step="0.1" value="' + s.voice.speed + '">', '1 is normal. Applies to playback.') +
+      '<label class="set-check"><input name="aiVoice" type="checkbox"' + (s.voice.aiVoice ? ' checked' : '') + '> Use AI voice when Sarvam is configured</label>' +
+      '<label class="set-check"><input name="lang-te" type="checkbox"' + (s.voice.enabled.indexOf('te') >= 0 ? ' checked' : '') + '> Telugu</label>' +
+      '<label class="set-check"><input name="lang-hi" type="checkbox"' + (s.voice.enabled.indexOf('hi') >= 0 ? ' checked' : '') + '> Hindi</label>' +
+      '<label class="set-check"><input name="lang-en" type="checkbox"' + (s.voice.enabled.indexOf('en') >= 0 ? ' checked' : '') + '> English</label>' +
+      '</div></section>' +
+      '<section class="set-card" id="set-ranking"><h2>Ranking ' + lock('Sarpanch') + '</h2><p class="desc">Score = (people + ½ × net yes) × urgency × recency. Defaults reproduce 68.4 for the handpump.</p><div class="set-grid"' + (role === 'sarpanch' ? '' : ' data-locked="1"') + '>' +
+      setField('Low urgency', '<input name="urgLow" type="number" min="0.5" max="3" step="0.1" value="' + s.ranking.urgency.low + '"' + (role === 'sarpanch' ? '' : ' disabled') + '>') +
+      setField('Medium', '<input name="urgMed" type="number" min="0.5" max="3" step="0.1" value="' + s.ranking.urgency.medium + '"' + (role === 'sarpanch' ? '' : ' disabled') + '>') +
+      setField('High', '<input name="urgHigh" type="number" min="0.5" max="3" step="0.1" value="' + s.ranking.urgency.high + '"' + (role === 'sarpanch' ? '' : ' disabled') + '>') +
+      setField('Recency window (days)', '<input name="recencyDays" type="number" min="1" max="30" value="' + s.ranking.recencyDays + '"' + (role === 'sarpanch' ? '' : ' disabled') + '>') +
+      setField('Recency boost', '<input name="recencyBoost" type="number" min="1" max="2" step="0.1" value="' + s.ranking.recencyBoost + '"' + (role === 'sarpanch' ? '' : ' disabled') + '>') +
+      setField('Minimum yes votes for the agenda', '<input name="minVotes" type="number" min="0" max="100" value="' + s.ranking.minVotesForAgenda + '"' + (role === 'sarpanch' ? '' : ' disabled') + '>') +
+      '<label class="set-check"><input name="showUnverified" type="checkbox"' + (s.ranking.showUnverifiedVotes ? ' checked' : '') + (role === 'sarpanch' ? '' : ' disabled') + '> Show unverified votes in the score</label>' +
+      '</div></section>' +
+      '<section class="set-card" id="set-verification"><h2>Verification</h2><p class="desc">When auto-verify is on, a phone and ward on the roll is verified at sign-in.</p>' +
+      '<label class="set-check"><input name="autoVerify" type="checkbox"' + (s.verification.autoVerify ? ' checked' : '') + '> Auto-verify when the roll matches</label>' +
+      setField('Required', '<input value="Name, ward, and house number or voter ID" disabled>', 'These stay required.') +
+      setField('Rejection reasons', '<textarea name="reasons" rows="4">' + esc(reasons) + '</textarea>', 'One reason per line. Shown when a claim is rejected.') +
+      '</section>' +
+      '<section class="set-card" id="set-notifications"><h2>Notifications</h2><p class="desc">SMS is ' + (pack.smsConfigured ? 'configured' : 'not configured') + '. Spoken updates still appear on the villager timeline when they are on.</p>' +
+      '<label class="set-check"><input name="spoken" type="checkbox"' + (s.notifications.spoken ? ' checked' : '') + '> Spoken updates</label>' +
+      '<label class="set-check"><input name="sms" type="checkbox"' + (s.notifications.sms ? ' checked' : '') + (pack.smsConfigured ? '' : ' disabled') + '> SMS' + (pack.smsConfigured ? '' : ' (not configured)') + '</label>' +
+      '<div class="set-grid">' + ['approved', 'in_progress', 'done', 'rejected', 'received'].map(function (k) {
+        return '<label class="set-check"><input name="note-' + k + '" type="checkbox"' + on(k) + '> Notify on ' + k.replace('_', ' ') + '</label>';
+      }).join('') + '</div></section>' +
+      '<section class="set-card" id="set-security"><h2>Staff and security</h2><p class="desc">Change your own password. Adding a staff account is secretary-only.</p><ul class="staff-list">' + staff + '</ul><div class="set-grid">' +
+      setField('Current password', '<input name="pwCurrent" type="password" autocomplete="current-password">') +
+      setField('New password', '<input name="pwNext" type="password" autocomplete="new-password">', 'At least 8 characters.') +
+      setField('Session timeout (hours)', '<input name="sessionHours" type="number" min="1" max="72" value="' + s.security.sessionHours + '">') +
+      '</div><div class="flow__actions"><button type="button" class="d-btn d-btn--secondary" data-act="change-password">Change password</button><button type="button" class="d-btn d-btn--secondary" data-act="revoke-sessions">Sign out of all devices</button></div>' +
+      (role === 'secretary' ? '<h3 class="set-sub">Add staff ' + lock('Secretary') + '</h3><div class="set-grid">' + setField('Name', '<input name="staffName">') + setField('Username', '<input name="staffUser">') + setField('Role', '<select name="staffRole"><option value="secretary">Secretary</option><option value="sarpanch">Sarpanch</option></select>') + setField('Password', '<input name="staffPass" type="password">') + '</div><button type="button" class="d-btn d-btn--primary" data-act="add-staff">Add staff</button>' : '<p class="desc">Adding staff is secretary-only.</p>') +
+      '</section>' +
+      '<section class="set-card" id="set-appearance"><h2>Appearance</h2><p class="desc">Applies on this browser as soon as you save. Personal for whoever is signed in, stored with the panchayat settings.</p><div class="set-grid">' +
+      setField('Theme', '<select name="theme">' + ['system', 'light', 'dark'].map(function (t) { return '<option value="' + t + '"' + (s.appearance.theme === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select>') +
+      setField('Text size', '<select name="textSize">' + [['sm', 'Small'], ['md', 'Medium'], ['lg', 'Large']].map(function (t) { return '<option value="' + t[0] + '"' + (s.appearance.textSize === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select>') +
+      '<label class="set-check"><input name="contrast" type="checkbox"' + (s.appearance.contrast ? ' checked' : '') + '> High contrast</label></div></section>' +
+      '<section class="set-card" id="set-data"><h2>Data</h2><p class="desc">Export is secretary-only for full numbers. Reset is available in demo mode and needs a confirm.</p><div class="flow__actions">' +
+      '<button type="button" class="d-btn d-btn--secondary" data-act="usercsv">Export users CSV</button>' +
+      '<button type="button" class="d-btn d-btn--secondary" data-act="csv">Export requests CSV</button>' +
+      '<button type="button" class="d-btn d-btn--secondary" data-act="nav" data-v="users">Audit log</button>' +
+      '<button type="button" class="d-btn d-btn--danger" data-act="reset" data-confirm="1">Reset demo data</button>' +
+      '</div></section></form></div>' +
+      '<div class="savebar" data-dirty="' + (ui.settingsDirty ? 'true' : 'false') + '" data-testid="savebar"><span>' + (ui.settingsDirty ? 'Unsaved changes' : 'All changes saved') + '</span><button class="d-btn d-btn--primary" data-act="save-settings" data-testid="save-settings"' + (ui.settingsDirty ? '' : ' disabled') + '>Save</button></div>';
+    $app.innerHTML = shell('<div class="d-pagehead"><div><h1>Settings</h1><p>Signed in as ' + esc(S.name || '') + ' · ' + esc(role || '') + '.</p></div></div>' + body);
+    var form = document.getElementById('settings-form');
+    function markDirty() {
+      ui.settingsDirty = true;
+      var bar = document.querySelector('.savebar');
+      if (bar) { bar.dataset.dirty = 'true'; bar.querySelector('span').textContent = 'Unsaved changes'; var b = bar.querySelector('button'); if (b) b.disabled = false; }
+    }
+    if (form) {
+      form.addEventListener('submit', function (e) { e.preventDefault(); saveSettings(); });
+      form.addEventListener('input', markDirty);
+      form.addEventListener('change', markDirty);
+    }
+    if (form && window.matchMedia && matchMedia('(max-width: 800px)').matches) {
+      form.querySelectorAll('.set-card').forEach(function (sec, i) {
+        var d = document.createElement('details');
+        d.className = 'set-card';
+        d.id = sec.id;
+        d.open = i === 0;
+        var sum = document.createElement('summary');
+        var h = sec.querySelector('h2');
+        if (h) sum.appendChild(h);
+        d.appendChild(sum);
+        while (sec.firstChild) d.appendChild(sec.firstChild);
+        sec.replaceWith(d);
+      });
+    }
   }
   function renderUpdates() {
     document.body.dataset.s = '13';
@@ -575,6 +680,7 @@
     if (ui.view === 'review') jobs.push(loadReview());
     if (ui.view === 'updates') jobs.push(loadUpdates());
     if (ui.view === 'users') jobs.push(loadUsers());
+    if (ui.view === 'settings' && !ui.settings) jobs.push(api('/api/admin/settings').then(function (r) { ui.settings = r; applyLook(r.settings.appearance); }));
     return Promise.all(jobs).then(render).catch(function (e) { if (e.message !== 'LOGIN' && window.console) console.warn(e); });
   }
 
@@ -608,6 +714,29 @@
     }).catch(function (e) { ui.busy = false; if (e.code !== 'LOGIN') toast(e.message); });
   }
 
+  function val(name) { var el = document.querySelector('[name="' + name + '"]'); return el ? el.value : ''; }
+  function checked(name) { var el = document.querySelector('[name="' + name + '"]'); return !!(el && el.checked); }
+  function saveSettings() {
+    var enabled = ['te', 'hi', 'en'].filter(function (l) { return checked('lang-' + l); });
+    var reasons = val('reasons').split(/\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+    var settings = {
+      voice: { defaultLang: val('defaultLang'), enabled: enabled.length ? enabled : ['te'], speed: Number(val('speed')), aiVoice: checked('aiVoice') },
+      ranking: { urgency: { low: Number(val('urgLow')), medium: Number(val('urgMed')), high: Number(val('urgHigh')) }, recencyDays: Number(val('recencyDays')), recencyBoost: Number(val('recencyBoost')), showUnverifiedVotes: checked('showUnverified'), minVotesForAgenda: Number(val('minVotes')) },
+      verification: { autoVerify: checked('autoVerify'), reasons: reasons },
+      notifications: { spoken: checked('spoken'), sms: checked('sms'), on: ['approved', 'in_progress', 'done', 'rejected', 'received'].filter(function (k) { return checked('note-' + k); }) },
+      security: { sessionHours: Number(val('sessionHours')) },
+      appearance: { theme: val('theme'), textSize: val('textSize'), contrast: checked('contrast') },
+    };
+    var gp = { nameEn: val('nameEn'), district: val('district'), state: val('state'), officeEn: val('officeEn'), meetingDate: val('meetingDate'), meetingTime: val('meetingTime'), wards: [1, 2, 3, 4].map(function (n) { return { n: n, en: val('ward-' + n) }; }) };
+    if (S.role !== 'sarpanch') delete settings.ranking;
+    api('/api/admin/settings', { body: { settings: settings, gp: gp } }).then(function (r) {
+      ui.settings = r; ui.settingsDirty = false; applyLook(r.settings.appearance);
+      document.documentElement.dataset.rate = r.settings.voice.speed;
+      document.documentElement.dataset.ai = r.settings.voice.aiVoice ? 'on' : 'off';
+      toast('Settings saved.');
+      render();
+    }).catch(function (e) { toast(e.message); });
+  }
   document.addEventListener('click', function (e) {
     var el = e.target.closest('[data-act]');
     if (!el || el.disabled) return;
@@ -738,7 +867,17 @@
         var a = document.createElement('a'); a.href = url; a.download = 'kondapur-users.csv'; a.click();
         URL.revokeObjectURL(url);
       });
+    } else if (act === 'save-settings') saveSettings();
+    else if (act === 'change-password') {
+      var cur = (document.querySelector('[name=pwCurrent]') || {}).value || '';
+      var nxt = (document.querySelector('[name=pwNext]') || {}).value || '';
+      api('/api/admin/password', { body: { current: cur, next: nxt } }).then(function () { toast('Password changed.'); }).catch(function (e) { toast(e.message); });
+    } else if (act === 'add-staff') {
+      api('/api/admin/staff', { body: { name: (document.querySelector('[name=staffName]') || {}).value, username: (document.querySelector('[name=staffUser]') || {}).value, role: (document.querySelector('[name=staffRole]') || {}).value, password: (document.querySelector('[name=staffPass]') || {}).value } }).then(function () { toast('Staff account added.'); ui.settings = null; render(); }).catch(function (e) { toast(e.message); });
+    } else if (act === 'revoke-sessions') {
+      api('/api/admin/sessions/revoke', { body: {} }).then(function () { S = {}; ui.view = 'login'; ui.pinErr = 'Signed out of all devices. Please sign in again.'; renderLogin(); });
     } else if (act === 'reset') {
+      if (el.getAttribute('data-confirm') && !window.confirm('Reset Kondapur to the sample? This removes new tickets.')) return;
       api('/api/demo/reset', { body: {} }).then(function () { toast('Sample data restored.'); S = {}; save(); ui.view = 'login'; renderLogin(); });
     }
   });
@@ -770,10 +909,15 @@
   api('/api/admin/me').then(function (r) {
     S = { authed: true, role: r.role, name: r.name, title: r.title, initials: r.initials };
     if (!ui.view || ui.view === 'login') ui.view = 'needs';
+    api('/api/admin/settings').then(function (pack) {
+      ui.settings = pack; applyLook(pack.settings.appearance);
+      document.documentElement.dataset.rate = pack.settings.voice.speed;
+      document.documentElement.dataset.ai = pack.settings.voice.aiVoice ? 'on' : 'off';
+    }).catch(function () {});
     refresh();
   }).catch(function () { S = {}; ui.view = 'login'; renderLogin(); });
   setInterval(function () {
-    if (!S.token || document.hidden) return;
+    if (!S.authed || document.hidden) return;
     api('/api/admin/rev').then(function (r) { if (r.rev !== ui.rev) refresh(); else { ui.updatedAt = ui.updatedAt; var live = document.querySelector('.d-live'); if (live) live.lastChild.textContent = 'Live · updated ' + Math.round((Date.now() - ui.updatedAt) / 1000) + 's ago'; } }).catch(function () {});
   }, 4000);
   window.__vgsAdmin = { ui: function () { return ui; }, session: function () { return S; } };

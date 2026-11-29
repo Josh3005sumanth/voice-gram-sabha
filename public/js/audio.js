@@ -99,6 +99,7 @@
       el.addEventListener('error', onError);
       el.src = url;
       el.currentTime = 0;
+      el.playbackRate = Number(document.documentElement.dataset.rate) || 1;
       var p;
       try { p = el.play(); } catch (e) { finish(false); return; }
       if (p && p.catch) p.catch(function (e) { if (e && e.name === 'NotAllowedError') unlocked = false; finish(false); });
@@ -157,6 +158,9 @@
   function fallback(text, my, id, l) {
     stats.fallbacks++;
     if (!text) return generic(my);
+    if (document.documentElement.dataset.ai === 'off') {
+      return speakBrowser(text, l, my).then(function (ok2) { return ok2 || my !== token ? true : (id === 'GEN-01' ? pulse(text, my) : generic(my, text)); });
+    }
     var url = '/api/tts?lang=' + (l || lang) + '&text=' + encodeURIComponent(text.slice(0, 480));
     return playUrl(url, my).then(function (ok) {
       if (ok || my !== token) return true;

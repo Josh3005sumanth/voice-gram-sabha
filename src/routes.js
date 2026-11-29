@@ -14,6 +14,7 @@ const { createTts } = require('./tts');
 const { version, build } = require('./version');
 const { createIvr } = require('./ivr');
 const auth = require('./auth');
+const settingsLib = require('./settings');
 
 const ROOT = path.join(__dirname, '..');
 const audioManifest = () => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'audio', 'manifest.json'), 'utf8')); } catch { return { langs: {} }; } };
@@ -68,7 +69,13 @@ function register(router, { store, svc, reseed, startedAt }) {
 
   router.get('/api/meta', (req, res) => {
     const gp = store.data.gp;
-    send(res, 200, { gp: { id: gp.id, name: gp.name, full: gp.full, district: gp.district, state: gp.state, wards: gp.wards, nextMeeting: gp.nextMeeting, sample: gp.sample, officials: gp.officials }, stt: ai.status().sarvam ? 'server' : 'browser' }, { 'Cache-Control': 'no-cache' });
+    const s = ai.status();
+    send(res, 200, {
+      gp: { id: gp.id, name: gp.name, full: gp.full, district: gp.district, state: gp.state, wards: gp.wards, nextMeeting: gp.nextMeeting, sample: gp.sample, officials: gp.officials },
+      stt: s.sarvam ? 'server' : 'browser',
+      settings: settingsLib.publicView(store.data.settings),
+      providers: { tts: s.sarvam ? 'Sarvam Bulbul' : 'Recorded clips', sarvam: s.sarvamState, sms: Boolean((process.env.SMS_WEBHOOK_URL || '').trim()) },
+    }, { 'Cache-Control': 'no-cache' });
   });
 
   router.get('/api/prompts/:lang/manifest', (req, res, { params }) => {
@@ -135,6 +142,7 @@ function register(router, { store, svc, reseed, startedAt }) {
   });
   router.get('/api/me', (req, res) => send(res, 200, { villager: svc.publicVillager(villagerOf(req)) }));
   router.post('/api/me', (req, res, { body }) => send(res, 200, svc.setProfile(villagerOf(req), body)));
+  router.post('/api/me/prefs', (req, res, { body }) => send(res, 200, svc.setPrefs(villagerOf(req), body)));
   router.post('/api/me/verify', (req, res, { body }) => send(res, 200, svc.submitClaim(villagerOf(req), body)));
   router.post('/api/sahayak', async (req, res, { body }) => send(res, 200, await svc.sahayakTurn(villagerOf(req), body)));
   router.post('/api/consents', (req, res, { body }) => send(res, 200, svc.recordConsent(villagerOf(req), body)));
@@ -166,10 +174,11 @@ function register(router, { store, svc, reseed, startedAt }) {
     loginFails.delete(ip);
     const token = crypto.randomBytes(24).toString('base64url');
     store.data.sessions = (store.data.sessions || []).filter((s) => s.exp > Date.now());
-    store.data.sessions.push({ tokenHash: auth.hashToken(token), role: staff.role, name: staff.name, title: staff.title, initials: staff.initials, username: staff.username, exp: Date.now() + 12 * 3600000 });
+    const hours = settingsLib.merge(store.data.settings).security.sessionHours;
+    store.data.sessions.push({ tokenHash: auth.hashToken(token), role: staff.role, name: staff.name, title: staff.title, initials: staff.initials, username: staff.username, exp: Date.now() + hours * 3600000 });
     store.audit(`${staff.role}:${staff.name}`, 'login', 'official', staff.role);
     store.touch();
-    send(res, 200, { role: staff.role, name: staff.name, title: staff.title, initials: staff.initials, username: staff.username }, { 'Set-Cookie': staffCookie(req, token) });
+    send(res, 200, { role: staff.role, name: staff.name, title: staff.title, initials: staff.initials, username: staff.username }, { 'Set-Cookie': auth.sessionCookie(req, 'vgs_staff', token, hours * 3600) });
   });
   router.post('/api/admin/logout', (req, res) => {
     const h = auth.hashToken(staffToken(req));
@@ -252,6 +261,31 @@ function register(router, { store, svc, reseed, startedAt }) {
     const row = svc.editResident(params.id, body);
     store.audit(actorOf(s), 'residents.edit', 'resident', row.id);
     send(res, 200, row);
+  });
+  router.get('/api/admin/settings', (req, res) => { official(req); send(res, 200, svc.viewSettings()); });
+  router.post('/api/admin/settings', (req, res, { body }) => {
+    const s = official(req);
+    if (body.settings && body.settings.ranking && s.role !== 'sarpanch') {
+      const current = settingsLib.merge(store.data.settings).ranking;
+      const incoming = settingsLib.merge({ ranking: body.settings.ranking }).ranking;
+      if (JSON.stringify(current) !== JSON.stringify(incoming)) {
+        return send(res, 403, { error: { code: 'FORBIDDEN', message: "Only the sarpanch can change the ranking. You're signed in as secretary." } });
+      }
+    }
+    send(res, 200, svc.updateSettings(body, s.role, actorOf(s)));
+  });
+  router.post('/api/admin/password', (req, res, { body }) => {
+    const s = official(req);
+    send(res, 200, svc.changeStaffPassword(s.username, body.current, body.next));
+  });
+  router.post('/api/admin/staff', (req, res, { body }) => {
+    const s = official(req, ['secretary']);
+    send(res, 200, svc.addStaffAccount(body, actorOf(s)));
+  });
+  router.post('/api/admin/sessions/revoke', (req, res) => {
+    official(req);
+    svc.revokeSessions();
+    send(res, 200, { ok: true }, { 'Set-Cookie': auth.sessionCookie(req, 'vgs_staff', '', 0) });
   });
   router.post('/api/admin/groups/:id/stage', (req, res, { params, body }) => {
     const s = official(req);
