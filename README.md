@@ -4,7 +4,7 @@ Villagers speak a need in Telugu, Hindi, or English. The sarpanch gets one ranke
 
 **Live:** [https://voice-gram-sabha-v2.onrender.com](https://voice-gram-sabha-v2.onrender.com)
 
-**Demo video:** `<YouTube link coming>`
+**Demo video:** [Watch on YouTube](https://youtu.be/IBq5MkbQkis)
 
 **Pitch deck:** [docs/pitch/Voice-Gram-Sabha-Pitch.pdf](docs/pitch/Voice-Gram-Sabha-Pitch.pdf)
 
