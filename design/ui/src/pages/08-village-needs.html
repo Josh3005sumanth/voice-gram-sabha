@@ -1,0 +1,70 @@
+<!-- Village needs & vote | v -->
+<style>
+.list { padding: 4px 20px 0; display: flex; flex-direction: column; gap: 12px; }
+.need { padding: 16px; }
+.need__top { display: flex; gap: 14px; align-items: center; }
+.need__top .ico { width: 60px; height: 60px; border-radius: 18px; }
+.need__t { flex: 1; min-width: 0; }
+.need__t b { display: block; font: 700 21px/1.3 var(--font-te); }
+.need__meta { display: flex; gap: 8px; margin-top: 6px; }
+.need__meta span { display: inline-flex; align-items: center; gap: 5px; font: 600 14px/1 var(--font-te); color: var(--ink-700); }
+.need__meta span + span::before { content: "·"; color: var(--ink-300); margin-right: 3px; }
+.need--on { box-shadow: inset 0 0 0 3px var(--terracotta-600), 0 12px 28px rgba(184,67,31,.14); background: #fff; }
+.q { display: flex; align-items: center; gap: 12px; margin: 14px 0 12px; padding: 8px 14px 8px 8px; border-radius: 18px; background: var(--cream-200); }
+.need--on .q { background: var(--terracotta-50); }
+.q b { flex: 1; font: 700 18px/1.2 var(--font-te); }
+.q small { display: block; font: 500 12px/1.2 var(--font-text); color: var(--ink-600); margin-top: 2px; }
+.eq { display: flex; gap: 3px; align-items: center; height: 22px; }
+.eq i { width: 4px; border-radius: 2px; background: var(--terracotta-600); }
+.votes { display: flex; gap: 10px; }
+.votes .v-btn { height: 60px; font-size: 19px; border-radius: 18px; }
+.votes .v-btn__ic { width: 34px; height: 34px; }
+.res { margin-top: 14px; }
+.res__bar { height: 14px; border-radius: 7px; background: var(--no-100); overflow: hidden; display: flex; }
+.res__bar i { background: var(--ok-600); width: 82%; border-radius: 7px; }
+.res__row { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+.mine { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 6px; border-radius: 17px; background: var(--ok-50); color: var(--ok-700); font: 700 15px/1 var(--font-te); box-shadow: inset 0 0 0 1.5px var(--ok-100); }
+.mine i { width: 24px; height: 24px; border-radius: 50%; background: var(--ok-600); color: #fff; display: grid; place-items: center; }
+.pct { font: 600 14px/1 var(--font-num); color: var(--ink-600); }
+.dock { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 20px 30px; background: linear-gradient(to top, var(--cream-100) 72%, rgba(255,244,224,0)); display: flex; align-items: center; gap: 14px; }
+.dock .v-mic { width: 72px; height: 72px; }
+.dock b { display: block; font: 700 18px/1.3 var(--font-te); }
+.dock small { font: 500 13px/1.2 var(--font-text); color: var(--ink-600); }
+</style>
+<div class="v-screen">
+  {{>status}}
+  {{>back:ఊరి అవసరాలు:Village needs · vote:speaking}}
+  <div class="list">
+    <div class="v-card need">
+      <div class="need__top"><span class="ico ico--water">{{i:handpump:32:2}}</span>
+        <div class="need__t"><b>చేతి పంపు రిపేర్</b><div class="need__meta"><span>{{i:map-pin:15:2.4}}వార్డు 3</span><span>{{i:users-round:15:2.4}}23 మంది</span></div></div>
+        <button class="v-play v-play--sm">{{i:play:20:2.6}}</button></div>
+      <div class="res"><div class="res__bar"><i></i></div>
+        <div class="res__row"><span class="mine"><i>{{i:check:14:3.2}}</i>మీ ఓటు: అవును</span><span class="pct">82% yes · 17 votes</span></div></div>
+    </div>
+    <div class="v-card need need--on">
+      <div class="need__top"><span class="ico ico--power">{{i:streetlight:32:2}}</span>
+        <div class="need__t"><b>వీధి దీపాలు</b><div class="need__meta"><span>{{i:map-pin:15:2.4}}వార్డు 1</span><span>{{i:users-round:15:2.4}}17 మంది</span></div></div></div>
+      <div class="q"><button class="v-play v-play--solid v-play--sm">{{i:pause:20:2.6}}</button><div style="flex:1"><b>ముందుగా చేయాలా?</b><small>Should this come first?</small></div>
+        <span class="eq"><i style="height:10px"></i><i style="height:20px"></i><i style="height:14px"></i><i style="height:22px"></i><i style="height:8px"></i></span></div>
+      <div class="votes">
+        <button class="v-btn v-btn--no"><span class="v-btn__ic">{{i:x:22:3}}</span>కాదు</button>
+        <button class="v-btn v-btn--ok"><span class="v-btn__ic">{{i:check:22:3}}</span>అవును</button>
+      </div>
+    </div>
+    <div class="v-card need">
+      <div class="need__top"><span class="ico ico--sanit">{{i:drain:32:2}}</span>
+        <div class="need__t"><b>మురుగు కాలువ</b><div class="need__meta"><span>{{i:map-pin:15:2.4}}వార్డు 4</span><span>{{i:users-round:15:2.4}}14 మంది</span></div></div>
+        <button class="v-play v-play--sm">{{i:play:20:2.6}}</button></div>
+      <div class="votes" style="margin-top:14px">
+        <button class="v-btn v-btn--no"><span class="v-btn__ic">{{i:x:22:3}}</span>కాదు</button>
+        <button class="v-btn v-btn--ok"><span class="v-btn__ic">{{i:check:22:3}}</span>అవును</button>
+      </div>
+    </div>
+  </div>
+  <div class="dock">
+    <button class="v-mic" aria-label="Vote by speaking">{{i:mic:32:2.4}}</button>
+    <div><b>“అవును” లేదా “కాదు”</b><small>Or vote by speaking</small></div>
+  </div>
+  {{>homeind}}
+</div>

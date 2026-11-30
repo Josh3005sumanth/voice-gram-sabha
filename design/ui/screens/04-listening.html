@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="te"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Listening · Voice Gram Sabha</title>
+<link rel="icon" href="../assets/logo/favicon.svg">
+<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="../components.css">
+</head><body>
+<style>
+.rec { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 17px; background: var(--no-50); color: var(--no-700); font: 700 15px/1 var(--font-text); box-shadow: inset 0 0 0 1.5px var(--no-100); }
+.rec i { width: 10px; height: 10px; border-radius: 50%; background: var(--no-600); }
+.timer { text-align: center; font: 600 56px/1 var(--font-num); letter-spacing: -.02em; color: var(--ink-900); }
+.timer small { font-size: 22px; color: var(--ink-600); font-weight: 500; letter-spacing: 0; }
+.v-wave i { background: var(--no-600); }
+.v-wave .q i { background: rgba(179,38,30,.22); }
+.stop-sq { width: 48px; height: 48px; border-radius: 12px; background: #fff; }
+</style>
+<div class="v-screen">
+  <div class="v-status"><span>9:41</span><span class="v-status__r"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20h.01" /> <path d="M7 20v-4" /> <path d="M12 20v-8" /> <path d="M17 20V8" /> <path d="M22 4v16" /></svg><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h.01" /> <path d="M2 8.82a15 15 0 0 1 20 0" /> <path d="M5 12.859a10 10 0 0 1 14 0" /> <path d="M8.5 16.429a5 5 0 0 1 7 0" /></svg><svg width="27" height="13" viewBox="0 0 27 13" aria-hidden="true"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="17" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".45"/></svg></span></div>
+  <header class="v-appbar"><div class="v-appbar__brand"><img src="../assets/logo/icon.svg" alt=""><div class="v-appbar__gp"><b>కొండాపూర్ పంచాయతీ</b><span>Kondapur Gram Panchayat</span></div></div><button class="v-iconbtn v-replay" aria-label="Hear again"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></svg></button></header>
+  <div style="display:flex;justify-content:center;margin-top:12px"><span class="rec"><i></i>REC</span></div>
+  <div class="v-title" style="margin-top:14px">
+    <h1 style="font-size:34px">వింటున్నాను…</h1>
+    <p>Listening · speak now</p>
+  </div>
+  <div class="v-wave" style="margin:28px 20px 6px"><i style="height:60px"></i><i style="height:36px"></i><i style="height:74px"></i><i style="height:50px"></i><i style="height:68px"></i><i style="height:59px"></i><i style="height:67px"></i><i style="height:63px"></i><i style="height:46px"></i><i style="height:36px"></i><i style="height:45px"></i><i style="height:42px"></i><i style="height:49px"></i><i style="height:46px"></i><i style="height:56px"></i><i style="height:47px"></i><i style="height:69px"></i><i style="height:72px"></i><i style="height:77px"></i><i style="height:80px"></i><i style="height:47px"></i><i style="height:41px"></i><i style="height:43px"></i><i style="height:40px"></i><i style="height:66px"></i><i style="height:49px"></i><i style="height:45px"></i><i style="height:48px"></i><i style="height:50px"></i><i style="height:44px"></i><span style="display:contents" class="q"><i style="height:16px"></i><i style="height:15px"></i><i style="height:19px"></i><i style="height:17px"></i><i style="height:15px"></i><i style="height:15px"></i><i style="height:14px"></i><i style="height:13px"></i><i style="height:20px"></i><i style="height:13px"></i><i style="height:16px"></i><i style="height:14px"></i></span></div>
+  <div style="display:grid;place-items:center;margin-top:8px">
+    <div class="v-mic-wrap" style="width:240px;height:240px">
+      <svg class="v-ring" viewBox="0 0 240 240"><circle cx="120" cy="120" r="112" fill="none" stroke="var(--no-100)" stroke-width="10"/><circle cx="120" cy="120" r="112" fill="none" stroke="var(--no-600)" stroke-width="10" stroke-linecap="round" stroke-dasharray="703.7" stroke-dashoffset="563"/></svg>
+      <button class="v-mic v-mic--listening" aria-label="Stop recording"><span class="stop-sq"></span></button>
+    </div>
+  </div>
+  <div class="timer num" style="margin-top:22px">0:12<small> / 1:00</small></div>
+  <div style="flex:1"></div>
+  <div style="text-align:center;font:700 20px/1 var(--font-te);color:var(--ink-900);display:flex;gap:10px;justify-content:center;align-items:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /></svg>ఆపడానికి నొక్కండి</div>
+  <div style="text-align:center;font:500 14px/1 var(--font-text);color:var(--ink-600);margin:8px 0 54px">Tap to stop · stops by itself after silence</div>
+  <div class="v-home-ind"></div>
+</div>
+
+</body></html>

@@ -1,109 +1,370 @@
 'use strict';
 /*
- * Demo data: 30 realistic requests across 4 wards in Hindi, Telugu, Tamil,
- * Marathi, Bengali and English, plus agenda items, votes and updates.
- * Every request goes through the same offline classifier + grouping code
- * the live app uses, so the seeded dashboard is an honest preview.
+ * SAMPLE DATA for demos: Kondapur Gram Panchayat, Siddipet district,
+ * Telangana (illustrative; not real people). It reproduces the approved
+ * designs: 186 people heard this month, 14 open needs, the Ward 3 handpump
+ * ranked #1 at 68.4, Lakshmi's request no. 12, a 6-item review queue.
+ * Dates are relative to "now", so the ranking (recency) stays the same
+ * whenever you reset: POST /api/demo/reset  or  npm run reset.
  */
-const { classifyLocal } = require('./classify');
-const { assignGroup } = require('./grouping');
-const I18N = require('../shared/i18n');
+const { createService } = require('./service');
+const { OBJECTS } = require('../shared/catalog');
+const { DEMO_STAFF, hashPassword } = require('./auth');
+const { defaults: defaultSettings } = require('./settings');
 
-const WARDS = [
-  { id: 1, name: 'Ramnagar' },
-  { id: 2, name: 'Kothapet' },
-  { id: 3, name: 'Bazaar Line' },
-  { id: 4, name: 'Nehru Colony' },
-];
+const DAY = 86400000;
+const HOUR = 3600000;
 
-// [ward, lang, transcript, English translation, days ago]
-const REQUESTS = [
-  // Ward 4 — broken handpump
-  [4, 'hi', 'हमारे वार्ड 4 का हैंडपंप दो महीने से खराब है, पीने का पानी नहीं मिल रहा', 'The handpump in our ward 4 has been broken for two months, we are not getting drinking water', 9],
-  [4, 'hi', 'नेहरू कॉलोनी में हैंडपंप टूटा पड़ा है, औरतों को एक किलोमीटर दूर से पानी लाना पड़ता है', 'The handpump in Nehru Colony is broken, women have to fetch water from a kilometre away', 8],
-  [4, 'te', 'వార్డు 4 లో బోరు పంపు పాడైపోయింది, నీళ్ళు రావడం లేదు', 'In ward 4 the bore pump has broken down, no water is coming', 6],
-  [4, 'te', 'మా వీధిలో చేతి పంపు రెండు నెలలుగా పనిచేయడం లేదు', 'The hand pump on our street has not worked for two months', 5],
-  [4, 'en', 'Ward 4 handpump still broken, children are drinking pond water and falling sick', 'Ward 4 handpump still broken, children are drinking pond water and falling sick', 3],
-  [4, 'hi', 'हैंडपंप ठीक करवा दीजिए, बहुत तकलीफ है', 'Please get the handpump repaired, it is very hard for us', 1],
-  // Ward 2 — road to school
-  [2, 'hi', 'स्कूल जाने वाली सड़क में बड़े गड्ढे हैं, बारिश में बच्चे गिर जाते हैं', 'The road to the school has big potholes, children fall during the rains', 12],
-  [2, 'te', 'కొత్తపేట రోడ్డు మీద గుంతలు ఉన్నాయి, ఆటో రావడం లేదు', 'There are potholes on the Kothapet road, autos do not come', 10],
-  [2, 'mr', 'आमच्या वार्डातील रस्ता खूप खराब आहे, चिखल होतो', 'The road in our ward is very bad, it turns to mud', 7],
-  [2, 'en', 'Kachha road to the school becomes mud every monsoon, please make it pucca', 'Kachha road to the school becomes mud every monsoon, please make it pucca', 4],
-  // Ward 1 — old-age pension
-  [1, 'hi', 'तीन महीने से वृद्धावस्था पेंशन नहीं आई, दवाई के पैसे नहीं हैं', 'Old-age pension has not come for three months, I have no money for medicine', 11],
-  [1, 'te', 'నాకు మూడు నెలలుగా వృద్ధాప్య పింఛన్ రాలేదు', 'I have not received my old-age pension for three months', 9],
-  [1, 'hi', 'मेरी माँ की पेंशन बंद हो गई, बैंक वाले कहते हैं ई-केवाईसी करो', "My mother's pension has stopped, the bank says to do e-KYC", 6],
-  [1, 'bn', 'আমার বয়স্ক ভাতা তিন মাস ধরে বন্ধ', 'My old-age allowance has been stopped for three months', 2],
-  // Ward 3 — ration
-  [3, 'hi', 'राशन की दुकान महीने में सिर्फ दो दिन खुलती है', 'The ration shop opens only two days a month', 13],
-  [3, 'te', 'మా కుటుంబానికి ఇంకా రేషన్ కార్డు రాలేదు', 'Our family still has not received a ration card', 8],
-  [3, 'hi', 'राशन कार्ड में मेरे बच्चों का नाम नहीं जुड़ा', "My children's names have not been added to the ration card", 5],
-  [3, 'en', 'Ration dealer gives less rice than what is written, 5 kg missing each month', 'Ration dealer gives less rice than what is written, 5 kg missing each month', 2],
-  // Ward 3 — health centre
-  [3, 'hi', 'प्राथमिक स्वास्थ्य केंद्र में डॉक्टर हफ्ते में एक बार आते हैं, बुखार में दवा नहीं मिलती', 'The doctor comes to the primary health centre once a week, we do not get medicine for fever', 7],
-  [3, 'ta', 'மருத்துவமனையில் மருத்துவர் இல்லை, காய்ச்சலுக்கு மருந்து இல்லை', 'There is no doctor at the hospital and no medicine for fever', 4],
-  [3, 'en', 'Pregnant women in ward 3 have no ambulance, 108 takes two hours to reach us', 'Pregnant women in ward 3 have no ambulance, 108 takes two hours to reach us', 1],
-  // Ward 1 — blocked drains
-  [1, 'hi', 'नाली जाम है, गंदा पानी घरों में घुस रहा है, मच्छर बहुत हैं', 'The drain is blocked, dirty water is entering homes, there are lots of mosquitoes', 10],
-  [1, 'te', 'మురుగు కాలువ నిండిపోయింది, దోమలు ఎక్కువయ్యాయి', 'The sewage drain is overflowing, mosquitoes have increased', 6],
-  [1, 'en', 'Open drain near Ramnagar school is overflowing, the smell is unbearable', 'Open drain near Ramnagar school is overflowing, the smell is unbearable', 3],
-  // Ward 2 — street lights
-  [2, 'hi', 'गली की स्ट्रीट लाइट दस दिन से बंद है', 'The street light in our lane has been off for ten days', 9],
-  [2, 'te', 'వీధి దీపాలు వెలగడం లేదు, రాత్రి ఆడవాళ్లకు భయంగా ఉంది', 'Street lights are not working, women feel unsafe at night', 2],
-  // Ward 1 — dirty water tank
-  [1, 'hi', 'पानी की टंकी से गंदा पानी आ रहा है, बच्चे बीमार पड़ रहे हैं', 'Dirty water is coming from the water tank, children are falling sick', 5],
-  [1, 'en', 'Overhead tank in Ramnagar not cleaned for a year, water smells bad', 'Overhead tank in Ramnagar not cleaned for a year, water smells bad', 2],
-  // Ward 4 — widow pension
-  [4, 'hi', 'विधवा पेंशन का फॉर्म छह महीने पहले भरा था, अभी तक कुछ नहीं हुआ', 'I filled the widow pension form six months ago, nothing has happened yet', 8],
-  [4, 'te', 'వితంతు పింఛన్ కోసం దరఖాస్తు చేశాను, ఇంకా మంజూరు కాలేదు', 'I applied for widow pension, it has not been sanctioned yet', 3],
-];
-
-const daysAgo = (d, hourOffset = 0) => new Date(Date.now() - d * 864e5 - hourOffset * 36e5).toISOString();
-const phoneFor = (i) => `98${String(48000000 + i * 7919).padStart(8, '0')}`;
-
-function seed(store) {
-  store.reset();
-  REQUESTS.forEach(([ward, lang, transcript, translation, ago], i) => {
-    const phone = phoneFor(i);
-    // Deterministic demographic mix: ~60% women, ~45% can't read, a third 60+.
-    const gender = i % 5 < 3 ? 'f' : 'm';
-    const literate = i % 9 < 4 ? 'no' : 'yes';
-    store.insert('users', { phone, lang, ward, gender, literate, age60plus: i % 3 === 0, createdAt: daysAgo(ago + 1) });
-    const c = classifyLocal(transcript, { lang, ward, translation });
-    const req = store.insert('requests', {
-      id: store.nextId('r'), phone, lang, transcript, translation,
-      translationSource: 'seed', topic: c.topic, object: c.object, ward: c.ward,
-      urgency: c.urgency, summary: c.summary, engine: 'keywords', audioUrl: null,
-      source: i % 4 === 1 ? 'missed-call' : 'app', notes: [], groupId: null,
-      createdAt: daysAgo(ago, i % 7),
-    });
-    assignGroup(store, req);
-  });
-
-  // Agenda items with votes from villagers in that ward.
-  const plan = [
-    { object: 'road', ward: 2, yes: 12, no: 3, status: 'inspection', ago: 2 },
-    { object: 'pension', ward: 1, yes: 15, no: 4, status: 'forwarded', ago: 1 },
-    { object: 'clinic', ward: 3, yes: 9, no: 1, status: 'agenda', ago: 0.5 },
-  ];
-  let voter = 100;
-  for (const p of plan) {
-    const group = store.find('groups', (g) => g.object === p.object && g.ward === p.ward);
-    if (!group) continue;
-    group.onAgenda = true;
-    const item = store.insert('agenda', { id: store.nextId('a'), groupId: group.id, createdAt: daysAgo(p.ago + 1) });
-    for (let k = 0; k < p.yes + p.no; k++) {
-      store.insert('votes', { agendaId: item.id, phone: phoneFor(voter++), vote: k < p.yes ? 'yes' : 'no', via: k % 3 ? 'voice' : 'button', createdAt: daysAgo(p.ago) });
-    }
-    const text = {};
-    for (const { code } of I18N.LANGS) {
-      text[code] = `${I18N.WARD_WORD[code]} ${p.ward} · ${I18N.itemLabel(p.object, code)}: ${I18N.statusText(p.status, code)}`;
-    }
-    store.insert('updates', { id: store.nextId('u'), groupId: group.id, ward: p.ward, statusKey: p.status, text, untranslated: [], createdAt: daysAgo(p.ago) });
-  }
-  store.flush();
-  return { requests: store.data.requests.length, groups: store.data.groups.length };
+// Deterministic PRNG so every reset gives identical data (QA-32).
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 }
 
-module.exports = { seed, WARDS, REQUESTS };
+const GP = {
+  id: 'kondapur', lgd: 'SAMPLE', name: { en: 'Kondapur', te: 'కొండాపూర్', hi: 'कोंडापुर' },
+  full: { en: 'Kondapur Gram Panchayat', te: 'కొండాపూర్ గ్రామ పంచాయతీ', hi: 'कोंडापुर ग्राम पंचायत' },
+  district: 'Siddipet', state: 'Telangana', languages: ['te', 'hi', 'en'], sample: true,
+  wards: [
+    { n: 1, name: { en: 'School road', te: 'బడి రోడ్డు', hi: 'स्कूल रोड' }, icon: 'school' },
+    { n: 2, name: { en: 'Water tank', te: 'నీళ్ల ట్యాంకు', hi: 'पानी की टंकी' }, icon: 'droplets' },
+    { n: 3, name: { en: 'Hanuman temple', te: 'హనుమాన్ గుడి', hi: 'हनुमान मंदिर' }, icon: 'landmark' },
+    { n: 4, name: { en: 'Market', te: 'మార్కెట్', hi: 'बाज़ार' }, icon: 'store' },
+  ],
+  officials: [
+    { role: 'sarpanch', name: 'Padma', initials: 'PS', title: 'Sarpanch · Kondapur' },
+    { role: 'secretary', name: 'Anil Kumar', initials: 'AK', title: 'Panchayat secretary' },
+  ],
+};
+
+// Sample voice clips (synthetic voices, generated by scripts/gen-seed-audio.js).
+const CLIPS = {
+  S1: { lang: 'te', voice: 'te-IN-ShrutiNeural', text: 'మా ఇంటి దగ్గర చేతి పంపు రెండు నెలల నుంచి పని చేస్తలేదు. నీళ్ల కోసం దూరం పోవాల్సి వస్తుంది.', en: "The handpump near our house hasn't worked for two months. We have to go far for water." },
+  S2: { lang: 'te', voice: 'te-IN-MohanNeural', text: 'గుడి దగ్గర చేతి పంపు పాడైపోయింది. ఆడవాళ్లు రోజూ దూరం నుంచి నీళ్లు తెచ్చుకుంటున్నారు.', en: 'The handpump near the temple is broken. Women fetch water from far away every day.' },
+  S3: { lang: 'te', voice: 'te-IN-ShrutiNeural', text: 'హనుమాన్ గుడి వీధిలో చేతి పంపు రిపేర్ చేయించండి. పిల్లలకు తాగడానికి నీళ్లు లేవు.', en: 'Please get the handpump on Hanuman temple street repaired. Children have no drinking water.' },
+  S4: { lang: 'hi', voice: 'hi-IN-SwaraNeural', text: 'मंदिर के पास वाला हैंडपंप दो महीने से खराब है।', en: 'The handpump near the temple has been broken for two months.' },
+  S5: { lang: 'te', voice: 'te-IN-MohanNeural', text: 'బడి రోడ్డులో వీధి దీపాలు వెలగడం లేదు, రాత్రి పిల్లలు భయపడుతున్నారు.', en: 'Streetlights on the school road are not working; children are scared at night.' },
+  S6: { lang: 'te', voice: 'te-IN-ShrutiNeural', text: 'మార్కెట్ దగ్గర మురుగు కాలువ పొంగుతోంది, వాసన భరించలేకపోతున్నాం.', en: "The drain near the market is overflowing; we can't bear the smell." },
+  S7: { lang: 'hi', voice: 'hi-IN-MadhurNeural', text: 'राशन की दुकान हफ्ते में सिर्फ एक दिन खुलती है।', en: 'The ration shop opens only one day a week.' },
+  S8: { lang: 'te', voice: 'te-IN-ShrutiNeural', text: 'అంగన్‌వాడీలో పిల్లలకు తాగడానికి నీళ్లు లేవు.', en: 'There is no drinking water for the children at the anganwadi.' },
+  S9: { lang: 'te', voice: 'te-IN-MohanNeural', text: 'మూడు నెలలుగా వృద్ధాప్య పింఛను రాలేదు.', en: 'The old-age pension has not come for three months.' },
+  S10: { lang: 'te', voice: 'te-IN-MohanNeural', text: 'రోడ్డు మీద గుంతలు, బైక్ మీద వెళ్లలేకపోతున్నాం.', en: "Potholes on the road, we can't go by bike." },
+  S11: { lang: 'te', voice: 'te-IN-ShrutiNeural', text: 'బడి దగ్గర నీళ్లు నిలుస్తున్నాయి, దోమలు ఎక్కువైనాయి.', en: 'Water is standing near the school, mosquitoes have increased.' },
+  S12: { lang: 'te', voice: 'te-IN-MohanNeural', text: 'స్కూల్ పక్కన మురుగు నీరు నిలిచిపోయింది.', en: 'Sewage water has collected next to the school.' },
+  S13: { lang: 'te', voice: 'te-IN-MohanNeural', text: 'ఉపాధి పని గురించి చెప్పాలి', en: null, noise: true },
+  S14: { lang: 'te', voice: 'te-IN-ShrutiNeural', text: 'వర్షం పడితే ఎస్సీ కాలనీ రోడ్డు మీద నీళ్లు నిలుస్తాయి.', en: 'When it rains, water floods the SC colony road.' },
+};
+
+// Text-only sample transcripts (assisted entries) per object, rotated.
+const PHRASES = {
+  handpump: ['గుడి దగ్గర చేతి పంపు పని చేయడం లేదు', 'చేతి పంపు పాడైంది, నీళ్లు రావడం లేదు', 'మా వీధి చేతి పంపు రిపేర్ చేయండి'],
+  streetlight: ['బడి రోడ్డులో వీధి దీపాలు వెలగడం లేదు', 'రాత్రి చీకటిగా ఉంది, వీధి లైట్లు లేవు'],
+  drain: ['మార్కెట్ దగ్గర మురుగు కాలువ పొంగుతోంది', 'కాలువ నిండిపోయింది, దోమలు ఎక్కువ'],
+  ration: ['రేషన్ దుకాణం వారంలో ఒక్క రోజే తెరుస్తారు', 'राशन की दुकान बंद रहती है'],
+  anganwadi: ['అంగన్‌వాడీలో నీళ్లు లేవు', 'అంగన్‌వాడీ పిల్లలకు తాగునీరు కావాలి'],
+  pension: ['పింఛను మూడు నెలలుగా రాలేదు', 'వృద్ధాప్య పింఛను ఆగిపోయింది'],
+  road: ['ఎస్సీ కాలనీ రోడ్డు మీద వర్షం నీళ్లు నిలుస్తాయి', 'రోడ్డు గుంతలతో నిండిపోయింది'],
+  garbage: ['చెత్త తీయడం లేదు, వాసన వస్తోంది'],
+  electricity: ['కరెంటు రోజూ పోతోంది', 'ट्रांसफार्मर खराब है, बिजली नहीं आती'],
+  school: ['బడిలో టీచర్ రావడం లేదు'],
+  mgnrega: ['ఉపాధి హామీ పని దొరకడం లేదు', 'జాబ్ కార్డు ఉన్నా ఉపాధి పని లేదు'],
+  clinic: ['ఆసుపత్రిలో డాక్టర్ ఉండటం లేదు'],
+};
+
+// One row per open group: [object, ward, people, yes, no, firstDaysAgo, newThisWeek, urgency, onAgenda, title?, summaryEn, summaryTe]
+const GROUPS = [
+  ['handpump', 3, 23, 14, 3, 12, 4, 'high', true, { en: 'Handpump broken near temple', te: 'గుడి దగ్గర చేతి పంపు పాడైంది', hi: 'मंदिर के पास हैंडपंप खराब' },
+    'The only handpump on the temple lane has been broken for about two months. Women walk to the Ward 2 borewell, about 1 km each way, several times a day.',
+    'గుడి వీధిలోని ఒకే ఒక్క చేతి పంపు రెండు నెలలుగా పనిచేయడం లేదు. మహిళలు రోజుకు చాలాసార్లు వార్డు 2 బోరు దగ్గరికి నడిచి వెళ్తున్నారు.'],
+  ['streetlight', 1, 17, 12, 2, 9, 3, 'medium', true, { en: 'Streetlights out, school road', te: 'బడి రోడ్డు వీధి దీపాలు వెలగడం లేదు', hi: 'स्कूल रोड पर स्ट्रीट लाइट बंद' },
+    'Most streetlights on the school road have been off for over a week. Parents say children are afraid to walk back from tuition after dark.', 'బడి రోడ్డులోని వీధి దీపాలు వారం రోజులుగా వెలగడం లేదు. చీకటి పడ్డాక పిల్లలు నడవడానికి భయపడుతున్నారు.'],
+  ['drain', 4, 14, 9, 1, 21, 0, 'high', true, { en: 'Drain overflow at market', te: 'మార్కెట్ దగ్గర మురుగు కాలువ పొంగుతోంది', hi: 'बाज़ार में नाली उफन रही' },
+    'The open drain beside the market overflows onto the road after every rain. Shopkeepers report bad smell and mosquitoes.', 'మార్కెట్ పక్కన మురుగు కాలువ ప్రతి వర్షానికి రోడ్డు మీదికి పొంగుతోంది. వాసన, దోమలు ఎక్కువయ్యాయి.'],
+  ['ration', 2, 18, 6, 4, 6, 5, 'medium', false, { en: 'Ration shop shut weekdays', te: 'రేషన్ దుకాణం వారంలో ఒక్క రోజే తెరుస్తోంది', hi: 'राशन की दुकान बंद' },
+    'The fair price shop opens only one day a week, so daily-wage families lose a day of work to collect rice.', 'రేషన్ దుకాణం వారంలో ఒక్క రోజే తెరుస్తున్నారు. కూలీ కుటుంబాలు బియ్యం కోసం ఒక రోజు పని మానుకోవాల్సి వస్తోంది.'],
+  ['anganwadi', 2, 9, 8, 0, 4, 4, 'high', true, { en: 'No water at anganwadi', te: 'అంగన్‌వాడీలో నీరు లేదు', hi: 'आंगनवाड़ी में पानी नहीं' },
+    'The anganwadi centre has had no drinking water for the children since its tap broke.', 'కుళాయి పాడైనప్పటి నుంచి అంగన్‌వాడీ కేంద్రంలో పిల్లలకు తాగునీరు లేదు.'],
+  ['pension', 3, 11, 5, 1, 15, 0, 'medium', false, { en: 'Pension delayed 3 months', te: 'మూడు నెలలుగా వృద్ధుల పింఛను రాలేదు', hi: 'पेंशन 3 महीने से रुकी' },
+    'Several elderly residents have not received their old-age pension for three months.', 'చాలా మంది వృద్ధులకు మూడు నెలలుగా పింఛను రాలేదు.'],
+  ['road', 4, 8, 2, 1, 10, 2, 'medium', true, { en: 'Road floods, SC colony', te: 'ఎస్సీ కాలనీ రోడ్డు వర్షానికి మునుగుతోంది', hi: 'एससी कॉलोनी की सड़क पर पानी' },
+    'The SC colony road floods after rain and has deep potholes; two-wheelers cannot pass.', 'వర్షం పడితే ఎస్సీ కాలనీ రోడ్డు మునుగుతోంది, గుంతలతో బైక్ వెళ్లడం లేదు.'],
+  ['garbage', 1, 6, 0, 0, 18, 0, 'medium', false, null, 'Garbage is not being collected near the school road.', 'బడి రోడ్డు దగ్గర చెత్త తీయడం లేదు.'],
+  ['electricity', 2, 8, 0, 0, 7, 2, 'medium', false, null, 'Frequent power cuts; the Ward 2 transformer trips every evening.', 'రోజూ కరెంటు పోతోంది, వార్డు 2 ట్రాన్స్‌ఫార్మర్ సాయంత్రం ఆగిపోతోంది.'],
+  ['school', 1, 4, 0, 0, 11, 0, 'medium', false, null, 'The primary school teacher has been absent often this month.', 'ఈ నెల బడి టీచర్ తరచూ రావడం లేదు.'],
+  ['mgnrega', 3, 4, 0, 0, 13, 1, 'medium', false, null, 'Job-card holders say no MGNREGA work has been opened this season.', 'ఈ సీజన్‌లో ఉపాధి హామీ పని మొదలుపెట్టలేదు.'],
+  ['clinic', 4, 3, 0, 0, 8, 0, 'high', false, null, 'The sub-centre ANM visits rarely; people travel to Siddipet for basic care.', 'ఉప ఆరోగ్య కేంద్రానికి ఏఎన్ఎం అరుదుగా వస్తున్నారు.'],
+  ['drain', 1, 3, 0, 0, 2, 3, 'medium', false, { en: 'Stagnant water near school', te: 'బడి దగ్గర నిలిచిన నీరు', hi: 'स्कूल के पास रुका पानी' }, 'Water is standing next to the school and mosquitoes have increased.', 'బడి పక్కన నీళ్లు నిలిచి దోమలు పెరిగాయి.'],
+  ['other', 3, 1, 0, 0, 0, 1, 'low', false, { en: 'Voice note to tag (Ward 3)', te: 'ఇతర అవసరం', hi: 'दूसरी ज़रूरत' }, 'A voice note that could not be transcribed.', ''],
+];
+
+const WARD_POOL = { 1: 52, 2: 41, 3: 61, 4: 32 }; // people heard by ward = 186
+const NAMES_F = ['Lakshmi', 'Sarojamma', 'Renuka', 'Padmavathi', 'Yadamma', 'Sujatha', 'Anitha', 'Mallamma', 'Swapna', 'Kavitha'];
+const NAMES_M = ['Ramulu', 'Srinivas', 'Yadagiri', 'Narsimha', 'Raju', 'Venkatesh', 'Mallesh', 'Ravi', 'Balraj', 'Shankar'];
+
+function seed(store, opts = {}) {
+  const now = opts.now || Date.now();
+  const rand = rng(20261130);
+  store.reset();
+  const d = store.data;
+  const iso = (t) => new Date(t).toISOString();
+  // Next Gram Sabha: Tuesday 10:00 IST (1 Dec 2026 in the designs).
+  const next = new Date(now + 5.5 * HOUR); // IST wall clock
+  const add = (2 - next.getUTCDay() + 7) % 7 || 7;
+  const meet = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth(), next.getUTCDate() + add, 4, 30));
+  d.gp = { ...GP, nextMeeting: { date: meet.toISOString().slice(0, 10), time: '10:00', place: { en: 'Panchayat office', te: 'పంచాయతీ కార్యాలయం', hi: 'पंचायत कार्यालय' } } };
+  d.staff = DEMO_STAFF.map((s) => ({
+    id: store.id('st'), role: s.role, username: s.username, phone: s.phone, name: s.name, initials: s.initials, title: s.title,
+    passwordHash: hashPassword(s.password),
+  }));
+  d.sessions = [];
+  d.otps = [];
+  d.settings = defaultSettings();
+  const svc = createService(store);
+
+  /* ---- villagers: 186 people across 4 wards ---- */
+  const pool = { 1: [], 2: [], 3: [], 4: [] };
+  let phoneN = 9100000000;
+  for (const [w, n] of Object.entries(WARD_POOL)) {
+    for (let i = 0; i < n; i++) {
+      const phone = String(phoneN++);
+      const v = { id: store.id('v'), phoneHash: svc._phone.phoneHash(phone), phoneEnc: svc._phone.encPhone(phone), phoneMasked: svc._phone.maskPhone(phone), phoneList: `${phone.slice(0, 2)}xxxxx${phone.slice(-3)}`, lang: 'te', ward: Number(w), channel: 'app', gender: 'm', age: 30, literate: true, createdAt: iso(now - 40 * DAY), tokens: [], sample: true, verification: 'verified', verifiedAt: iso(now - 40 * DAY) };
+      d.villagers.push(v);
+      pool[w].push(v);
+    }
+  }
+  // Global inclusion targets: 46% women, 38% can't read, 21% aged 60+, 31% missed call.
+  const all = d.villagers;
+  const pick = (k, set) => { const idx = all.map((_, i) => i).sort(() => rand() - 0.5).slice(0, k); idx.forEach((i) => set(all[i])); };
+  const handpumpPeople = pool[3].slice(0, 23);
+  handpumpPeople.forEach((v, i) => { v.gender = i < 14 ? 'f' : 'm'; v.channel = [0, 1, 2, 3, 14, 15, 16, 17, 18].includes(i) ? 'ivr' : 'app'; v.age = i < 7 ? 61 + i : 28 + i; v.lang = i === 20 || i === 21 ? 'hi' : 'te'; v.literate = i % 3 !== 0; v.fixed = true; });
+  const rest = all.filter((v) => !v.fixed);
+  const assign = (k, f) => rest.sort(() => rand() - 0.5).slice(0, k).forEach(f);
+  assign(86 - 14, (v) => { v.gender = 'f'; });
+  assign(71 - handpumpPeople.filter((v) => !v.literate).length, (v) => { v.literate = false; });
+  assign(40 - 7, (v) => { v.age = 60 + Math.floor(rand() * 18); });
+  for (const v of rest) if (v.age === 30) v.age = 22 + Math.floor(rand() * 37);
+  assign(58 - 9, (v) => { v.channel = 'ivr'; });
+  assign(14, (v) => { v.lang = 'hi'; });
+  void pick;
+  // Lakshmi, 58, Ward 3, Telugu, app: the persona from the docs (request no. 12).
+  const lakshmi = handpumpPeople[10];
+  Object.assign(lakshmi, { name: 'Lakshmi', gender: 'f', age: 58, channel: 'app', lang: 'te', literate: false, phoneHash: svc._phone.phoneHash('9876500012'), phoneEnc: svc._phone.encPhone('9876500012'), phoneMasked: svc._phone.maskPhone('9876500012'), phoneList: '98xxxxx012' });
+  const ramulu = handpumpPeople[14];
+  Object.assign(ramulu, { name: 'Ramulu', gender: 'm', age: 34, channel: 'ivr' });
+  d.residents = d.villagers.map((v, i) => ({
+    id: store.id('rs'), name: v.name || `Resident ${i + 1}`, phoneHash: v.phoneHash, phoneEnc: v.phoneEnc, phoneMasked: v.phoneMasked, phoneList: v.phoneList,
+    ward: v.ward, voterId: `TS${String(100000 + i)}`, houseNo: `${v.ward}-${(i % 80) + 1}`,
+    aadhaarLast4: String(1000 + (i % 9000)).slice(-4), active: true, createdAt: v.createdAt, updatedAt: v.createdAt,
+  }));
+  // The /ivr keypad calls from this number. It is on the Ward 3 roll so the demo can file a need.
+  const ivrPhone = '9811100123';
+  d.residents.push({
+    id: store.id('rs'), name: 'IVR demo line', phoneHash: svc._phone.phoneHash(ivrPhone), phoneEnc: svc._phone.encPhone(ivrPhone),
+    phoneMasked: svc._phone.maskPhone(ivrPhone), phoneList: '98xxxxx123', ward: 3, voterId: 'TSIVR', houseNo: '3-IVR',
+    aadhaarLast4: '0123', active: true, createdAt: iso(now), updatedAt: iso(now),
+  });
+
+  /* ---- groups, requests ---- */
+  const pinned = new Map();
+  const reqs = [];
+  const wardUsed = { 1: 0, 2: 0, 3: 23, 4: 0 };
+  let phraseI = 0;
+  for (const spec of GROUPS) {
+    const [object, ward, people, yes, no, firstAgo, newWeek, urgency, onAgenda, title, sumEn, sumTe] = spec;
+    const o = OBJECTS[object];
+    const g = { id: store.id('g'), ward, topic: o.topic, object, title: title || { ...o.title }, summary: { en: sumEn, local: sumTe, lang: 'te' }, summaryEn: sumEn,
+      status: 'open', agenda: null, decision: null, history: [], linkedGroupId: null, createdAt: iso(now - firstAgo * DAY), sample: true };
+    g.history.push({ status: 'received', at: g.createdAt });
+    d.groups.push(g);
+    const raisers = object === 'handpump' ? handpumpPeople : pool[ward].slice(wardUsed[ward], wardUsed[ward] += people);
+    raisers.forEach((v, i) => {
+      // first raiser at firstAgo; the last `newWeek` raisers fall inside the last 7 days.
+      let ago;
+      if (i === 0) ago = firstAgo * DAY;
+      else if (i >= people - newWeek) ago = (0.2 + rand() * 6.5) * DAY;
+      else ago = (7.5 + rand() * Math.max(0.5, firstAgo - 7.6)) * DAY;
+      if (firstAgo < 7) ago = Math.min(ago, firstAgo * DAY);
+      reqs.push({ v, g, object, ward, urgency, ago, idx: i });
+    });
+  }
+
+  // Special requests from the designs.
+  const byGroup = (obj, ward) => d.groups.find((x) => x.object === obj && x.ward === ward);
+  const special = [
+    { match: (r) => r.v === lakshmi, number: 12, clip: 'S1', ago: 3 * DAY + 5 * HOUR, share: true, conf: 0.94 },
+    { match: (r) => r.v === ramulu, number: 9, clip: 'S2', ago: 5 * DAY, share: true, conf: 0.91, channel: 'ivr' },
+    { match: (r) => r.g === byGroup('handpump', 3) && r.idx === 3, clip: 'S3', share: true, conf: 0.9 },
+    { match: (r) => r.g === byGroup('handpump', 3) && r.idx === 20, clip: 'S4', share: true, conf: 0.88 },
+    { match: (r) => r.g === byGroup('streetlight', 1) && r.idx === 0, clip: 'S5', share: true, conf: 0.93 },
+    { match: (r) => r.g === byGroup('drain', 4) && r.idx === 0, clip: 'S6', share: true, conf: 0.9 },
+    { match: (r) => r.g === byGroup('ration', 2) && r.idx === 17, number: 29, clip: 'S7', ago: 1 * HOUR, conf: 0.62, review: 'low_confidence', lang: 'hi', share: true },
+    { match: (r) => r.g === byGroup('anganwadi', 2) && r.idx === 0, clip: 'S8', share: true, conf: 0.92 },
+    { match: (r) => r.g === byGroup('pension', 3) && r.idx === 0, clip: 'S9', share: true, conf: 0.9 },
+    { match: (r) => r.g === byGroup('road', 4) && r.idx === 7, number: 26, clip: 'S10', ago: 3 * HOUR, conf: 0.71, review: 'low_confidence', share: true },
+    { match: (r) => r.g === byGroup('road', 4) && r.idx === 0, clip: 'S14', share: true, conf: 0.86 },
+    { match: (r) => r.g === byGroup('drain', 1) && r.idx === 2, number: 31, clip: 'S11', ago: 8 * 60000, conf: 0.48, review: 'low_confidence', share: true,
+      cands: [{ object: 'drain', topic: 'sanitation', share: 0.48 }, { object: 'clinic', topic: 'health', share: 0.31 }] },
+    { match: (r) => r.g === byGroup('drain', 1) && r.idx === 1, number: 30, clip: 'S12', ago: 22 * 60000, conf: 0.57, review: 'low_confidence', channel: 'ivr', share: true },
+    { match: (r) => r.g === byGroup('other', 3), number: 28, clip: 'S13', ago: 2 * HOUR, conf: 0.12, review: 'no_transcript', channel: 'ivr', noTranscript: true, share: true },
+    { match: (r) => r.g === byGroup('mgnrega', 3) && r.idx === 3, number: 24, ago: 5 * HOUR, conf: 0.66, review: 'abuse', flagged: true, hidden: true, text: 'పని గురించి అడిగితే [పేరు] తిడుతున్నాడు', en: 'When we ask about work, [a named person] abuses us.' },
+  ];
+  for (const s of special) { const r = reqs.find(s.match); if (r) Object.assign(r, { s }); if (r && s.ago) r.ago = s.ago; if (r && s.number) pinned.set(s.number, r); }
+
+  reqs.sort((a, b) => b.ago - a.ago);
+  let n = 0;
+  const used = new Set(pinned.keys());
+  for (const r of reqs) {
+    if (!r.s || !r.s.number) { do { n++; } while (used.has(n)); r.number = n; } else r.number = r.s.number;
+  }
+  d.seq.num = Math.max(...reqs.map((r) => r.number));
+
+  let durations = {};
+  try { durations = require('../public/audio/seed/durations.json'); } catch {}
+  let reviewedToday = 0;
+  for (const r of reqs) {
+    const s = r.s || {};
+    const clip = s.clip ? CLIPS[s.clip] : null;
+    const lang = s.lang || (clip && clip.lang) || r.v.lang;
+    const phrases = PHRASES[r.object] || ['పంచాయతీకి ఒక అవసరం'];
+    const transcript = s.noTranscript ? '' : s.text || (clip ? clip.text : phrases[phraseI++ % phrases.length]);
+    const createdAt = iso(now - r.ago);
+    const conf = s.conf || Math.round((0.78 + rand() * 0.18) * 100) / 100;
+    let review = s.review ? { state: s.flagged ? 'flagged' : 'needs', reason: s.review } : null;
+    if (!review && reviewedToday < 11 && r.ago < 30 * DAY && rand() < 0.2) { review = { state: 'reviewed', reason: 'spot_check', at: iso(now - rand() * 3 * HOUR), by: 'secretary' }; reviewedToday++; }
+    const req = {
+      id: store.id('r'), number: r.number, villagerId: r.v.id, channel: s.channel || r.v.channel, lang,
+      audio: clip ? { url: `/audio/seed/${s.clip}.mp3`, mime: 'audio/mpeg', bytes: 0, hash: `seed-${s.clip}`, duration: durations[s.clip] ? Math.round(durations[s.clip] * 10) / 10 : null } : null,
+      shareVoice: Boolean(s.share), hidden: Boolean(s.hidden), transcript, translation: s.en || (clip && clip.en) || r.g.summary.en, translationSource: clip || s.en ? 'sample' : 'sample-gist',
+      topic: r.g.topic, object: r.object, ward: r.ward, urgency: r.urgency, safety: false, confidence: conf,
+      candidates: s.cands || [{ object: r.object, topic: r.g.topic, share: conf }],
+      summary: s.noTranscript ? `Voice note, Ward ${r.ward} (listen)` : r.g.summaryEn.split('.')[0], engines: { stt: s.noTranscript ? 'none' : 'sample', translate: 'sample', classify: 'keywords' },
+      groupId: r.g.id, status: 'confirmed', review, idempotencyKey: null, createdAt, confirmedAt: createdAt, sample: true,
+    };
+    d.requests.push(req);
+  }
+  if (CLIPS.S13 && d.requests.find((x) => x.number === 28)) d.requests.find((x) => x.number === 28).translation = '';
+
+  /* ---- votes: 57 non-raisers + 11 raisers, village-wide ---- */
+  const raisedIds = new Set(d.requests.map((r) => r.villagerId));
+  const nonRaisers = all.filter((v) => !raisedIds.has(v.id));
+  const raiserList = all.filter((v) => raisedIds.has(v.id));
+  let nr = 0; let rr = 0;
+  for (const spec of GROUPS) {
+    const [object, ward, , yes, no] = spec;
+    const g = d.groups.find((x) => x.object === object && x.ward === ward);
+    const members = new Set(d.requests.filter((r) => r.groupId === g.id).map((r) => r.villagerId));
+    for (let i = 0; i < yes + no; i++) {
+      let v;
+      if (nr < nonRaisers.length) v = nonRaisers[nr++];
+      else { do { v = raiserList[rr++ % raiserList.length]; } while (members.has(v.id)); }
+      d.votes.push({ id: store.id('vt'), groupId: g.id, villagerId: v.id, value: i < yes ? 'yes' : 'no', channel: v.channel, method: rand() < 0.4 ? 'voice' : 'tap', ts: iso(now - (0.5 + rand() * 6) * DAY), sample: true });
+    }
+  }
+
+  /* ---- agenda: 4 items already on it (the demo adds the handpump as the 5th) ---- */
+  const agendaOrder = [['handpump', 3, 1], ['streetlight', 1, 5], ['drain', 4, 7], ['anganwadi', 2, 2], ['road', 4, 3]];
+  for (const [object, ward, daysAgo] of agendaOrder) {
+    const g = d.groups.find((x) => x.object === object && x.ward === ward);
+    svc.addToAgenda(g.id, 'seed');
+    const at = iso(now - daysAgo * DAY);
+    g.agenda.addedAt = at;
+    g.history.forEach((h) => { if (h.status === 'on_agenda') h.at = at; });
+    d.updates.filter((u) => u.groupId === g.id).forEach((u) => { u.ts = at; u.author = 'Sarpanch Padma'; });
+    d.deliveries.filter((x) => d.updates.some((u) => u.id === x.updateId && u.groupId === g.id)).forEach((x) => { x.ts = at; if (rand() < 0.7) x.heardAt = at; });
+  }
+  const pump = d.groups.find((x) => x.object === 'handpump' && x.ward === 3);
+  if (pump && !pump.verifiedAt) {
+    pump.verifiedAt = pump.createdAt;
+    pump.history.unshift({ status: 'verified', at: pump.createdAt });
+  }
+  /* ---- 40 named sign-ins on top of the anonymous sample ----
+   * Phones are in the 98000021xx demo range. Pending and rejected people are
+   * not on the roll, so a later sign-in does not silently verify them.
+   * Their requests and votes are a new Ward 1 group, so the handpump score stays 68.4.
+   */
+  const EXTRA = [
+    ['Saritha', 'f', 29], ['Venkatesh', 'm', 41], ['Padmavathi', 'f', 54], ['Srinivas', 'm', 36],
+    ['Yadamma', 'f', 67], ['Mallesh', 'm', 44], ['Anjali', 'f', 22], ['Raju', 'm', 31],
+    ['Nagamani', 'f', 61], ['Narsimha', 'm', 58],
+    ['Swathi', 'f', 24], ['Ramesh', 'm', 39], ['Lalitha', 'f', 46], ['Suresh', 'm', 33],
+    ['Sunitha', 'f', 28], ['Mahesh', 'm', 42], ['Bharathi', 'f', 51], ['Kishan', 'm', 27],
+    ['Shyamala', 'f', 63], ['Naveen', 'm', 23],
+    ['Renuka', 'f', 35], ['Praveen', 'm', 30], ['Sujatha', 'f', 48], ['Anjaneyulu', 'm', 56],
+    ['Kavitha', 'f', 26], ['Satyam', 'm', 45], ['Vijaya', 'f', 52], ['Yadaiah', 'm', 64],
+    ['Durga', 'f', 38], ['Bikshapathi', 'm', 49],
+    ['Radha', 'f', 33], ['Shankar', 'm', 40], ['Anitha', 'f', 21], ['Gopal', 'm', 37],
+    ['Swapna', 'f', 25], ['Narayana', 'm', 70], ['Mallamma', 'f', 66], ['Naresh', 'm', 29],
+    ['Aruna', 'f', 43], ['Ravi', 'm', 34],
+  ];
+  // 32 verified, 6 pending, 2 rejected. Ten people in each ward.
+  const EXTRA_STATUS = [
+    'verified', 'verified', 'verified', 'verified', 'verified', 'verified', 'verified', 'pending', 'rejected', 'verified',
+    'verified', 'verified', 'verified', 'verified', 'verified', 'verified', 'pending', 'verified', 'verified', 'pending',
+    'verified', 'verified', 'verified', 'verified', 'pending', 'verified', 'verified', 'verified', 'rejected', 'verified',
+    'verified', 'verified', 'verified', 'verified', 'verified', 'pending', 'verified', 'verified', 'pending', 'verified',
+  ];
+  const REJECT_WHY = {
+    8: 'House number does not match the ward roll',
+    28: 'This phone is already on the roll of a neighbouring village',
+  };
+  const named = EXTRA.map((row, i) => {
+    const [name, gender, age] = row;
+    const ward = Math.floor(i / 10) + 1;
+    const phone = String(9800002101 + i);
+    const status = EXTRA_STATUS[i];
+    const createdAt = iso(now - (status === 'pending' ? (i % 3) : status === 'rejected' ? 4 : 6 + (i % 14)) * DAY);
+    const houseNo = `${ward}-${12 + (i % 10)}`;
+    const voterId = `TS${ward}${String(2101 + i)}`;
+    const aadhaarLast4 = String(4800 + i).slice(-4);
+    const v = {
+      id: store.id('v'), name, gender, age, ward, lang: i % 11 === 0 ? 'hi' : 'te', channel: i % 7 === 0 ? 'ivr' : 'app',
+      phoneHash: svc._phone.phoneHash(phone), phoneEnc: svc._phone.encPhone(phone), phoneMasked: svc._phone.maskPhone(phone),
+      phoneList: `${phone.slice(0, 2)}xxxxx${phone.slice(-3)}`, literate: age < 60, createdAt, tokens: [], sample: true, sampleNamed: true,
+      verification: status, verifiedAt: status === 'verified' ? createdAt : null,
+      verifyReason: status === 'rejected' ? REJECT_WHY[i] : null,
+    };
+    if (status === 'pending') v.claim = { name, ward, houseNo, voterId, aadhaarLast4, at: createdAt };
+    d.villagers.push(v);
+    if (status === 'verified') {
+      d.residents.push({
+        id: store.id('rs'), name, phoneHash: v.phoneHash, phoneEnc: v.phoneEnc, phoneMasked: v.phoneMasked, phoneList: v.phoneList,
+        ward, voterId, houseNo, aadhaarLast4, active: true, createdAt, updatedAt: createdAt,
+      });
+    }
+    return v;
+  });
+  const tap = {
+    id: store.id('g'), ward: 1, topic: 'water', object: 'water',
+    title: { en: 'Street tap leaking', te: 'వీధి కుళాయి లీక్', hi: 'गली का नल टपक रहा है' },
+    summary: { en: 'The street tap on the school road leaks all day. The lane stays wet and children slip.', local: 'బడి రోడ్డు కుళాయి రోజంతా కారుతోంది.', lang: 'te' },
+    summaryEn: 'The street tap on the school road leaks all day.',
+    status: 'open', agenda: null, decision: null, history: [{ status: 'received', at: iso(now - 5 * DAY) }, { status: 'verified', at: iso(now - 2 * DAY) }],
+    linkedGroupId: null, createdAt: iso(now - 5 * DAY), verifiedAt: iso(now - 2 * DAY), sample: true,
+  };
+  d.groups.push(tap);
+  const raisers = named.filter((v) => v.ward === 1 && v.verification === 'verified').slice(0, 4);
+  raisers.forEach((v, i) => {
+    const n = d.seq.num + 1 + i;
+    const createdAt = iso(now - (5 - i) * DAY);
+    d.requests.push({
+      id: store.id('r'), number: n, villagerId: v.id, channel: v.channel, lang: v.lang,
+      audio: null, shareVoice: false, hidden: false,
+      transcript: 'బడి రోడ్డు దగ్గర వీధి కుళాయి రోజంతా కారుతోంది', translation: 'The street tap on the school road leaks all day.', translationSource: 'sample',
+      topic: 'water', object: 'water', ward: 1, urgency: 'medium', safety: false, confidence: 0.91,
+      candidates: [{ object: 'water', topic: 'water', share: 0.91 }],
+      summary: 'Street tap leaking on the school road', engines: { stt: 'sample', translate: 'sample', classify: 'keywords' },
+      groupId: tap.id, status: 'confirmed', review: null, idempotencyKey: null, createdAt, confirmedAt: createdAt, sample: true,
+    });
+  });
+  d.seq.num += raisers.length;
+  const ward1Verified = named.filter((v) => v.ward === 1 && v.verification === 'verified');
+  [ward1Verified[0], ...ward1Verified.slice(4, 7)].filter(Boolean).forEach((v) => {
+    d.votes.push({ id: store.id('vt'), groupId: tap.id, villagerId: v.id, value: 'yes', channel: v.channel, method: 'tap', ts: iso(now - 1 * DAY), sample: true });
+  });
+  d.audit = [];
+  d.counters.declines = 3;
+  store.flush();
+  return { villagers: d.villagers.length, requests: d.requests.length, groups: d.groups.length, votes: d.votes.length };
+}
+
+module.exports = { seed, CLIPS, GP };

@@ -1,0 +1,57 @@
+/*
+ * Voice Gram Sabha: villager app (/app). Screens 01-11 of the approved design,
+ * plus start, phone, ward, declined, error and my-data screens in the same
+ * design language. Every screen speaks; the speaker button replays it.
+ * Source: client/villager/*.js, concatenated into public/js/app.js by scripts/build-client.js.
+ */
+(function () {
+  'use strict';
+  var C = window.VGS, A = window.VGSAudio, R = window.VGSRecorder, O = window.VGSOutbox, I = window.VGSIcon;
+  var $screen = document.getElementById('screen');
+  var $live = document.getElementById('live');
+  var KEY = 'vgs.villager.v2';
+
+  /* ---------------- state ---------------- */
+  var S = load();
+  S.meta = null;
+  var cur = { name: null, params: {}, leave: null };
+  var draft = null;          // current request view from the server
+  var mine = null;           // the villager's own recording { url, levels, durationS }
+  var needs = null, myReqs = null, active = null;
+  var listening = null;      // current yes/no listener
+
+  function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+  function save() {
+    // The session itself is an httpOnly cookie. This only remembers the onboarding choices.
+    var keep = { lang: S.lang, villager: S.villager, consent: S.consent, shareVoice: S.shareVoice, phone: S.phone, ward: S.ward };
+    try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch (e) { /* private mode */ }
+  }
+  function L() { return S.lang || S.pendingLang || 'te'; }
+  function t(k, v) { return C.t(k, L(), v); }
+  function h(k, v) { return C.helper(k, v); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fontOf(l) { return l === 'hi' ? "'Noto Sans Devanagari'" : l === 'en' ? 'var(--font-display)' : 'var(--font-te)'; }
+  function mmss(s) { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+  function uid() { return 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function dateShort(iso) { if (!iso) return ''; var d = new Date(iso); return d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+  function seqDur(items) { return (items || []).reduce(function (n, id) { return n + (typeof id === 'string' ? A.clipDur(id) : (id.d || 0)); }, 0); }
+  function track(type, props) {
+    try { if (navigator.sendBeacon) navigator.sendBeacon('/api/events', new Blob([JSON.stringify({ type: type, props: props || {} })], { type: 'application/json' })); } catch (e) { /* ignore */ }
+  }
+
+  /* ---------------- api ---------------- */
+  function api(path, opts) {
+    opts = opts || {};
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, opts.timeout || 15000);
+    var headers = { 'Content-Type': 'application/json' };
+    return fetch(path, { method: opts.method || (opts.body ? 'POST' : 'GET'), headers: headers, credentials: 'include', body: opts.body ? JSON.stringify(opts.body) : undefined, signal: ctl && ctl.signal })
+      .then(function (r) {
+        clearTimeout(timer);
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok) { var e = new Error((j.error && j.error.code) || 'HTTP_' + r.status); e.status = r.status; e.key = j.error && j.error.message_key; e.body = j; throw e; }
+          return j;
+        });
+      }, function (err) { clearTimeout(timer); var e = new Error('NETWORK'); e.network = true; e.cause = err; throw e; });
+  }

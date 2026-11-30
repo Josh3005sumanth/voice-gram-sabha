@@ -1,0 +1,100 @@
+/* ==========================================================================
+   Voice Gram Sabha — Design tokens v1.0
+   Source: docs/05-ux-and-voice-spec.md §2 + logo/final (Circle Voice)
+   One file, consumed by the villager PWA and the panchayat dashboard.
+   ========================================================================== */
+
+@font-face { font-family: "Poppins"; src: url("assets/fonts/Poppins-Regular.ttf"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Poppins"; src: url("assets/fonts/Poppins-Medium.ttf"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Poppins"; src: url("assets/fonts/Poppins-SemiBold.ttf"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Poppins"; src: url("assets/fonts/Poppins-Bold.ttf"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("assets/fonts/Inter.ttf"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Noto Sans Telugu"; src: url("assets/fonts/NotoSansTelugu.ttf"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Noto Sans Devanagari"; src: url("assets/fonts/NotoSansDevanagari.ttf"); font-weight: 100 900; font-display: swap; }
+
+:root {
+  /* ---- Brand ------------------------------------------------------------ */
+  --terracotta-900: #5E200C;
+  --terracotta-800: #7A2A10;
+  --terracotta-700: #962F12;   /* pressed */
+  --terracotta-600: #B8431F;   /* BRAND · primary action, mic */
+  --clay-500:       #C56A40;   /* BRAND · secondary figures */
+  --terracotta-300: #E6A88A;
+  --terracotta-200: #F3CDB8;
+  --terracotta-100: #FAE3D5;
+  --terracotta-50:  #FDF1E9;
+
+  --cream-50:  #FFFBF5;        /* raised surface on cream */
+  --cream-100: #FFF4E0;        /* BRAND · villager background */
+  --cream-200: #F8E8CC;        /* tinted fills */
+  --cream-300: #EBD8B7;        /* borders on cream */
+  --cream-400: #D9C29A;
+
+  --ink-900: #1C2420;          /* BRAND · text (14.6:1 on cream) */
+  --ink-800: #2A3430;
+  --ink-700: #3D4843;
+  --ink-600: #525D57;          /* secondary text (6.3:1 on cream) */
+  --ink-500: #5F6964;          /* tertiary text (≥5:1 on white & paper) */
+  --ink-300: #A9B0AB;
+  --ink-200: #CDD2CE;
+  --ink-100: #E7EAE7;
+
+  /* ---- Semantic --------------------------------------------------------- */
+  --ok-700: #155C37;  --ok-600: #1E7B4A;  --ok-100: #D6EEDF;  --ok-50: #EAF6EE;
+  --no-700: #8C1D17;  --no-600: #B3261E;  --no-100: #F8D9D6;  --no-50: #FCEDEB;
+  --warn-700: #7A4F00; --warn-600: #9A6400; --warn-500: #E0A100; --warn-100: #FBEBC2; --warn-50: #FDF5DF;
+  --info-700: #174A84; --info-600: #1F5FA8; --info-100: #D8E6F6; --info-50: #ECF3FB;
+
+  /* Topic hues (icons + tinted tiles; text always ink) */
+  --t-water: #1F6FB2;   --t-water-bg: #E2EFFA;
+  --t-power: #B07800;   --t-power-bg: #FCF0CF;
+  --t-sanit: #4D7A3A;   --t-sanit-bg: #E6F0DE;
+  --t-ration:#9C5A12;   --t-ration-bg:#F7E6CF;
+  --t-health:#B3263E;   --t-health-bg:#F9DDE2;
+  --t-road:  #5B5F66;   --t-road-bg:  #E9EAEC;
+  --t-pension:#6A4C9C;  --t-pension-bg:#ECE5F6;
+  --t-edu:   #0F7C74;   --t-edu-bg:   #D9F0EE;
+  --t-work:  #7A5A2E;   --t-work-bg:  #F1E7D8;
+
+  /* ---- Surfaces (dashboard) --------------------------------------------- */
+  --paper:   #FAF6EF;          /* dashboard canvas */
+  --surface: #FFFFFF;
+  --line:    #ECE3D4;
+  --line-strong: #DCCFB9;
+  --sidebar: #1C2420;
+
+  /* ---- Typography ------------------------------------------------------- */
+  --font-display: "Poppins", "Noto Sans Telugu", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-text: "Inter", "Noto Sans Telugu", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-te: "Noto Sans Telugu", "Poppins", system-ui, sans-serif;
+  --font-num: "Poppins", system-ui, sans-serif;
+
+  /* Villager scale (min body 20 px, labels 18 px) */
+  --v-hero: 72px; --v-display: 44px; --v-h1: 32px; --v-h2: 26px; --v-body: 20px; --v-label: 18px; --v-helper: 15px;
+  /* Dashboard scale */
+  --d-display: 32px; --d-h1: 24px; --d-h2: 18px; --d-h3: 16px; --d-body: 14px; --d-small: 13px; --d-micro: 12px;
+
+  /* ---- Spacing (4-pt) --------------------------------------------------- */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px; --s-16: 64px;
+
+  /* ---- Radius ----------------------------------------------------------- */
+  --r-xs: 6px; --r-sm: 10px; --r-md: 14px; --r-lg: 20px; --r-xl: 28px; --r-pill: 999px;
+
+  /* ---- Elevation (one tactile level + overlay) -------------------------- */
+  --e-0: 0 0 0 1px var(--line);
+  --e-1: 0 1px 2px rgba(60, 36, 16, .06), 0 2px 8px rgba(60, 36, 16, .06);
+  --e-2: 0 2px 4px rgba(60, 36, 16, .06), 0 10px 28px rgba(60, 36, 16, .10);
+  --e-3: 0 24px 64px rgba(28, 36, 32, .22);
+  --e-mic: 0 12px 32px rgba(184, 67, 31, .38), 0 2px 6px rgba(184, 67, 31, .30);
+
+  /* ---- Touch targets ---------------------------------------------------- */
+  --tap-min: 48px; --tap-primary: 64px; --tap-confirm: 72px; --mic: 152px;
+
+  /* ---- Motion ----------------------------------------------------------- */
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --dur-fast: 120ms; --dur: 220ms; --pulse: 1.2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

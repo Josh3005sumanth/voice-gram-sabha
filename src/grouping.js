@@ -4,7 +4,8 @@
  * Same ward + same topic + same concrete object => same issue. For vague
  * "other" requests we fall back to word overlap (Jaccard similarity).
  */
-const { OBJECTS } = require('./classify');
+// Legacy helper kept so older scripts can still load. Live ranking is src/ranking.js.
+const { OBJECTS } = require('../shared/catalog');
 
 const URGENCY_WEIGHT = { low: 1, medium: 2, high: 3 };
 const STOPWORDS = new Set('the a an in of to and is are for our we my me i it on at be has have been not no from with this that please there'.split(' '));
@@ -27,8 +28,8 @@ function maxUrgency(a, b) {
 }
 
 function titleFor(object) {
-  const o = OBJECTS.find((x) => x.key === object);
-  return o ? o.label : 'Other issue';
+  const o = OBJECTS[object];
+  return o ? o.title.en : 'Other issue';
 }
 
 /** Put a request into an existing open issue, or open a new one. Mutates store. */

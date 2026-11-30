@@ -1,0 +1,143 @@
+<!-- Design system | p -->
+<style>
+body { background: var(--paper); }
+.ds { width: 1440px; padding: 56px 80px 80px; }
+.ds header { display: flex; align-items: center; gap: 20px; padding-bottom: 32px; border-bottom: 1px solid var(--line); }
+.ds header img { height: 48px; }
+.ds header h1 { margin: 0; font: 600 34px/1.1 var(--font-display); letter-spacing: -.02em; }
+.ds header p { margin: 6px 0 0; color: var(--ink-600); font-size: 15px; }
+.ds h2 { font: 600 13px/1 var(--font-text); letter-spacing: .1em; text-transform: uppercase; color: var(--terracotta-700); margin: 44px 0 18px; display: flex; align-items: center; gap: 10px; }
+.ds h2::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.row { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+.panel { background: #fff; border-radius: 16px; box-shadow: var(--e-0); padding: 20px; }
+.panel--cream { background: var(--cream-100); }
+.cap { font: 500 12px/1.4 var(--font-text); color: var(--ink-500); margin-top: 10px; }
+.cap b { color: var(--ink-900); font-weight: 600; }
+.sw { min-width: 0; }
+.sw .c { height: 92px; border-radius: 14px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); display: flex; align-items: flex-end; padding: 10px; font: 600 12px/1 var(--font-num); }
+.sw b { display: block; font: 600 13px/1.3 var(--font-text); margin-top: 10px; }
+.sw span { font: 500 12px/1.4 var(--font-text); color: var(--ink-500); }
+.ramp { display: flex; border-radius: 12px; overflow: hidden; height: 44px; width: 100%; }
+.ramp i { flex: 1; display: flex; align-items: flex-end; padding: 6px; font: 600 10px/1 var(--font-num); font-style: normal; }
+.type { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.tl { display: flex; align-items: baseline; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.tl:last-child { border-bottom: 0; }
+.tl code { width: 150px; flex-shrink: 0; font: 500 12px/1.3 var(--font-num); color: var(--ink-500); }
+.sp-row { display: flex; align-items: flex-end; gap: 14px; }
+.sp-row div { display: flex; flex-direction: column; align-items: center; gap: 8px; font: 500 11px/1 var(--font-num); color: var(--ink-500); }
+.sp-row i { display: block; background: var(--terracotta-200); border-radius: 3px; }
+.rad div { width: 64px; height: 64px; background: var(--cream-200); box-shadow: inset 0 0 0 1.5px var(--cream-400); display: grid; place-items: center; font: 600 12px/1 var(--font-num); }
+.el div { width: 150px; height: 90px; border-radius: 16px; background: #fff; display: grid; place-items: center; font: 600 12px/1 var(--font-num); color: var(--ink-600); }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.lbl { font: 600 12px/1 var(--font-text); color: var(--ink-600); margin-bottom: 14px; display: flex; justify-content: space-between; }
+.lbl span { font-weight: 500; color: var(--ink-500); }
+.mics { display: flex; gap: 28px; align-items: flex-end; justify-content: space-around; }
+.mics > div { display: flex; flex-direction: column; align-items: center; gap: 12px; font: 600 12px/1 var(--font-text); color: var(--ink-600); }
+.mics .v-mic { width: 112px; height: 112px; }
+.topics { display: grid; grid-template-columns: repeat(9, 1fr); gap: 12px; }
+.topics div { display: flex; flex-direction: column; align-items: center; gap: 8px; font: 500 12px/1.2 var(--font-text); color: var(--ink-700); text-align: center; }
+.topics .ico { width: 60px; height: 60px; border-radius: 18px; }
+.rules { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.rule { background: #fff; border-radius: 16px; box-shadow: var(--e-0); padding: 18px; }
+.rule .n { font: 600 12px/1 var(--font-num); color: var(--terracotta-600); }
+.rule b { display: block; font: 600 15px/1.3 var(--font-display); margin: 8px 0 6px; }
+.rule p { margin: 0; font: 400 13px/1.5 var(--font-text); color: var(--ink-600); }
+</style>
+<div class="ds">
+  <header><img src="../assets/logo/lockup-horizontal.svg" alt=""><span style="flex:1"></span><div style="text-align:right"><h1>Design system v1.0</h1><p>tokens.css · components.css · one source for the villager PWA and the panchayat console</p></div></header>
+
+  <h2>Principles (doc 05 §1)</h2>
+  <div class="rules">
+    <div class="rule"><span class="n">D1</span><b>Voice never fails silently</b><p>Studio-recorded prompts, a 56 px replay button on every screen, a visible “now speaking” state.</p></div>
+    <div class="rule"><span class="n">D2</span><b>Zero reading</b><p>≤ 5 words per villager screen, in the user's script. English helper is small and secondary.</p></div>
+    <div class="rule"><span class="n">D3</span><b>Big, forgiving targets</b><p>48 px minimum, 64 px primary, 72 px confirm, 152 px mic. Retry is always one tap.</p></div>
+    <div class="rule"><span class="n">D4</span><b>One action, high contrast</b><p>One terracotta or green action per screen. Text ≥ 4.5:1, icons ≥ 3:1, outdoors-readable.</p></div>
+  </div>
+
+  <h2>Colour</h2>
+  <div class="row" style="display:grid;grid-template-columns:repeat(8,1fr);gap:14px">
+    <div class="sw"><div class="c" style="background:#B8431F;color:#fff">5.4:1 white</div><b>Terracotta 600</b><span>#B8431F · primary, mic</span></div>
+    <div class="sw"><div class="c" style="background:#C56A40;color:#fff"></div><b>Clay 500</b><span>#C56A40 · secondary figures</span></div>
+    <div class="sw"><div class="c" style="background:#FFF4E0;color:var(--ink-900)">ink 14.6:1</div><b>Cream 100</b><span>#FFF4E0 · villager canvas</span></div>
+    <div class="sw"><div class="c" style="background:#1C2420;color:var(--cream-100)"></div><b>Ink 900</b><span>#1C2420 · text, sidebar</span></div>
+    <div class="sw"><div class="c" style="background:#1E7B4A;color:#fff">5.3:1 white</div><b>OK 600</b><span>#1E7B4A · yes, done</span></div>
+    <div class="sw"><div class="c" style="background:#B3261E;color:#fff">6.0:1 cream</div><b>No 600</b><span>#B3261E · no, recording</span></div>
+    <div class="sw"><div class="c" style="background:#1F5FA8;color:#fff">6.4:1 white</div><b>Info 600</b><span>#1F5FA8 · processing, links</span></div>
+    <div class="sw"><div class="c" style="background:#E0A100;color:var(--ink-900)"></div><b>Warn 500</b><span>#E0A100 · low confidence</span></div>
+  </div>
+  <div class="grid3" style="margin-top:16px">
+    <div><div class="ramp"><i style="background:var(--terracotta-50)">50</i><i style="background:var(--terracotta-100)">100</i><i style="background:var(--terracotta-200)">200</i><i style="background:var(--terracotta-300)">300</i><i style="background:var(--clay-500);color:#fff">500</i><i style="background:var(--terracotta-600);color:#fff">600</i><i style="background:var(--terracotta-700);color:#fff">700</i><i style="background:var(--terracotta-800);color:#fff">800</i></div><div class="cap"><b>Terracotta ramp</b> · tints for fills, 700 for pressed and text on tints</div></div>
+    <div><div class="ramp"><i style="background:var(--cream-50)">50</i><i style="background:var(--cream-100)">100</i><i style="background:var(--cream-200)">200</i><i style="background:var(--cream-300)">300</i><i style="background:var(--cream-400)">400</i><i style="background:var(--paper)">paper</i></div><div class="cap"><b>Cream &amp; paper</b> · villager surfaces; paper is the console canvas</div></div>
+    <div><div class="ramp"><i style="background:var(--ink-100)">100</i><i style="background:var(--ink-200)">200</i><i style="background:var(--ink-300)">300</i><i style="background:var(--ink-500);color:#fff">500</i><i style="background:var(--ink-600);color:#fff">600</i><i style="background:var(--ink-700);color:#fff">700</i><i style="background:var(--ink-900);color:#fff">900</i></div><div class="cap"><b>Ink ramp</b> · 500 is the lightest allowed for text (≥ 5:1)</div></div>
+  </div>
+
+  <h2>Type</h2>
+  <div class="type">
+    <div class="panel panel--cream"><div class="lbl">Villager · Noto Sans Telugu + Poppins numerals <span>min body 20 px</span></div>
+      <div class="tl"><code>hero 72 / num</code><span class="num" style="font-size:64px;font-weight:700;color:var(--terracotta-600);line-height:1">12</span></div>
+      <div class="tl"><code>h1 32–34 / 700</code><span class="te" style="font-size:32px;font-weight:700">మీ అవసరం చెప్పండి</span></div>
+      <div class="tl"><code>title 21 / 700</code><span class="te" style="font-size:21px;font-weight:700">చేతి పంపు రిపేర్</span></div>
+      <div class="tl"><code>label 18 / 600</code><span class="te" style="font-size:18px;font-weight:600">వార్డు 3 · 23 మంది</span></div>
+      <div class="tl"><code>helper 15 / Inter</code><span style="font-size:15px;color:var(--ink-600)">Tell your need · tap the mic</span></div></div>
+    <div class="panel"><div class="lbl">Console · Poppins display + Inter text <span>body 14 px</span></div>
+      <div class="tl"><code>display 32 / 600</code><span style="font:600 32px/1.1 var(--font-display);letter-spacing:-.02em">Ranked needs</span></div>
+      <div class="tl"><code>h1 24 / 600</code><span style="font:600 24px/1.2 var(--font-display)">Handpump broken near temple</span></div>
+      <div class="tl"><code>h2 15 / 600</code><span style="font:600 15px/1.2 var(--font-display)">Who is being heard</span></div>
+      <div class="tl"><code>body 14 / 400</code><span style="font-size:14px">Women walk to the Ward 2 borewell, about 1 km each way.</span></div>
+      <div class="tl"><code>overline 11 / 600</code><span style="font:600 11px/1 var(--font-text);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-500)">People · Votes · Urgency</span></div></div>
+  </div>
+
+  <h2>Space, radius, elevation</h2>
+  <div class="grid3">
+    <div class="panel"><div class="lbl">Spacing · 4-pt grid</div><div class="sp-row">
+      <div><i style="width:4px;height:4px"></i>4</div><div><i style="width:8px;height:8px"></i>8</div><div><i style="width:12px;height:12px"></i>12</div><div><i style="width:16px;height:16px"></i>16</div><div><i style="width:20px;height:20px"></i>20</div><div><i style="width:24px;height:24px"></i>24</div><div><i style="width:32px;height:32px"></i>32</div><div><i style="width:48px;height:48px"></i>48</div><div><i style="width:64px;height:64px"></i>64</div></div></div>
+    <div class="panel"><div class="lbl">Radius</div><div class="row rad" style="flex-wrap:nowrap;gap:10px"><div style="border-radius:10px">10</div><div style="border-radius:14px">14</div><div style="border-radius:20px">20</div><div style="border-radius:28px">28</div><div style="border-radius:999px;width:80px">pill</div></div></div>
+    <div class="panel" style="background:var(--paper)"><div class="lbl">Elevation · one tactile level</div><div class="row el"><div style="box-shadow:var(--e-0)">e-0 line</div><div style="box-shadow:var(--e-1)">e-1 card</div></div></div>
+  </div>
+
+  <h2>Villager components</h2>
+  <div class="grid2">
+    <div class="panel panel--cream"><div class="lbl">Mic button · 4 states <span>152 px on Home</span></div>
+      <div class="mics">
+        <div><div class="v-mic">{{i:mic:48:2.2}}</div>Idle · pulse</div>
+        <div><div class="v-mic v-mic--listening"><span style="width:36px;height:36px;border-radius:9px;background:#fff"></span></div>Listening · ring timer</div>
+        <div><div style="position:relative;width:112px;height:112px;display:grid;place-items:center"><svg style="position:absolute;inset:-6px" viewBox="0 0 124 124"><circle cx="62" cy="62" r="58" fill="none" stroke="var(--info-100)" stroke-width="5"/><circle cx="62" cy="62" r="58" fill="none" stroke="var(--info-600)" stroke-width="5" stroke-linecap="round" stroke-dasharray="90 275"/></svg><div class="v-mic v-mic--processing" style="width:100px;height:100px">{{i:audio-lines:40:2.2}}</div></div>Processing</div>
+        <div><div class="v-mic v-mic--disabled">{{i:mic-off:44:2.2}}</div>Blocked</div>
+      </div></div>
+    <div class="panel panel--cream"><div class="lbl">Buttons <span>64 px · confirm 72 px</span></div>
+      <div style="display:flex;gap:12px;margin-bottom:12px"><button class="v-btn v-btn--xl v-btn--no"><span class="v-btn__ic">{{i:x:24:3}}</span>వద్దు</button><button class="v-btn v-btn--xl v-btn--ok"><span class="v-btn__ic">{{i:check:24:3}}</span>అవును</button></div>
+      <div style="display:flex;gap:12px"><button class="v-btn v-btn--outline"><span class="v-btn__ic">{{i:rotate-ccw:22:2.6}}</span>మళ్ళీ</button><button class="v-btn v-btn--primary">హోమ్<span class="v-btn__ic">{{i:arrow-right:22:2.6}}</span></button></div></div>
+    <div class="panel panel--cream"><div class="lbl">Voice feedback <span>D1 · always visible</span></div>
+      <div style="display:flex;gap:16px;align-items:center;margin-bottom:16px"><button class="v-iconbtn v-replay">{{i:volume-2:28:2.2}}</button><button class="v-iconbtn v-replay v-replay--speaking">{{i:volume-2:28:2.2}}</button><div class="v-sayhint" style="align-self:auto"><span class="v-sayhint__mic">{{i:mic:16:2.4}}</span>“అవును” అనండి</div><span class="v-offline">{{i:cloud-off:18:2.4}}ఆఫ్‌లైన్</span></div>
+      <div class="v-prompt" style="margin:0 0 12px"><span class="v-prompt__ic">{{i:volume-2:20:2.4}}</span><span class="bars">{{wave:7:40:6:24:16}}</span><time>0:06 / 0:14</time></div>
+      <div class="v-player"><button class="v-play v-play--solid v-play--sm">{{i:play:20:2.6}}</button><span class="bars">{{wave:8:36:6:26:12}}</span><time>0:18</time></div></div>
+    <div class="panel panel--cream"><div class="lbl">Chips, cards, status timeline</div>
+      <div style="display:flex;gap:8px;margin-bottom:14px"><span class="v-chip">{{i:map-pin:18:2.4}}వార్డు 3</span><span class="v-chip" style="background:var(--t-water-bg)">{{i:droplet:18:2.4}}తాగునీరు</span><span class="v-chip" style="background:var(--terracotta-100);color:var(--terracotta-800)">{{i:ticket:18:2.4}}సంఖ్య 12</span></div>
+      <ol class="v-tl"><li><span class="dot">{{i:inbox:20:2.4}}</span><span class="lbl" style="display:block;margin:0"><b>అందింది</b><span>Received · 12 Nov</span></span><button class="v-play v-play--sm">{{i:play:18:2.6}}</button></li>
+        <li class="now"><span class="dot">{{i:gavel:20:2.4}}</span><span class="lbl" style="display:block;margin:0"><b>ఆమోదం లభించింది</b><span>Approved · 27 Nov</span></span><button class="v-play v-play--sm v-play--solid">{{i:play:18:2.6}}</button></li>
+        <li class="next"><span class="dot">{{i:pickaxe:20:2.4}}</span><span class="lbl" style="display:block;margin:0"><b>పని మొదలు</b><span>Work starts</span></span><span></span></li></ol></div>
+  </div>
+
+  <h2>Topic icons (PRD F6 taxonomy) · tinted tile + ink label</h2>
+  <div class="panel"><div class="topics">
+    <div><span class="ico ico--water">{{i:handpump:30:2}}</span>Water</div>
+    <div><span class="ico ico--power">{{i:streetlight:30:2}}</span>Electricity</div>
+    <div><span class="ico ico--sanit">{{i:drain:30:2}}</span>Sanitation</div>
+    <div><span class="ico ico--road">{{i:construction:28:2}}</span>Roads</div>
+    <div><span class="ico ico--ration">{{i:wheat:28:2}}</span>Ration</div>
+    <div><span class="ico ico--health">{{i:heart-pulse:28:2}}</span>Health</div>
+    <div><span class="ico ico--pension">{{i:hand-coins:28:2}}</span>Pension</div>
+    <div><span class="ico ico--edu">{{i:baby:28:2}}</span>Anganwadi</div>
+    <div><span class="ico ico--work">{{i:shovel:28:2}}</span>MGNREGA work</div>
+  </div></div>
+
+  <h2>Console components</h2>
+  <div class="grid3">
+    <div class="panel"><div class="lbl">Buttons</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="d-btn d-btn--primary">{{i:calendar-plus:16:2.2}}Add to agenda</button><button class="d-btn d-btn--secondary">{{i:megaphone:16:2.2}}Post update</button><button class="d-btn d-btn--ghost">Cancel</button><button class="d-btn d-btn--ok d-btn--sm">{{i:check:14:2.6}}Approve</button><button class="d-btn d-btn--secondary d-btn--sm">{{i:git-merge:14:2.2}}Merge</button></div></div>
+    <div class="panel"><div class="lbl">Chips &amp; rank</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="rank rank--1">1</span><span class="rank rank--2">2</span><span class="rank">4</span><span class="d-chip d-chip--high"><span class="dot"></span>High</span><span class="d-chip d-chip--med"><span class="dot"></span>Medium</span><span class="d-chip d-chip--low"><span class="dot"></span>Low</span><span class="d-chip d-chip--ok">{{i:check:12:2.6}}Checked</span><span class="d-chip d-chip--brand">Ward 3</span></div></div>
+    <div class="panel"><div class="lbl">Audio player · consented clips only</div><div class="d-player"><button class="d-play">{{i:pause:15:2.6}}</button><span class="d-wave">{{wave:41:60:5:26:24}}</span><time class="num">0:06 / 0:14</time></div><div class="d-player" style="margin-top:12px"><button class="d-play d-play--ghost">{{i:play:15:2.6}}</button><span class="d-wave">{{wave:42:60:5:24}}</span><time class="num">0:21</time></div></div>
+    <div class="panel"><div class="lbl">KPI</div><div class="d-kpi" style="padding:0"><div class="d-kpi__l">{{i:venus:16:2}}Women's share</div><div class="d-kpi__v num">46% <small>target 50%</small></div><div class="d-bar" style="position:relative;overflow:visible"><i style="width:46%;background:var(--clay-500);border-radius:3px"></i><span style="position:absolute;left:50%;top:-3px;width:2px;height:12px;background:var(--ink-900)"></span></div></div></div>
+    <div class="panel" style="grid-column:span 2"><div class="lbl">“Why ranked” explainer · the trust feature</div><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:var(--terracotta-50);box-shadow:inset 0 0 0 1px var(--terracotta-100);font:500 13px/1.4 var(--font-text)"><b style="color:var(--terracotta-700)">Why #1</b><span class="d-chip" style="background:#fff">{{i:users-round:13:2.2}}23 people</span>+<span class="d-chip" style="background:#fff">{{i:vote:13:2.2}}½ × 11 net yes</span>×<span class="d-chip" style="background:#fff">{{i:zap:13:2.2}}High urgency ×2</span>×<span class="d-chip" style="background:#fff">{{i:timer:13:2.2}}New this week ×1.2</span><b style="margin-left:auto;color:var(--terracotta-700)" class="num">= 68.4</b></div></div>
+  </div>
+</div>

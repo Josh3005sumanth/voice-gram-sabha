@@ -1,127 +1,24 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sarpanch Dashboard · Voice Gram Sabha</title>
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <script>document.documentElement.dataset.theme = localStorage.getItem('vgs.theme') || 'light';</script>
-  <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/desk.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#1C1915">
+<script>try{var t=localStorage.getItem('vgs-theme')||'system';if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<meta name="description" content="Kondapur Gram Panchayat console. Ranked needs, agenda, meeting mode and spoken updates.">
+<title>Panchayat console · Voice Gram Sabha</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/tokens.css?v=2026-11-29.21">
+<link rel="stylesheet" href="/css/components.css?v=2026-11-29.21">
+<link rel="stylesheet" href="/css/screens.css?v=2026-11-29.21">
+<link rel="stylesheet" href="/css/site.css?v=2026-11-29.21">
 </head>
-<body class="admin">
-  <div id="pin" class="pin-overlay" hidden>
-    <form id="pin-form" class="pin-box">
-      <svg class="ic pin-logo" aria-hidden="true"><use href="/icons.svg#logo"/></svg>
-      <strong>Sarpanch sign in</strong>
-      <span class="muted">Gram Panchayat Kothapally</span>
-      <input id="pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="• • • •" aria-label="Admin PIN" autofocus>
-      <button class="btn primary lg"><svg class="ic"><use href="/icons.svg#lock"/></svg> Open dashboard</button>
-      <small class="muted">Demo PIN: <b>1234</b></small>
-    </form>
-  </div>
-
-  <div class="shell">
-    <aside class="sidebar">
-      <a class="side-brand" href="/">
-        <svg class="ic" aria-hidden="true"><use href="/icons.svg#logo"/></svg>
-        <span><b>Voice Gram Sabha</b><small>GP Kothapally · Sarpanch</small></span>
-      </a>
-      <nav class="side-nav" id="side-nav">
-        <a href="#overview" class="active"><svg class="ic"><use href="/icons.svg#grid"/></svg>Overview</a>
-        <a href="#issues-sec"><svg class="ic"><use href="/icons.svg#list"/></svg>Ranked needs<span class="count" id="nav-issues"></span></a>
-        <a href="#wards-sec"><svg class="ic"><use href="/icons.svg#map"/></svg>Ward map</a>
-        <a href="#agenda"><svg class="ic"><use href="/icons.svg#kanban"/></svg>Agenda &amp; votes</a>
-        <a href="#updates-sec"><svg class="ic"><use href="/icons.svg#news"/></svg>Voice updates</a>
-        <a href="#impact"><svg class="ic"><use href="/icons.svg#chart"/></svg>Impact</a>
-        <a href="#feed-sec"><svg class="ic"><use href="/icons.svg#spark"/></svg>Live feed</a>
-      </nav>
-      <div class="ai-card" id="ai-card">
-        <div class="ai-title"><svg class="ic"><use href="/icons.svg#spark"/></svg>AI engine</div>
-        <div class="ai-row"><span>Classifier</span><b id="ai-llm">…</b></div>
-        <div class="ai-row"><span>Voice</span><b id="ai-sarvam">…</b></div>
-        <small id="ai-note" class="muted"></small>
-      </div>
-      <div class="side-links">
-        <a class="btn ghost" href="/app" target="_blank" rel="noopener"><svg class="ic"><use href="/icons.svg#mic"/></svg>Villager app</a>
-        <a class="btn ghost" href="/demo" target="_blank" rel="noopener"><svg class="ic"><use href="/icons.svg#play"/></svg>Demo mode</a>
-        <div class="side-row">
-          <button id="reset" class="btn ghost sm" title="Reload the 30 sample requests"><svg class="ic"><use href="/icons.svg#reset"/></svg>Reset data</button>
-          <button id="theme" class="btn ghost sm icon" aria-label="Toggle dark mode"><svg class="ic"><use href="/icons.svg#moon"/></svg></button>
-        </div>
-      </div>
-    </aside>
-
-    <main class="main">
-      <header class="topline" id="overview">
-        <div>
-          <div class="eyebrow" id="today"></div>
-          <h1>Namaste, Sarpanch ji</h1>
-          <p class="muted" id="headline">Here is what your village is asking for.</p>
-        </div>
-        <div class="topline-right">
-          <span class="pill live"><span class="live-dot"></span>Live · <span id="updated-at">—</span></span>
-          <label class="search"><svg class="ic"><use href="/icons.svg#list"/></svg><input id="q" type="search" placeholder="Search needs…" aria-label="Search issues"></label>
-        </div>
-      </header>
-
-      <section class="kpis" id="stats">
-        <div class="kpi skeleton"></div><div class="kpi skeleton"></div><div class="kpi skeleton"></div><div class="kpi skeleton"></div><div class="kpi skeleton"></div>
-      </section>
-
-      <section class="panel" id="issues-sec">
-        <div class="panel-head">
-          <div><h2>Ranked village needs</h2><p class="muted">Score = people × urgency. Similar voice requests are grouped automatically.</p></div>
-          <div class="filters">
-            <div class="seg" id="f-ward" role="radiogroup" aria-label="Filter by ward"></div>
-            <select id="f-topic" aria-label="Filter by topic"><option value="">All topics</option></select>
-          </div>
-        </div>
-        <div class="table-head" aria-hidden="true"><span>#</span><span>Need</span><span>People</span><span>Trend · 14d</span><span>Urgency</span><span></span></div>
-        <div id="issues"><div class="skeleton row"></div><div class="skeleton row"></div><div class="skeleton row"></div></div>
-      </section>
-
-      <div class="two-col">
-        <section class="panel" id="wards-sec">
-          <div class="panel-head"><div><h2>Ward map</h2><p class="muted">Heat = total need score. Click a ward to filter.</p></div></div>
-          <div class="ward-map" id="ward-map"></div>
-        </section>
-        <section class="panel" id="impact">
-          <div class="panel-head"><div><h2>Who is being heard</h2><p class="muted">Round 1 pilot metrics, computed live.</p></div></div>
-          <div id="impact-body"><div class="skeleton" style="height:240px"></div></div>
-        </section>
-      </div>
-
-      <section class="panel" id="agenda">
-        <div class="panel-head"><div><h2>Gram Sabha agenda</h2><p class="muted">Raised → on agenda → villagers vote by voice → done. Every move is spoken back to villagers.</p></div></div>
-        <div class="kanban" id="kanban"></div>
-      </section>
-
-      <div class="two-col">
-        <section class="panel" id="updates-sec">
-          <div class="panel-head"><div><h2>Send a voice update</h2><p class="muted">Spoken to villagers in Hindi, Telugu, Tamil, Marathi, Bengali &amp; English.</p></div></div>
-          <form id="update-form" class="update-form">
-            <label class="field"><span>Issue</span><select id="u-issue" aria-label="Issue"></select></label>
-            <div class="field"><span>Status</span><div class="status-chips" id="u-status" role="radiogroup" aria-label="Status"></div></div>
-            <label class="field"><span>Note (optional)</span>
-              <div class="input-mic"><input id="u-text" placeholder="e.g. Contractor Ramesh starts Monday" aria-label="Message"><button type="button" id="u-mic" class="btn icon" title="Dictate"><svg class="ic"><use href="/icons.svg#mic"/></svg></button></div></label>
-            <button class="btn primary lg"><svg class="ic"><use href="/icons.svg#news"/></svg>Send to villagers</button>
-            <small class="muted" id="u-note"></small>
-          </form>
-          <div id="updates" class="list"></div>
-        </section>
-        <section class="panel" id="feed-sec">
-          <div class="panel-head"><div><h2>Live feed</h2><p class="muted">Every new voice request, as it arrives.</p></div></div>
-          <div id="feed" class="list"></div>
-        </section>
-      </div>
-      <footer class="foot muted">Voice Gram Sabha · built for India Runs on Voice · data stays in this panchayat's server</footer>
-    </main>
-  </div>
-
-  <div id="toast" class="toast" role="status" hidden></div>
-  <script src="/shared/i18n.js"></script>
-  <script src="/voice.js"></script>
-  <script src="/admin.js"></script>
+<body data-s="12" data-app="admin">
+<div id="app"></div>
+<script src="/shared/catalog.js"></script>
+<script src="/js/icons.js"></script>
+<script src="/js/admin.js?v=2026-11-29.21"></script>
 </body>
 </html>

@@ -6,8 +6,6 @@ const http = require('http');
 
 for (const k of ['SARVAM_API_KEY', 'OPENROUTER_API_KEY', 'OPENAI_API_KEY', 'OLLAMA_BASE_URL', 'OLLAMA_MODEL']) delete process.env[k];
 const ai = require('../src/ai');
-const I18N = require('../shared/i18n');
-const { classifyLocal } = require('../src/classify');
 
 /** A tiny stand-in for Ollama's API that answers like qwen3 (with a <think> block). */
 function fakeOllama() {
@@ -84,17 +82,4 @@ test('placeholder keys from .env.example are ignored', () => {
 test('parseLlmJson tolerates think blocks, fences and chatter', () => {
   assert.deepEqual(ai.parseLlmJson('<think>x {y}</think> Sure! {"a":1} hope that helps'), { a: 1 });
   assert.throws(() => ai.parseLlmJson('<think>only thinking</think>'));
-});
-
-test('every illustrated topic chip phrase is understood in all 6 languages', () => {
-  for (const key of I18N.CHIPS) {
-    for (const { code } of I18N.LANGS) {
-      const r = classifyLocal(I18N.CHIP_PHRASES[key][code], { lang: code, ward: 2 });
-      assert.equal(r.object, key, `${key}/${code}`);
-    }
-  }
-});
-
-test('every language has bottom-tab labels', () => {
-  for (const { code } of I18N.LANGS) assert.deepEqual(Object.keys(I18N.TABS[code]).sort(), ['call', 'news', 'speak', 'vote']);
 });

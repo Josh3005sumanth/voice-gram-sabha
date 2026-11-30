@@ -1,0 +1,31 @@
+<!-- Listening | v -->
+<style>
+.rec { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 17px; background: var(--no-50); color: var(--no-700); font: 700 15px/1 var(--font-text); box-shadow: inset 0 0 0 1.5px var(--no-100); }
+.rec i { width: 10px; height: 10px; border-radius: 50%; background: var(--no-600); }
+.timer { text-align: center; font: 600 56px/1 var(--font-num); letter-spacing: -.02em; color: var(--ink-900); }
+.timer small { font-size: 22px; color: var(--ink-600); font-weight: 500; letter-spacing: 0; }
+.v-wave i { background: var(--no-600); }
+.v-wave .q i { background: rgba(179,38,30,.22); }
+.stop-sq { width: 48px; height: 48px; border-radius: 12px; background: #fff; }
+</style>
+<div class="v-screen">
+  {{>status}}
+  {{>appbar}}
+  <div style="display:flex;justify-content:center;margin-top:12px"><span class="rec"><i></i>REC</span></div>
+  <div class="v-title" style="margin-top:14px">
+    <h1 style="font-size:34px">వింటున్నాను…</h1>
+    <p>Listening · speak now</p>
+  </div>
+  <div class="v-wave" style="margin:28px 20px 6px">{{wave:11:30:14:84}}<span style="display:contents" class="q">{{wave:12:12:8:20}}</span></div>
+  <div style="display:grid;place-items:center;margin-top:8px">
+    <div class="v-mic-wrap" style="width:240px;height:240px">
+      <svg class="v-ring" viewBox="0 0 240 240"><circle cx="120" cy="120" r="112" fill="none" stroke="var(--no-100)" stroke-width="10"/><circle cx="120" cy="120" r="112" fill="none" stroke="var(--no-600)" stroke-width="10" stroke-linecap="round" stroke-dasharray="703.7" stroke-dashoffset="563"/></svg>
+      <button class="v-mic v-mic--listening" aria-label="Stop recording"><span class="stop-sq"></span></button>
+    </div>
+  </div>
+  <div class="timer num" style="margin-top:22px">0:12<small> / 1:00</small></div>
+  <div style="flex:1"></div>
+  <div style="text-align:center;font:700 20px/1 var(--font-te);color:var(--ink-900);display:flex;gap:10px;justify-content:center;align-items:center">{{i:square:20:2.6}}ఆపడానికి నొక్కండి</div>
+  <div style="text-align:center;font:500 14px/1 var(--font-text);color:var(--ink-600);margin:8px 0 54px">Tap to stop · stops by itself after silence</div>
+  {{>homeind}}
+</div>
