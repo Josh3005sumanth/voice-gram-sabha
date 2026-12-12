@@ -155,7 +155,7 @@ svg { display: block; flex-shrink: 0; }
 .d-nav a { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; border-radius: 10px; color: #C5CCC6; text-decoration: none; font: 500 13.5px/1 var(--font-text); }
 .d-nav a:hover { background: rgba(255,255,255,.05); }
 .d-nav a.on { background: rgba(184, 67, 31, .22); color: #fff; box-shadow: inset 3px 0 0 #E7A07A; }
-.sample-tag { display: inline-flex; margin-top: 8px; height: 22px; padding: 0 8px; border-radius: 999px; background: rgba(255,244,224,.08); color: #C5CCC6; font: 600 11px/22px var(--font-text); letter-spacing: .04em; }
+.sample-tag { display: inline-flex; margin-top: 8px; height: 22px; padding: 0 8px; border-radius: 999px; background: rgba(255,244,224,.08); color: #F4EDE3; font: 600 11px/22px var(--font-text); letter-spacing: .04em; }
 .d-nav a .cnt { margin-left: auto; min-width: 22px; height: 20px; padding: 0 7px; border-radius: 10px; background: var(--terracotta-600); color: #fff; font: 600 11px/20px var(--font-text); text-align: center; }
 .d-nav a .cnt--muted { background: rgba(255,255,255,.10); color: #C5CCC6; }
 .d-side__foot { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 12px 8px 0; border-top: 1px solid rgba(255,255,255,.08); }
