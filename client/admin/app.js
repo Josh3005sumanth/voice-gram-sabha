@@ -39,6 +39,22 @@
   function save() { /* the session is an httpOnly cookie */ }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function ico(n, s, w) { return I(n, s || 18, w || 2); }
+  var HUMAN = {
+    open: 'Open', on_agenda: 'On agenda', decided: 'Decided', done: 'Done', approved: 'Approved',
+    in_progress: 'In progress', under_review: 'Under review', rejected: 'Rejected', deferred: 'Deferred',
+    inspect: 'Inspecting', received: 'Received', pending: 'Pending', verified: 'Verified', none: 'Not on roll',
+    overdue: 'Overdue', resolved: 'Resolved', on_track: 'On track', closed: 'Closed', flagged: 'Flagged',
+    reviewed: 'Reviewed', needs: 'Needs review', low_confidence: 'Low confidence', no_transcript: 'No transcript',
+    picture_only: 'Picture only', new_ticket: 'New request', spot_check: 'Spot check', restored: 'Restored',
+    high: 'High', medium: 'Medium', med: 'Medium', low: 'Low', promise: 'Promised', review: 'Review',
+  };
+  function humanLabel(s) {
+    if (s == null || s === '') return '';
+    var key = String(s);
+    if (HUMAN[key]) return HUMAN[key];
+    if (key.indexOf('_') < 0) return key;
+    return key.replace(/_/g, ' ').replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); });
+  }
   function nextMonday() {
     var d = new Date();
     d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7));
@@ -119,21 +135,30 @@
       '<div class="d-gp"><b>Kondapur Gram Panchayat</b><span class="te">కొండాపూర్ గ్రామ పంచాయతీ</span><br><span>Siddipet · Telangana · 4 wards</span>' +
       (sum.gp && sum.gp.sample ? '<span class="sample-tag">Sample data</span>' : '') + '</div>' +
       '<div class="d-nav__label">Gram Sabha</div><nav class="d-nav">' + links + '</nav>' +
+      '<a class="side-app" href="/app">Open villager app</a>' +
       '<div class="d-side__foot"><div class="d-avatar"' + (S.role === 'secretary' ? ' style="background:#0F7C74"' : '') + '>' + esc(ini) + '</div><div><b>' + esc(S.name || 'Padma') + '</b><span>' + esc(S.title || 'Sarpanch') + '</span></div>' +
-      '<button data-act="logout" aria-label="Sign out" style="margin-left:auto;color:#7D887F">' + ico('log-out', 18, 2) + '</button></div></aside>';
+      '<button data-act="logout" aria-label="Sign out" style="margin-left:auto;color:#C5CCC6">' + ico('log-out', 18, 2) + '</button></div></aside>';
   }
   function top() {
     var sec = ui.updatedAt ? Math.max(0, Math.round((Date.now() - ui.updatedAt) / 1000)) : 0;
-    return '<div class="d-top"><button class="d-menu" data-act="menu" type="button" aria-label="Open menu">' + ico('list-ordered', 20, 2) + '</button><label class="d-search">' + ico('search', 16, 2) +
+    return '<header class="d-top"><div class="d-top__bar"><button class="d-menu" data-act="menu" type="button" aria-label="Open menu">' + ico('list-ordered', 20, 2) + '</button>' +
+      '<strong class="d-top__place">Kondapur</strong>' +
+      '<label class="d-search">' + ico('search', 16, 2) +
       '<input id="q" value="' + esc(ui.q) + '" placeholder="Search needs or wards..." aria-label="Search">' +
-      '<kbd>/</kbd></label><span class="d-live"><i></i>Live · updated ' + sec + 's ago</span><span style="flex:1"></span>' +
-      '<div class="d-seg"><button class="on" type="button">EN</button><button class="te" type="button" disabled title="Console copy is English in this release">తెలుగు</button></div>' +
-      '<button class="d-btn d-btn--secondary" data-act="demo-tools" data-testid="demo-tools" type="button">Demo</button>' +
-      '<a class="d-btn d-btn--secondary" href="/app" style="width:40px;padding:0;justify-content:center" aria-label="Open the villager app">' + ico('smartphone', 18, 2) + '</a>' +
-      '<button class="d-btn d-btn--secondary" data-act="nav" data-v="settings" aria-label="Settings" style="width:40px;padding:0;justify-content:center">' + ico('settings', 18, 2) + '</button></div>';
+      '<kbd>/</kbd></label><span class="d-live"><i></i><span class="d-live__txt">Live · updated ' + sec + 's ago</span></span><span class="d-top__sp"></span>' +
+      '<div class="d-seg"><button class="on" type="button">EN</button><button class="te" type="button" disabled title="Console copy is English in this release"><span class="seg-long">తెలుగు</span><span class="seg-short">తె</span></button></div>' +
+      '<button class="d-btn d-btn--secondary d-btn--demo" data-act="demo-tools" data-testid="demo-tools" type="button">Demo</button>' +
+      '<a class="d-btn d-btn--secondary d-top__desk" href="/app" aria-label="Open the villager app">' + ico('smartphone', 18, 2) + '</a>' +
+      '<button class="d-btn d-btn--secondary d-top__desk" data-act="nav" data-v="settings" aria-label="Settings">' + ico('settings', 18, 2) + '</button></div></header>';
+  }
+  function tabbar() {
+    var tabs = [['needs', 'list-ordered', 'Needs'], ['agenda', 'calendar-check', 'Agenda'], ['promises', 'shield-check', 'Promises'], ['briefing', 'audio-lines', 'Briefing']];
+    return '<nav class="m-tab" aria-label="Panchayat">' + tabs.map(function (t) {
+      return '<a href="#/' + t[0] + '" class="' + (ui.view === t[0] ? 'on' : '') + '" data-act="nav" data-v="' + t[0] + '">' + ico(t[1], 20, 2) + '<span>' + t[2] + '</span></a>';
+    }).join('') + '<button type="button" data-act="menu"' + (ui.navOpen ? ' class="on"' : '') + '>' + ico('more-horizontal', 20, 2) + '<span>More</span></button></nav>';
   }
   function shell(inner) {
-    return '<div class="d-app">' + side() + '<main class="d-main">' + top() + '<div class="d-content">' + inner + '</div></main></div>' + demoDrawer() + toastEl();
+    return '<div class="d-app">' + side() + '<main class="d-main">' + top() + '<div class="d-content">' + inner + '</div>' + tabbar() + '</main></div>' + demoDrawer() + toastEl();
   }
   function toastEl() {
     if (!ui.toast) return '';
@@ -282,16 +307,16 @@
       '<button class="d-btn d-btn--secondary" data-act="save-inspection" data-id="' + g.id + '" type="button">Save inspection note</button></section></div>' +
       '<aside><section class="d-card"><div class="d-card__head"><h2>Who raised this</h2></div>' + whoHtml + '</section>' +
       (g.updates && g.updates.length ? '<section class="d-card" style="margin-top:16px;padding:16px 20px"><h2 style="margin:0 0 8px;font:600 15px/1.3 var(--font-display)">Latest update</h2><p style="margin:0;font:500 14px/1.5 var(--font-text)">' + esc(g.updates[0].text) + '</p><p style="color:var(--ink-500);font-size:12px">' + esc(g.updates[0].author) + '</p></section>' : '') +
-      (g.promise ? '<section class="d-card promise-card" style="margin-top:16px;padding:16px 20px" data-testid="group-promise"><h2 style="margin:0 0 8px;font:600 15px/1.3 var(--font-display)">Promise</h2><p style="margin:0">' + esc(g.promise.commitment || 'No commitment yet') + '</p><p class="dup__meta">' + esc(g.promise.lead || '') + (g.promise.due ? ' · due ' + esc(g.promise.due) : '') + ' · ' + esc(g.promise.state) + '</p></section>' : '') +
+      (g.promise ? '<section class="d-card promise-card" style="margin-top:16px;padding:16px 20px" data-testid="group-promise"><h2 style="margin:0 0 8px;font:600 15px/1.3 var(--font-display)">Promise</h2><p style="margin:0">' + esc(g.promise.commitment || 'No commitment yet') + '</p><p class="dup__meta">' + esc(g.promise.lead || '') + (g.promise.due ? ' · due ' + esc(g.promise.due) : '') + ' · ' + esc(humanLabel(g.promise.state)) + '</p></section>' : '') +
       '</aside></div>');
     bindDictates();
   }
 
   function dictateBox(id, label, value, placeholder) {
-    return '<div class="dictate" data-testid="dictate-' + id + '"><div class="dictate__top"><span>' + esc(label) + '</span><span class="wispr">Wispr Flow</span></div>' +
-      '<p class="dictate__cue">Focus this box and dictate with Wispr Flow, or use the browser mic. Commitments, owners, and dates are extracted here even with no API key.</p>' +
-      '<textarea id="' + id + '" rows="3" placeholder="' + esc(placeholder || '') + '">' + esc(value || '') + '</textarea>' +
-      '<div class="dictate__row"><button type="button" class="d-btn d-btn--secondary d-btn--sm" data-act="dictate" data-for="' + id + '">' + ico('mic', 14, 2.2) + 'Browser mic</button></div>' +
+    return '<div class="dictate dictate--studio" data-testid="dictate-' + id + '"><div class="dictate__top"><div class="dictate__title"><span>' + esc(label) + '</span><span class="wispr">Wispr Flow</span></div>' +
+      '<button type="button" class="d-btn d-btn--secondary d-btn--sm" data-act="dictate" data-for="' + id + '">' + ico('mic', 14, 2.2) + 'Browser mic</button></div>' +
+      '<p class="dictate__cue">Dictate with Wispr Flow, or the browser mic. Commitment, owner, and due date appear below.</p>' +
+      '<textarea id="' + id + '" rows="4" placeholder="' + esc(placeholder || '') + '">' + esc(value || '') + '</textarea>' +
       '<div id="' + id + '-actions" class="dictate__actions"></div></div>';
   }
   function actionHtml(r) {
@@ -356,14 +381,20 @@
       var title = (p.title && p.title.en) || 'Need';
       var active = p.state !== 'resolved' && p.state !== 'closed';
       var editing = ui.promiseEdit === p.groupId;
+      var resolved = p.state === 'resolved';
+      var late = p.state === 'overdue';
+      var third = resolved ? 'Resolved' : late ? ('Overdue ' + (p.daysOverdue || 0) + 'd') : 'On track';
+      var thirdCls = resolved ? 'is-done' : late ? 'is-late' : 'is-now';
+      var mark = resolved ? '✓' : '';
       var due = '<div class="due-line"><span>Due ' + esc(prettyDate(p.due)) + '</span>' +
         (active ? '<button type="button" class="text-btn" data-act="edit-due" data-id="' + esc(p.groupId) + '">' + (editing ? 'Close' : 'Change date') + '</button>' : '') + '</div>' +
         (editing ? '<label class="due-edit">New date<input class="promise-due" data-id="' + esc(p.groupId) + '" data-orig="' + esc(p.due || '') + '" type="date" value="' + esc(p.due || '') + '" aria-label="Due date"></label><button class="d-btn d-btn--sm d-btn--primary promise-save" data-act="save-promise" data-id="' + esc(p.groupId) + '" type="button" hidden>Save</button>' : '');
-      var nudge = p.state === 'overdue' ? '<button type="button" class="d-btn d-btn--secondary d-btn--sm" data-act="nudge" data-id="' + esc(p.groupId) + '">Open and follow up</button>' : '';
-      return '<article class="promise-row" data-testid="promise-row" data-state="' + esc(p.state) + '"><header><div><b>' + esc(title) + '</b><span>Ward ' + esc(p.ward) + ' · ' + esc(p.lead || 'Panchayat') + '</span></div>' +
-        '<span class="d-chip d-chip--' + (p.state === 'overdue' ? 'no' : p.state === 'resolved' ? 'ok' : 'med') + '">' + esc(p.state) + (p.daysOverdue ? ' · ' + p.daysOverdue + 'd' : '') + '</span></header>' +
+      var nudge = late ? '<button type="button" class="d-btn d-btn--secondary d-btn--sm" data-act="nudge" data-id="' + esc(p.groupId) + '">Open and follow up</button>' : '';
+      var dept = p.department || p.lead || 'Panchayat';
+      return '<article class="promise-row" data-testid="promise-row" data-state="' + esc(p.state) + '"><header><div><b>' + esc(title) + '</b><span class="promise-meta">Ward ' + esc(p.ward) + ' · ' + esc(dept) + '</span></div>' +
+        '<span class="d-chip d-chip--' + (late ? 'no' : resolved ? 'ok' : 'med') + '">' + esc(humanLabel(p.state)) + (p.daysOverdue ? ' · ' + p.daysOverdue + 'd' : '') + '</span></header>' +
         '<p>' + esc(p.commitment || 'No commitment written yet.') + '</p>' +
-        '<ol class="mini-time"><li class="on">Raised</li><li class="' + (p.state === 'resolved' ? 'on' : 'now') + '">' + (p.state === 'resolved' ? 'Done' : 'Promised') + '</li><li class="' + (p.state === 'overdue' ? 'late' : '') + '">' + (p.state === 'overdue' ? 'Late' : 'Due') + '</li></ol>' +
+        '<ol class="pstep" data-testid="promise-step"><li class="is-done"><b aria-hidden="true"></b><span>Raised</span></li><li class="is-done"><b aria-hidden="true"></b><span>Promised</span></li><li class="' + thirdCls + '"><b aria-hidden="true">' + mark + '</b><span>' + esc(third) + '</span></li></ol>' +
         due + nudge + '</article>';
     }).join('') || '<p class="empty-note">No promises yet. Approve a need and dictate a due date.</p>';
     $app.innerHTML = shell('<div class="d-pagehead"><div><h1>Promise tracker</h1><p>What the sabha promised, what is late, and what is finished.</p></div><span class="sp"></span>' +
@@ -418,7 +449,7 @@
     document.body.dataset.s = '13';
     var a = ui.agenda || { items: [], meeting: {} };
     var rows = a.items.map(function (g, i) {
-      return '<tr><td style="padding-left:16px"><span class="rank' + (i < 3 ? ' rank--' + (i + 1) : '') + '">' + (i + 1) + '</span></td><td><button class="need" data-act="open" data-id="' + g.id + '" style="background:none;text-align:left"><span class="ico ico--' + esc(g.tone) + '">' + ico(g.icon, 20, 2) + '</span><div><b>' + esc(g.title.en) + '</b><span class="meta">Ward ' + g.ward + (g.department ? ' · ' + esc(g.department.en) : '') + ' · score ' + g.why.score + ' · ' + esc(g.status) + '</span></div></button></td>' +
+      return '<tr><td style="padding-left:16px"><span class="rank' + (i < 3 ? ' rank--' + (i + 1) : '') + '">' + (i + 1) + '</span></td><td><button class="need" data-act="open" data-id="' + g.id + '" style="background:none;text-align:left"><span class="ico ico--' + esc(g.tone) + '">' + ico(g.icon, 20, 2) + '</span><div><b>' + esc(g.title.en) + '</b><span class="meta">Ward ' + g.ward + (g.department ? ' · ' + esc(g.department.en) : '') + ' · score ' + g.why.score + '</span></div></button> <span class="d-chip">' + esc(humanLabel(g.status)) + '</span></td>' +
         '<td>' + g.why.Y + ' yes / ' + g.why.N + ' no</td><td><button class="d-btn d-btn--sm d-btn--secondary" data-act="focus" data-id="' + g.id + '">Open in meeting</button> ' +
         (g.status === 'on_agenda' ? '<button class="d-btn d-btn--sm d-btn--ghost" data-act="remove" data-id="' + g.id + '">Remove</button>' : '') + '</td></tr>';
     }).join('') || '<tr><td style="padding:24px">Nothing on the agenda yet. Add a need from Ranked needs.</td></tr>';
@@ -460,7 +491,7 @@
       '<div class="segs">' + segs + '</div><div class="mm__clock">' + ico('timer', 18, 2.2) + 'Item ' + (ui.meet + 1) + ' of ' + items.length + ' · ' + elapsed + '</div>' +
       '<span class="mchip" style="margin-left:8px">' + esc(S.name || '') + ' · ' + esc(S.role || '') + '</span>' +
       '<button class="mm__btn" data-act="nav" data-v="needs">' + ico('x', 18, 2.4) + 'Exit</button></div><div class="mm__body"><section class="stage">' +
-      '<div class="kick">Agenda item ' + (ui.meet + 1) + ' <span class="mchip">' + ico('map-pin', 15, 2.4) + 'Ward ' + g.ward + '</span><span class="mchip">' + ico(C.TOPICS[g.topic].icon, 15, 2.4) + esc(C.TOPICS[g.topic].en) + '</span>' + (g.department ? '<span class="mchip">' + esc(g.department.en) + '</span>' : '') + (g.why.safety ? '<span class="mchip mchip--hi">Safety</span>' : '') + '<span class="mchip' + (g.why.urgency === 'high' ? ' mchip--hi' : '') + '">' + ico('zap', 15, 2.4) + esc(g.why.urgency) + ' urgency</span></div>' +
+      '<div class="kick">Agenda item ' + (ui.meet + 1) + ' <span class="mchip">' + ico('map-pin', 15, 2.4) + 'Ward ' + g.ward + '</span><span class="mchip">' + ico(C.TOPICS[g.topic].icon, 15, 2.4) + esc(C.TOPICS[g.topic].en) + '</span>' + (g.department ? '<span class="mchip">' + esc(g.department.en) + '</span>' : '') + (g.why.safety ? '<span class="mchip mchip--hi">Safety</span>' : '') + '<span class="mchip' + (g.why.urgency === 'high' ? ' mchip--hi' : '') + '">' + ico('zap', 15, 2.4) + esc(humanLabel(g.why.urgency)) + ' urgency</span></div>' +
       '<h1><span class="icob" style="background:var(--t-' + esc(g.tone) + '-bg);color:var(--t-' + esc(g.tone) + ')">' + ico(g.icon, 44, 1.9) + '</span>' + esc(g.title.en) + '</h1>' +
       '<div class="te">' + esc(g.title.te) + '</div><div class="stats">' +
       '<div class="st"><span>' + ico('users-round', 18, 2.2) + 'People raised it</span><b class="num">' + g.why.D + '</b></div>' +
@@ -552,7 +583,7 @@
       var play = cur.audio && cur.audio.url
         ? '<button class="d-btn d-btn--sm d-btn--secondary" data-testid="play-clip" data-act="play" data-url="' + esc(cur.audio.url) + '" data-text="' + esc(cur.transcript || cur.summary || '') + '">' + ico(playing ? 'square' : 'play', 14, 2.4) + (playing ? 'Stop' : 'Play clip') + '</button>'
         : '<button class="d-btn d-btn--sm d-btn--secondary" data-testid="play-clip" data-act="noclip" data-msg="No recording for #' + esc(cur.number) + '. This was filed as a voice note without an audio clip.">' + ico('play', 14, 2.4) + 'Play clip</button>';
-      panel = '<section class="d-card panel" data-testid="review-panel"><div class="panel__hd"><b>Request #' + esc(cur.number) + '</b><span class="sp" style="flex:1"></span><span class="d-chip">' + esc(cur.review && cur.review.reason || 'review') + '</span></div>' +
+      panel = '<section class="d-card panel" data-testid="review-panel"><div class="panel__hd"><b>Request #' + esc(cur.number) + '</b><span class="sp" style="flex:1"></span><span class="d-chip">' + esc(humanLabel((cur.review && cur.review.reason) || 'review')) + '</span></div>' +
         '<div class="sec"><h4>Heard as</h4><p style="margin:0;font:500 15px/1.55 var(--font-te)">' + esc(cur.transcript || cur.summary || 'No words yet. Listen, or pick a topic.') + '</p><div style="margin-top:8px">' + play + '</div>' +
         (ui.clipNote ? '<p class="review-note" data-testid="clip-note">' + esc(ui.clipNote) + '</p>' : '') + '</div>' +
         '<div class="sec"><h4>Put it in the right place</h4><div class="sel2"><label class="dd"><small>Topic</small><select id="robj" data-testid="review-topic" aria-label="Topic">' + objs + '</select></label><label class="dd"><small>Ward</small><select id="rward" data-testid="review-ward" aria-label="Ward">' + wards + '</select></label></div>' +
@@ -754,11 +785,11 @@
     var rows = (data.users || []).slice(0, 80).map(function (u) {
       var actions = u.verification === 'pending' ? '<button class="d-btn d-btn--sm d-btn--primary" data-act="approve" data-id="' + u.id + '">Approve</button><button class="d-btn d-btn--sm d-btn--secondary" data-act="reject" data-id="' + u.id + '">Reject</button>' : '';
       var pill = u.verification === 'verified' ? 'ok' : u.verification === 'rejected' ? 'no' : u.verification === 'pending' ? 'pending' : 'none';
-      return '<tr><td>' + esc(u.name) + '</td><td class="num">' + esc(u.phone) + '</td><td>W' + esc(u.ward || '–') + '</td><td><span class="d-chip d-chip--' + pill + '" data-testid="user-status">' + esc(u.verification || 'not on roll') + '</span>' +
+      return '<tr><td>' + esc(u.name) + '</td><td class="num">' + esc(u.phone) + '</td><td>W' + esc(u.ward || '–') + '</td><td><span class="d-chip d-chip--' + pill + '" data-testid="user-status">' + esc(humanLabel(u.verification) || 'Not on roll') + '</span>' +
         (u.verification === 'rejected' && u.verifyReason ? '<div class="meta">' + esc(u.verifyReason) + '</div>' : '') + '</td><td>' + ago(u.createdAt) + '</td><td>' + u.requests + '</td><td>' + u.votes + '</td><td>' + actions + '</td></tr>';
     }).join('') || '<tr><td colspan="8" style="padding:20px">No users match.</td></tr>';
     var audit = (data.audit || []).slice(0, 8).map(function (a) {
-      return '<div style="padding:6px 0;border-top:1px solid var(--line);font:500 13px/1.4 var(--font-text)"><b>' + esc(a.action) + '</b> · ' + esc(a.actor) + (a.detail && a.detail.reason ? ' · ' + esc(a.detail.reason) : '') + '</div>';
+      return '<div style="padding:6px 0;border-top:1px solid var(--line);font:500 13px/1.4 var(--font-text)"><b>' + esc(humanLabel(a.action)) + '</b> · ' + esc(a.actor) + (a.detail && a.detail.reason ? ' · ' + esc(humanLabel(a.detail.reason)) : '') + '</div>';
     }).join('');
     var f = ui.roll || {};
     var fe = ui.rollErr || {};
@@ -814,7 +845,7 @@
     if (ui.brief) {
       var items = (ui.brief.items || []).map(function (it, i) {
         var title = it.title || '';
-        var badge = it.urgency ? '<span class="d-chip d-chip--' + (it.urgency === 'high' ? 'high' : 'med') + '">' + esc(it.urgency) + '</span>' : (it.state ? '<span class="d-chip d-chip--' + (it.state === 'overdue' ? 'no' : 'ok') + '">' + esc(it.state) + '</span>' : '');
+        var badge = it.urgency ? '<span class="d-chip d-chip--' + (it.urgency === 'high' ? 'high' : 'med') + '">' + esc(humanLabel(it.urgency)) + '</span>' : (it.state ? '<span class="d-chip d-chip--' + (it.state === 'overdue' ? 'no' : 'ok') + '">' + esc(humanLabel(it.state)) + '</span>' : '');
         var meta = it.people != null
           ? ('Ward ' + it.ward + ' · ' + it.people + ' people · score ' + it.score)
           : ((it.lead || 'Panchayat') + (it.due ? ' · due ' + prettyDate(it.due) : '') + (it.daysOverdue ? ' · ' + it.daysOverdue + ' days late' : ''));
