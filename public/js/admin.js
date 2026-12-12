@@ -26,6 +26,8 @@
     ['needs', 'list-ordered', 'Ranked needs', ''],
     ['agenda', 'calendar-check', 'Agenda', 'agenda'],
     ['promises', 'shield-check', 'Promises', 'overdue'],
+    ['briefing', 'audio-lines', 'Voice briefing', ''],
+    ['mandal', 'landmark', 'Mandal', ''],
     ['meeting', 'presentation', 'Meeting mode', ''],
     ['updates', 'megaphone', 'Spoken updates', ''],
     ['review', 'inbox', 'Review queue', 'review'],
@@ -127,11 +129,12 @@
       '<input id="q" value="' + esc(ui.q) + '" placeholder="Search needs, wards, request no." aria-label="Search" style="flex:1;border:0;background:transparent;font:inherit;color:inherit;outline:none">' +
       '<kbd>/</kbd></label><span class="d-live"><i></i>Live · updated ' + sec + 's ago</span><span style="flex:1"></span>' +
       '<div class="d-seg"><button class="on" type="button">EN</button><button class="te" type="button" disabled title="Console copy is English in this release">తెలుగు</button></div>' +
+      '<button class="d-btn d-btn--secondary" data-act="demo-tools" data-testid="demo-tools" type="button">Demo</button>' +
       '<a class="d-btn d-btn--secondary" href="/app" style="width:40px;padding:0;justify-content:center" aria-label="Open the villager app">' + ico('smartphone', 18, 2) + '</a>' +
       '<button class="d-btn d-btn--secondary" data-act="nav" data-v="settings" aria-label="Settings" style="width:40px;padding:0;justify-content:center">' + ico('settings', 18, 2) + '</button></div>';
   }
   function shell(inner) {
-    return '<div class="d-app">' + side() + '<main class="d-main">' + top() + '<div class="d-content">' + inner + '</div></main></div>' + toastEl();
+    return '<div class="d-app">' + side() + '<main class="d-main">' + top() + '<div class="d-content">' + inner + '</div></main></div>' + demoDrawer() + toastEl();
   }
   function toastEl() {
     if (!ui.toast) return '';
@@ -369,7 +372,8 @@
     var place = (s.place && s.place.en) || '';
     var rows = (s.items || []).map(function (g) {
       var title = (g.title && g.title.en) || '';
-      return '<tr><td>' + g.order + '</td><td><b>' + esc(title) + '</b><div>' + esc(g.why || '') + '</div></td><td>Ward ' + esc(g.ward) + '</td><td>' + esc(g.people) + '</td><td>' + esc(g.yes) + ' / ' + esc(g.no) + '</td><td>' + esc(g.score) + '</td></tr>';
+      var why = String(g.why || '').replace(/\s*=\s*[\d.]+\s*$/, '');
+      return '<tr><td>' + g.order + '</td><td><b>' + esc(title) + '</b><div>' + esc(why) + '</div></td><td>Ward ' + esc(g.ward) + '</td><td>' + esc(g.people) + '</td><td>' + esc(g.yes) + ' / ' + esc(g.no) + '</td><td>' + esc(g.score) + '</td></tr>';
     }).join('') || '<tr><td colspan="6">No ranked needs yet.</td></tr>';
     var late = (s.overdue || []).map(function (p) {
       return '<li><b>' + esc((p.title && p.title.en) || '') + '</b> — ' + esc(p.commitment || '') + ' · ' + esc(p.lead || '') + ' · due ' + esc(p.due || '') + ' · ' + esc(p.daysOverdue) + ' days overdue</li>';
@@ -772,9 +776,121 @@
       f.text().then(function (csv) { return api('/api/admin/residents/upload', { body: { csv: csv } }); }).then(function (r) { toast('Roll updated. ' + r.added + ' rows.'); loadUsers().then(render); }).catch(function (e) { toast(e.message); });
     });
   }
+  function renderBriefing() {
+    document.body.dataset.s = '13';
+    var asks = [
+      ['Read the top 3 village issues', 'Top 3 issues'],
+      ['What promises are overdue?', 'Overdue promises'],
+      ['Summary for Ward 2', 'Ward 2'],
+    ];
+    var chips = asks.map(function (a) {
+      return '<button type="button" class="d-btn d-btn--secondary brief-ask" data-act="brief-ask" data-q="' + esc(a[0]) + '">' + esc(a[1]) + '</button>';
+    }).join('');
+    var card = '';
+    if (ui.brief) {
+      var items = (ui.brief.items || []).map(function (it, i) {
+        var title = it.title || '';
+        var meta = it.people != null
+          ? ('Ward ' + it.ward + ' · ' + it.people + ' people · score ' + it.score + ' · ' + (it.urgency || ''))
+          : ((it.lead || 'Panchayat') + (it.due ? ' · due ' + it.due : '') + (it.daysOverdue ? ' · ' + it.daysOverdue + ' days late' : ''));
+        return '<div class="brief-row"><b>' + esc(it.rank || (i + 1)) + '</b><div><strong>' + esc(title) + '</strong><span>' + esc(meta) + '</span></div></div>';
+      }).join('');
+      card = '<section class="d-card brief-card" data-testid="brief-card"><h2>' + esc(ui.brief.title) + '</h2><p class="said">' + esc(ui.brief.spoken) + '</p>' + items +
+        '<button type="button" class="d-btn d-btn--primary" data-act="brief-hear" data-testid="brief-hear">' + ico('volume-2', 16, 2.2) + 'Hear this</button></section>';
+    }
+    $app.innerHTML = shell('<div class="d-pagehead"><div><h1>Voice briefing</h1><p>Speak a question, or tap one. The answer stays on this card. This browser reads it aloud. Sarvam speaks it when a voice key is set.</p></div></div>' +
+      '<div class="brief-asks" data-testid="brief-asks">' + chips + '</div>' +
+      '<label class="brief-field"><span>Or ask in Telugu, Hindi, or English</span><textarea id="brief-q" rows="2" placeholder="Read the top 3 village issues">' + esc(ui.briefQuery || '') + '</textarea></label>' +
+      '<div class="brief-actions"><button type="button" class="d-btn d-btn--secondary" data-act="brief-mic">' + ico('mic', 16, 2) + 'Browser mic</button>' +
+      '<button type="button" class="d-btn d-btn--primary" data-act="brief-send" data-testid="brief-send">Ask</button></div>' + card);
+  }
+
+  function renderMandal() {
+    document.body.dataset.s = '13';
+    var m = ui.mandal || { villages: [], heat: [], totals: {}, banner: '' };
+    var totals = m.totals || {};
+    var heat = (m.heat || []).map(function (h) {
+      return '<div class="heat-cell"><span>' + esc(h.label) + '</span><b>' + esc(h.count) + '</b><span class="bar"><i style="width:' + Math.max(8, h.share || 0) + '%"></i></span></div>';
+    }).join('');
+    var cards = (m.villages || []).map(function (v) {
+      var topics = v.topics || {};
+      return '<article class="d-card mandal-card' + (v.live ? ' is-live' : '') + '" data-testid="mandal-' + esc(v.id) + '"><header><b>' + esc(v.name) + '</b><span class="d-chip' + (v.live ? ' d-chip--ok' : '') + '">' + (v.live ? 'Live village' : 'Sample') + '</span></header>' +
+        '<p>' + esc(v.voices) + ' voices · ' + esc(v.open) + ' open · ' + esc(v.resolved) + ' done</p>' +
+        '<p class="late">' + esc(v.resolution) + '% resolved · ' + esc(v.overdue) + ' overdue</p>' +
+        '<ul><li>Water ' + esc(topics.water || 0) + '</li><li>Roads ' + esc(topics.roads || 0) + '</li><li>Sanitation ' + esc(topics.sanitation || 0) + '</li><li>Power ' + esc(topics.power || 0) + '</li></ul></article>';
+    }).join('');
+    $app.innerHTML = shell('<div class="d-pagehead"><div><h1>Mandal overview</h1><p>' + esc(totals.villages || 0) + ' panchayats · ' + esc(totals.voices || 0) + ' voices · ' + esc(totals.open || 0) + ' open needs · ' + esc(totals.overdue || 0) + ' overdue promises</p></div></div>' +
+      '<p class="mandal-banner" data-testid="mandal-banner">' + esc(m.banner || '') + '</p>' +
+      '<div class="heat" data-testid="mandal-heat">' + heat + '</div>' +
+      '<div class="mandal-grid">' + cards + '</div>');
+  }
+
+  function demoDrawer() {
+    if (!ui.demoOpen) return '';
+    var lines = [['te', 'Telugu'], ['hi', 'Hindi'], ['hinglish', 'Hinglish'], ['tenglish', 'Tenglish'], ['en', 'English']].map(function (l) {
+      return '<button type="button" class="d-btn d-btn--secondary" data-act="demo-line" data-id="' + l[0] + '">' + esc(l[1]) + '</button>';
+    }).join('');
+    var result = '';
+    var shown = ui.demoResult;
+    if (shown && shown.understanding) {
+      var u = shown.understanding;
+      var sim = (shown.similar || [])[0];
+      result = '<section class="demo-result" data-testid="demo-result"><h3>How we understood this</h3><p class="said">' + esc(shown.transcript) + '</p>' +
+        '<dl><div><dt>Language</dt><dd>' + esc(u.language && u.language.label) + '</dd></div>' +
+        '<div><dt>Category</dt><dd>' + esc(u.category && u.category.title && u.category.title.en) + '</dd></div>' +
+        '<div><dt>Place</dt><dd>' + esc(u.location && u.location.label) + '</dd></div>' +
+        '<div><dt>Urgency lens</dt><dd>' + esc(u.priority && u.priority.formula) + '</dd></div>' +
+        '<div><dt>Engine</dt><dd>' + esc(u.engine && u.engine.label) + '</dd></div></dl>' +
+        (sim ? '<p class="demo-sim">Matches ' + esc(sim.title && sim.title.en) + ' · Ward ' + esc(sim.ward) + ' · ' + esc(sim.people) + ' people</p><button type="button" class="d-btn d-btn--primary" data-act="demo-support">Add support to that need</button>' : '<p class="demo-sim">No open need in this ward is close enough to join.</p>') +
+        '<button type="button" class="d-btn d-btn--secondary" data-act="demo-file">File as a separate request</button></section>';
+    }
+    return '<aside class="demo-drawer" data-testid="demo-drawer"><div class="demo-drawer__top"><b>Demo tools</b><button type="button" data-act="demo-tools" aria-label="Close demo tools">' + ico('x', 18, 2.4) + '</button></div>' +
+      '<p>Tap a sample line. It runs the offline understanding, including mixed language, the urgency lens, and a similar open need. Reset puts Kondapur back. Only the sarpanch can reset.</p>' +
+      '<div class="brief-asks">' + lines + '</div>' + result +
+      '<button type="button" class="d-btn d-btn--danger" data-act="demo-reset" data-testid="demo-reset">Reset demo village</button></aside>';
+  }
+
+  function hearBrief(text) {
+    var line = String(text || '').slice(0, 500);
+    if (!line) return;
+    var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 2500);
+    fetch('/api/tts?lang=en&text=' + encodeURIComponent(line.slice(0, 280)), ctrl ? { signal: ctrl.signal } : undefined).then(function (r) {
+      clearTimeout(timer);
+      if (!r.ok) throw new Error('no-tts');
+      return r.blob();
+    }).then(function (blob) {
+      var audio = new Audio(URL.createObjectURL(blob));
+      audio.play().catch(function () { hearLocal(line); });
+    }).catch(function () {
+      clearTimeout(timer);
+      hearLocal(line);
+    });
+  }
+  function hearLocal(line) {
+    var synth = window.speechSynthesis;
+    if (!synth || typeof SpeechSynthesisUtterance !== 'function') return;
+    try {
+      var utter = new SpeechSynthesisUtterance(line);
+      utter.lang = 'en-IN';
+      utter.rate = 0.96;
+      synth.cancel();
+      synth.speak(utter);
+    } catch (e) { /* the card already shows the words */ }
+  }
+  function askBrief(text) {
+    ui.briefQuery = text || '';
+    api('/api/admin/briefing', { body: { text: ui.briefQuery } }).then(function (r) {
+      ui.brief = r;
+      if (ui.view !== 'briefing') ui.view = 'briefing';
+      render();
+      hearBrief(r.spoken);
+    }).catch(function (e) { if (e.code !== 'LOGIN') toast(e.message); });
+  }
+
   function render() {
     if (!S.authed) return renderLogin();
-    var map = { needs: renderDash, group: renderGroup, agenda: renderAgenda, meeting: renderMeeting, update: renderUpdate, review: renderReview, impact: renderImpact, settings: renderSettings, updates: renderUpdates, users: renderUsers, promises: renderPromises, sheet: renderSheet };
+    var map = { needs: renderDash, group: renderGroup, agenda: renderAgenda, meeting: renderMeeting, update: renderUpdate, review: renderReview, impact: renderImpact, settings: renderSettings, updates: renderUpdates, users: renderUsers, promises: renderPromises, sheet: renderSheet, briefing: renderBriefing, mandal: renderMandal };
     (map[ui.view] || renderDash)();
     var h = document.querySelector('h1');
     if (h && !ui.addOpen) { h.tabIndex = -1; try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
@@ -825,6 +941,7 @@
     var jobs = [api('/api/admin/summary').then(function (s) { ui.summary = s; ui.rev = s.rev; ui.updatedAt = Date.now(); })];
     if (ui.view === 'needs' || ui.view === 'impact') jobs.push(loadGroups());
     if (ui.view === 'promises') jobs.push(api('/api/admin/promises').then(function (r) { ui.promises = r; }));
+    if (ui.view === 'mandal') jobs.push(api('/api/admin/mandal').then(function (r) { ui.mandal = r; }));
     if (ui.view === 'sheet') jobs.push(api('/api/admin/agenda/sheet').then(function (r) { ui.sheet = r; if (r.minutes) ui.minutes = r.minutes.text || ui.minutes; }));
     if (ui.view === 'agenda' || ui.view === 'meeting') jobs.push(loadAgenda().then(function () {
       if (ui.view !== 'meeting') return null;
@@ -936,7 +1053,34 @@
     } else if (act === 'focus') { ui.meet = 0; go('meeting'); setTimeout(function () { var items = (ui.agenda && ui.agenda.items) || []; var i = items.findIndex(function (g) { return g.id === el.getAttribute('data-id'); }); if (i >= 0) { ui.meet = i; render(); } }, 300); }
     else if (act === 'meet') { ui.meet = Number(el.getAttribute('data-i')); render(); }
     else if (act === 'decide') decide(el.getAttribute('data-d'));
-    else if (act === 'dictate') startDictation(el.getAttribute('data-for'));
+    else if (act === 'brief-ask') askBrief(el.getAttribute('data-q'));
+    else if (act === 'brief-send') askBrief((document.getElementById('brief-q') || {}).value || ui.briefQuery || '');
+    else if (act === 'brief-mic') startDictation('brief-q');
+    else if (act === 'brief-hear') hearBrief(ui.brief && ui.brief.spoken);
+    else if (act === 'demo-tools') { ui.demoOpen = !ui.demoOpen; render(); }
+    else if (act === 'demo-line') {
+      api('/api/admin/demo/preview', { body: { id: el.getAttribute('data-id') } }).then(function (r) {
+        ui.demoResult = r; ui.demoOpen = true; render();
+      }).catch(function (e) { if (e.code !== 'LOGIN') toast(e.message); });
+    } else if (act === 'demo-support') {
+      if (!ui.demoResult) return;
+      api('/api/admin/demo/file', { body: { id: ui.demoResult.id, support: true } }).then(function (r) {
+        toast(r.supported ? 'Support added. No second ticket.' : 'Filed.');
+        ui.demoOpen = true; refresh();
+      }).catch(function (e) { if (e.code !== 'LOGIN') toast(e.message); });
+    } else if (act === 'demo-file') {
+      if (!ui.demoResult) return;
+      api('/api/admin/demo/file', { body: { id: ui.demoResult.id, separate: true } }).then(function (r) {
+        toast(r.request ? ('Filed as request ' + r.request.number + '.') : 'Filed.');
+        refresh();
+      }).catch(function (e) { if (e.code !== 'LOGIN') toast(e.message); });
+    } else if (act === 'demo-reset') {
+      api('/api/demo/reset', { body: {} }).then(function () {
+        ui.demoResult = null; ui.brief = null;
+        toast('Kondapur is back to the sample.');
+        refresh();
+      }).catch(function (e) { if (e.code !== 'LOGIN') toast(e.message || 'Only the sarpanch can reset the demo.'); });
+    } else if (act === 'dictate') startDictation(el.getAttribute('data-for'));
     else if (act === 'print') { window.print(); }
     else if (act === 'save-minutes') {
       var mins = (document.getElementById('minutes') || {}).value || ui.minutes || '';

@@ -9,6 +9,8 @@ const catalog = require('../shared/catalog');
 const { breakdown, sortRanked, explain } = require('./ranking');
 const pipeline = require('./pipeline');
 const insight = require('./insight');
+const { answerBriefing, DEMO_LINES } = require('./briefing');
+const { buildMandal, bucket } = require('./mandal');
 const ai = require('./ai');
 const sahayak = require('./sahayak');
 const { sendSms, hashPassword, verifyPassword, mobileDigits } = require('./auth');
@@ -1367,6 +1369,112 @@ function createService(store) {
     store.touch();
     return { ok: true };
   }
+  function briefingSnapshot() {
+    const gp = D().gp || {};
+    const open = ranked({ status: 'open' });
+    const board = promiseBoard();
+    return {
+      village: (gp.name && gp.name.en) || 'Kondapur',
+      wards: (gp.wards || []).map((w) => ({ n: w.n, name: w.name && w.name.en })),
+      issues: open.map((g) => ({
+        rank: g.rank, id: g.id, title: g.title && g.title.en, ward: g.ward, topic: g.topic, object: g.object,
+        people: g.why.D, score: g.why.score, urgency: g.why.urgency,
+      })),
+      promises: board.items.map((p) => ({
+        title: p.title && p.title.en, ward: p.ward, state: p.state, due: p.due, lead: p.lead,
+        daysOverdue: p.daysOverdue, commitment: p.commitment,
+      })),
+    };
+  }
+
+  function briefing(text) {
+    const query = typeof text === 'string' ? text.slice(0, 400) : '';
+    const answer = answerBriefing(query, briefingSnapshot());
+    return { ...answer, voice: ai.status().sarvam ? 'sarvam' : 'browser', fallback: 'browser-speech' };
+  }
+
+  function mandalView() {
+    const open = ranked({ status: 'open' });
+    const all = ranked({ status: 'all' });
+    const board = promiseBoard();
+    const topics = { water: 0, roads: 0, sanitation: 0, power: 0 };
+    for (const g of open) {
+      const key = bucket(g.topic, g.object);
+      if (key) topics[key] += 1;
+    }
+    const gp = D().gp || {};
+    return buildMandal({
+      name: (gp.name && gp.name.en) || 'Kondapur',
+      open: open.length,
+      resolved: all.filter((g) => g.status === 'done').length,
+      overdue: board.summary.overdue,
+      voices: summary().peopleHeard,
+      topics,
+    });
+  }
+
+  const DEMO_PHONES = { 1: '9700000101', 2: '9700000102', 3: '9876500012', 4: '9700000104' };
+
+  function demoLine(body) {
+    const src = body && typeof body === 'object' ? body : {};
+    const sample = DEMO_LINES.find((s) => s.id === src.id);
+    return {
+      transcript: sample ? sample.transcript : (typeof src.transcript === 'string' ? src.transcript.slice(0, 500) : ''),
+      lang: sample ? sample.lang : (['te', 'hi', 'en'].includes(src.lang) ? src.lang : 'en'),
+      ward: sample ? sample.ward : (Number(src.ward) || 3),
+      label: sample ? sample.label : 'Custom',
+      id: sample ? sample.id : null,
+    };
+  }
+
+  function demoSpeaker(ward, lang) {
+    const phone = DEMO_PHONES[ward] || DEMO_PHONES[3];
+    if (phone !== '9876500012') {
+      const h = phoneHash(phone);
+      const have = (D().residents || []).find((r) => r.phoneHash === h && Number(r.ward) === Number(ward));
+      if (!have) addResident({ name: 'Demo speaker', phone, ward, houseNo: `${ward}-demo` });
+    }
+    const session = ensureVillager({ phone, lang, ward });
+    const v = villagerByToken(session.token);
+    if (!hasConsent(v, 'intake')) recordConsent(v, { purpose: 'intake', granted: true, method: 'tap', lang });
+    return v;
+  }
+
+  async function demoPreview(body) {
+    const line = demoLine(body);
+    const u = await pipeline.understand({ lang: line.lang, ward: line.ward, browserTranscript: line.transcript });
+    const open = ranked({ status: 'open', ward: line.ward }).map((g) => ({
+      id: g.id, ward: g.ward, object: g.object, topic: g.topic, title: g.title,
+      summary: `${(g.title && g.title.en) || ''} ${(g.title && g.title.te) || ''}`,
+      people: g.why.D, votes: g.why.Y,
+    }));
+    const similar = insight.findSimilar(open, {
+      ward: u.ward, object: u.object, topic: u.topic, transcript: u.transcript, translation: u.translation, summary: u.summary,
+    });
+    return {
+      id: line.id, label: line.label, lang: line.lang, ward: line.ward, transcript: line.transcript,
+      understanding: insight.buildUnderstanding({ ...u, lang: line.lang }),
+      similar, engine: 'offline-rules',
+    };
+  }
+
+  async function demoFile(body) {
+    const line = demoLine(body);
+    const v = demoSpeaker(line.ward, line.lang);
+    const draft = await createDraft(v, {
+      transcript: line.transcript, lang: line.lang,
+      idempotencyKey: `demo-${v.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    });
+    const wantSupport = Boolean(body && (body.support || body.supportGroupId));
+    const groupId = (body && body.supportGroupId) || (draft.similar && draft.similar[0] && draft.similar[0].groupId);
+    if (wantSupport && groupId) {
+      const joined = supportExisting(v, draft.id, groupId);
+      return { filed: 'support', ...joined, understanding: draft.understanding };
+    }
+    const sent = await confirm(v, draft.id, { separate: Boolean(body && body.separate) });
+    return { filed: 'request', request: sent };
+  }
+
   function setPrefs(v, prefs) {
     const body = prefs || {};
     v.prefs = {
@@ -1390,6 +1498,7 @@ function createService(store) {
     ranked, groupView, groupDetail, addToAgenda, removeFromAgenda, agenda, decide, previewUpdate, publishUpdate,
     reviewQueue, recategorise, mergeRequest, restoreRequest, splitRequest, mergeGroups, moderate, summary, recentUpdates, exportCsv, logEvent, audienceOf,
     supportExisting, setPromise, promiseBoard, agendaSheet, saveMinutes, saveInspection,
+    briefing, mandalView, demoPreview, demoFile, demoLines: () => DEMO_LINES,
     _phone: { phoneHash, encPhone, decPhone, maskPhone },
   };
 }

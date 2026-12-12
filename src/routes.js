@@ -75,9 +75,11 @@ function register(router, { store, svc, reseed, startedAt }) {
           active: s.llm || 'offline-rules',
           offlineRules: true,
           languages: ['te', 'hi', 'en', 'hinglish', 'tenglish'],
-          duplicateDetection: true,
-          actionExtraction: true,
-          understandingPanel: true,
+        duplicateDetection: true,
+        actionExtraction: true,
+        understandingPanel: true,
+        briefing: true,
+        mandalPreview: true,
         },
         fallbackReady: true,
         timeoutsMs: { stt: Number(process.env.STT_TIMEOUT_MS || 8000), understand: Number(process.env.UNDERSTAND_TIMEOUT_MS || 9000) },
@@ -250,6 +252,20 @@ function register(router, { store, svc, reseed, startedAt }) {
     official(req);
     const text = body && typeof body.text === 'string' ? body.text.slice(0, 4000) : '';
     send(res, 200, insight.extractActions(text));
+  });
+  router.post('/api/admin/briefing', (req, res, { body }) => {
+    official(req);
+    send(res, 200, svc.briefing(body && body.text));
+  });
+  router.get('/api/admin/mandal', (req, res) => { official(req); send(res, 200, svc.mandalView()); });
+  router.get('/api/admin/demo/lines', (req, res) => { official(req); send(res, 200, { lines: svc.demoLines() }); });
+  router.post('/api/admin/demo/preview', async (req, res, { body }) => {
+    official(req);
+    send(res, 200, await svc.demoPreview(body || {}));
+  });
+  router.post('/api/admin/demo/file', async (req, res, { body }) => {
+    official(req);
+    send(res, 200, await svc.demoFile(body || {}));
   });
   router.post('/api/admin/minutes', (req, res, { body }) => {
     const s = official(req);

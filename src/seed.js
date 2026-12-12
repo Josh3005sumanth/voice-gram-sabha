@@ -374,7 +374,7 @@ function seed(store, opts = {}) {
       summary: { en: 'The borewell near the water tank was promised a repair and is past the due date.', local: 'ట్యాంకు దగ్గర బోరు మరమ్మతు గడువు దాటింది.', lang: 'te' },
       summaryEn: 'The borewell near the water tank was promised a repair and is past the due date.',
       status: 'approved',
-      agenda: { addedAt: iso(now - 21 * DAY), meetingDate: iso(now - 21 * DAY).slice(0, 10), order: 90 },
+      agenda: null,
       decision: { value: 'approve', note: 'Water department will repair the borewell.', workDate: overdueDue, at: setAt, by: 'Sarpanch Padma' },
       promise: { due: overdueDue, lead: 'Water department', department: 'Water supply', commitment: 'Repair the borewell near the tank', setAt, setBy: 'Sarpanch Padma' },
       history: [
@@ -391,7 +391,7 @@ function seed(store, opts = {}) {
       summary: { en: 'The pothole at the school gate was filled before the promised date.', local: 'బడి గేటు దగ్గర గుంత పూడ్చాం.', lang: 'te' },
       summaryEn: 'The pothole at the school gate was filled before the promised date.',
       status: 'done',
-      agenda: { addedAt: iso(now - 45 * DAY), meetingDate: iso(now - 45 * DAY).slice(0, 10), order: 91 },
+      agenda: null,
       decision: { value: 'approve', note: 'Roads will fill the school-gate pothole.', workDate: resolvedDue, at: iso(now - 40 * DAY), by: 'Sarpanch Padma' },
       promise: { due: resolvedDue, lead: 'Roads department', department: 'Roads', commitment: 'Fill the pothole at the school gate', setAt: iso(now - 40 * DAY), setBy: 'Sarpanch Padma' },
       history: [
