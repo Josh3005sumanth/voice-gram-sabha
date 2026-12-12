@@ -361,6 +361,63 @@ function seed(store, opts = {}) {
   [ward1Verified[0], ...ward1Verified.slice(4, 7)].filter(Boolean).forEach((v) => {
     d.votes.push({ id: store.id('vt'), groupId: tap.id, villagerId: v.id, value: 'yes', channel: v.channel, method: 'tap', ts: iso(now - 1 * DAY), sample: true });
   });
+  // Two closed commitments so the promise tracker and the printed agenda
+  // have an overdue item and a resolved item. They are not open, so the
+  // handpump rank stays 68.4.
+  const promiseHost = named.find((v) => v.verification === 'verified' && v.ward === 2) || named.find((v) => v.verification === 'verified');
+  if (promiseHost) {
+    const overdueDue = iso(now - 12 * DAY).slice(0, 10);
+    const setAt = iso(now - 20 * DAY);
+    const bore = {
+      id: store.id('g'), ward: 2, topic: 'water', object: 'water',
+      title: { en: 'Borewell near the tank', te: 'ట్యాంకు దగ్గర బోరు', hi: 'टंकी के पास बोरवेल' },
+      summary: { en: 'The borewell near the water tank was promised a repair and is past the due date.', local: 'ట్యాంకు దగ్గర బోరు మరమ్మతు గడువు దాటింది.', lang: 'te' },
+      summaryEn: 'The borewell near the water tank was promised a repair and is past the due date.',
+      status: 'approved',
+      agenda: null,
+      decision: { value: 'approve', note: 'Water department will repair the borewell.', workDate: overdueDue, at: setAt, by: 'Sarpanch Padma' },
+      promise: { due: overdueDue, lead: 'Water department', department: 'Water supply', commitment: 'Repair the borewell near the tank', setAt, setBy: 'Sarpanch Padma' },
+      history: [
+        { status: 'received', at: iso(now - 40 * DAY) },
+        { status: 'on_agenda', at: iso(now - 21 * DAY) },
+        { status: 'approved', at: setAt, note: 'Repair the borewell near the tank' },
+      ],
+      linkedGroupId: null, createdAt: iso(now - 40 * DAY), sample: true,
+    };
+    const resolvedDue = iso(now - 30 * DAY).slice(0, 10);
+    const roadDone = {
+      id: store.id('g'), ward: 1, topic: 'roads', object: 'road',
+      title: { en: 'School-gate pothole filled', te: 'బడి గేటు గుంత పూడింది', hi: 'स्कूल गेट का गड्ढा भरा' },
+      summary: { en: 'The pothole at the school gate was filled before the promised date.', local: 'బడి గేటు దగ్గర గుంత పూడ్చాం.', lang: 'te' },
+      summaryEn: 'The pothole at the school gate was filled before the promised date.',
+      status: 'done',
+      agenda: null,
+      decision: { value: 'approve', note: 'Roads will fill the school-gate pothole.', workDate: resolvedDue, at: iso(now - 40 * DAY), by: 'Sarpanch Padma' },
+      promise: { due: resolvedDue, lead: 'Roads department', department: 'Roads', commitment: 'Fill the pothole at the school gate', setAt: iso(now - 40 * DAY), setBy: 'Sarpanch Padma' },
+      history: [
+        { status: 'received', at: iso(now - 50 * DAY) },
+        { status: 'approved', at: iso(now - 40 * DAY) },
+        { status: 'done', at: iso(now - 28 * DAY), note: 'Pothole filled' },
+      ],
+      linkedGroupId: null, createdAt: iso(now - 50 * DAY), sample: true,
+    };
+    d.groups.push(bore, roadDone);
+    const addReq = (g, agoDays, words, en) => {
+      d.seq.num += 1;
+      d.requests.push({
+        id: store.id('r'), number: d.seq.num, villagerId: promiseHost.id, channel: 'app', lang: 'te',
+        audio: null, shareVoice: false, hidden: false,
+        transcript: words, translation: en, translationSource: 'sample',
+        topic: g.topic, object: g.object, ward: g.ward, urgency: 'medium', safety: false, confidence: 0.9,
+        candidates: [{ object: g.object, topic: g.topic, share: 0.9 }],
+        summary: g.summaryEn, engines: { stt: 'sample', translate: 'sample', classify: 'keywords' },
+        groupId: g.id, status: 'confirmed', review: null, idempotencyKey: null,
+        createdAt: iso(now - agoDays * DAY), confirmedAt: iso(now - agoDays * DAY), sample: true,
+      });
+    };
+    addReq(bore, 40, 'ట్యాంకు దగ్గర బోరు పని చేయడం లేదు', 'The borewell near the tank is not working.');
+    addReq(roadDone, 50, 'బడి గేటు దగ్గర రోడ్డు గుంత', 'There is a pothole at the school gate.');
+  }
   d.audit = [];
   d.counters.declines = 3;
   store.flush();

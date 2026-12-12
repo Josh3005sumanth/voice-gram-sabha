@@ -8,6 +8,9 @@ const crypto = require('crypto');
 const catalog = require('../shared/catalog');
 const { breakdown, sortRanked, explain } = require('./ranking');
 const pipeline = require('./pipeline');
+const insight = require('./insight');
+const { answerBriefing, DEMO_LINES } = require('./briefing');
+const { buildMandal, bucket } = require('./mandal');
 const ai = require('./ai');
 const sahayak = require('./sahayak');
 const { sendSms, hashPassword, verifyPassword, mobileDigits } = require('./auth');
@@ -81,6 +84,13 @@ function createService(store) {
       why: { ...w, text: explain(w) }, languages: [...new Set(groupRequests(g).map((r) => r.lang))],
       needsReview: groupRequests(g).some((r) => r.review && r.review.state === 'needs'),
       pipeline: pipelineOf(g), proof: g.proof || null, work: g.work || null, women: womenShare(g),
+      promise: insight.assessPromise(g, now),
+      priority: insight.priorityBreakdown({
+        supporters: w.D, urgency: w.urgency, safety: w.safety,
+        text: `${g.summaryEn || ''} ${(g.title && g.title.en) || ''}`,
+        due: g.promise && g.promise.due, now,
+      }),
+      inspection: g.inspection || null,
     };
   }
 
@@ -239,6 +249,7 @@ function createService(store) {
 
   /* ---------------- requests ---------------- */
   async function createDraft(v, body) {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) body = {};
     assertVerified(v);
     if (!v.ward) throw err(400, 'BAD_WARD', 'VP-04b');
     if (!hasConsent(v, 'intake')) throw err(403, 'NO_CONSENT', 'VP-03');
@@ -257,7 +268,11 @@ function createService(store) {
       if (dup) return requestView(dup, v.lang);
     }
     const lang = LANGS.includes(body.lang) ? body.lang : v.lang;
-    const u = await pipeline.understand({ audio, lang, ward: v.ward, browserTranscript: body.transcript, topicPicture: body.topicPicture });
+    const u = await pipeline.understand({
+      audio, lang, ward: v.ward,
+      browserTranscript: typeof body.transcript === 'string' ? body.transcript.slice(0, 2000) : '',
+      topicPicture: typeof body.topicPicture === 'string' ? body.topicPicture : undefined,
+    });
     const req = {
       id, number: null, villagerId: v.id, channel: body.channel === 'ivr' ? 'ivr' : 'app', lang,
       audio: audio ? { url: audio.url, mime: audio.mime, bytes: audio.bytes, hash: audio.hash, duration: Number(body.durationS) || null } : null,
@@ -285,7 +300,20 @@ function createService(store) {
       readback: catalog.clips.readback(r.object, r.ward, low),
       sent: r.number ? catalog.clips.sent(r.number, others) : null, others, groupId: r.groupId,
       createdAt: r.createdAt,
+      understanding: insight.buildUnderstanding(r, { supporters: 1 }),
+      similar: r.status === 'draft' ? similarFor(r) : [],
     };
+  }
+
+  function similarFor(r) {
+    const open = ranked({ status: 'open', ward: r.ward }).map((g) => ({
+      id: g.id, ward: g.ward, object: g.object, topic: g.topic, title: g.title,
+      summary: `${(g.title && g.title.en) || ''} ${(g.title && g.title.te) || ''}`,
+      people: g.why.D, votes: g.why.Y,
+    }));
+    return insight.findSimilar(open, {
+      ward: r.ward, object: r.object, topic: r.topic, transcript: r.transcript, translation: r.translation, summary: r.summary,
+    });
   }
 
   function ownDraft(v, id) {
@@ -315,8 +343,8 @@ function createService(store) {
     return requestView(r, v.lang);
   }
 
-  function attachToGroup(r) {
-    let g = pipeline.findGroup(D().groups, r);
+  function attachToGroup(r, opts = {}) {
+    let g = opts.separate ? null : pipeline.findGroup(D().groups, r);
     if (!g) {
       const o = OBJECTS[r.object] || OBJECTS.other;
       const prior = D().groups.find((x) => x.ward === r.ward && x.object === r.object && ['done', 'rejected'].includes(x.status));
@@ -335,7 +363,9 @@ function createService(store) {
     return g;
   }
 
-  async function confirm(v, id, { topicPicture } = {}) {
+  async function confirm(v, id, body = {}) {
+    const topicPicture = body && body.topicPicture;
+    const separate = Boolean(body && body.separate);
     const r = ownDraft(v, id);
     if (topicPicture) setPicture(v, id, topicPicture);
     if (r.status === 'discarded') throw err(409, 'DISCARDED');
@@ -344,7 +374,7 @@ function createService(store) {
       r.status = 'confirmed';
       r.confirmedAt = nowIso();
       r.number = nextNumber();
-      attachToGroup(r);
+      attachToGroup(r, { separate });
       if (!r.sample && !r.review) r.review = { state: 'needs', reason: 'new_ticket', at: nowIso() };
       store.audit(`villager:${v.id}`, 'request.confirm', 'request', r.id, { number: r.number, group: r.groupId });
       store.touch();
@@ -373,6 +403,43 @@ function createService(store) {
       recategorise(r.id, { object: out.object }, 'llm');
     }
     store.touch();
+  }
+
+  /** Co-sign an open need instead of filing a second ticket. */
+  function supportExisting(v, id, groupId) {
+    const r = ownDraft(v, id);
+    const g = store.get('groups', groupId);
+    if (!g || g.mergedInto) throw err(404, 'NOT_FOUND', 'VP-14');
+    if (r.status === 'discarded' && r.supportedGroupId === g.id) {
+      const w = why(g);
+      return { supported: true, already: true, groupId: g.id, people: w.D, yes: w.Y, say: supportSay(v.lang) };
+    }
+    if (r.status !== 'draft') throw err(409, 'NOT_DRAFT');
+    if (!OPEN.includes(g.status)) throw Object.assign(err(400, 'NOT_OPEN'), { message: 'That need is no longer open for support.' });
+    const cast = vote(v, { groupId: g.id, value: 'yes', channel: r.channel || 'app' });
+    r.status = 'discarded';
+    r.supportedGroupId = g.id;
+    r.confirmedAt = null;
+    store.audit(`villager:${v.id}`, 'request.support', 'request', r.id, { group: g.id });
+    store.touch();
+    const o = OBJECTS[g.object] || OBJECTS.other;
+    return {
+      supported: true, already: false, id: r.id, status: 'supported', groupId: g.id,
+      title: g.title, need: o.need, ward: g.ward, object: g.object, icon: o.icon,
+      people: why(g).D, yes: cast.yes, others: why(g).D,
+      say: supportSay(v.lang, g.ward, o.title),
+      understanding: insight.buildUnderstanding(r, { supporters: why(g).D }),
+    };
+  }
+  function supportSay(lang, ward, title) {
+    const te = title && title.te;
+    const hi = title && title.hi;
+    const en = title && title.en;
+    return {
+      te: te ? `మీ మద్దతు వార్డు ${ward} ${te} కి కలిసింది.` : 'మీ మద్దతు ఈ అవసరానికి కలిసింది.',
+      hi: hi ? `आपका समर्थन वार्ड ${ward} की ${hi} में जुड़ गया।` : 'आपका समर्थन इस ज़रूरत में जुड़ गया।',
+      en: en ? `Your support was added to ${en} in Ward ${ward}.` : 'Your support was added to this need.',
+    }[lang] || (en ? `Your support was added to ${en}.` : 'Your support was added.');
   }
 
   function discard(v, id) {
@@ -566,7 +633,11 @@ function createService(store) {
     return { meeting: D().gp.nextMeeting, items, decided: items.filter((g) => !OPEN.includes(g.status) || g.decision).length };
   }
 
-  function decide(id, { decision, note, workDate }, actor) {
+  function decide(id, body, actor) {
+    const src = body && typeof body === 'object' ? body : {};
+    const decision = src.decision;
+    const note = typeof src.note === 'string' ? src.note.slice(0, 500) : '';
+    const workDate = src.workDate || null;
     const g = store.get('groups', id);
     if (!g) throw err(404, 'NOT_FOUND');
     const onAgendaNow = g.agenda && g.status === 'on_agenda';
@@ -574,10 +645,111 @@ function createService(store) {
     if (!onAgendaNow && !laterReject) throw Object.assign(err(400, 'NOT_ON_AGENDA'), { message: 'Only a need that is on the Gram Sabha agenda can be decided.' });
     const template = DECISION_STATUS[decision];
     if (!template) throw Object.assign(err(400, 'BAD_DECISION'), { message: 'Choose approve, inspect, defer, or reject.' });
-    g.decision = { value: decision, note: note || '', workDate: workDate || null, at: nowIso(), by: actor };
+    const actions = insight.extractActions(note);
+    g.decision = { value: decision, note: note || '', workDate: workDate || null, at: nowIso(), by: actor, actions: actions.items };
     store.audit(actor, 'decision', 'group', g.id, { decision });
     const u = publishUpdate(g.id, { template, note, workDate }, actor);
-    return { group: groupView(g), update: u };
+    if (decision !== 'reject') {
+      const first = actions.items[0] || {};
+      const due = (typeof workDate === 'string' && workDate) || first.due || null;
+      if (due || first.owner || first.commitment || src.lead) {
+        writePromise(g, {
+          due, lead: src.lead || first.owner || null, department: src.department || null,
+          commitment: src.commitment || first.commitment || note || null,
+        }, actor);
+      }
+    }
+    return { group: groupView(g), update: u, actions: actions.items };
+  }
+
+  function writePromise(g, fields, actor) {
+    const prev = g.promise || {};
+    const dueRaw = fields.due ? String(fields.due).slice(0, 10) : (prev.due || null);
+    const due = dueRaw && /^\d{4}-\d{2}-\d{2}$/.test(dueRaw) ? dueRaw : (prev.due || null);
+    g.promise = {
+      due,
+      lead: fields.lead ? String(fields.lead).slice(0, 80) : (prev.lead || null),
+      department: fields.department ? String(fields.department).slice(0, 80) : (prev.department || null),
+      commitment: fields.commitment ? String(fields.commitment).slice(0, 200) : (prev.commitment || null),
+      setAt: nowIso(),
+      setBy: actor,
+    };
+    g.history.push({ status: 'promise', at: g.promise.setAt, note: g.promise.commitment });
+  }
+
+  function setPromise(id, fields, actor) {
+    const g = store.get('groups', id);
+    if (!g) throw err(404, 'NOT_FOUND');
+    if (!['approved', 'in_progress', 'on_agenda', 'inspect', 'deferred'].includes(g.status)) {
+      throw Object.assign(err(400, 'BAD_STAGE'), { message: 'A promise can be set on a scheduled or approved need.' });
+    }
+    const src = fields && typeof fields === 'object' ? fields : {};
+    const due = src.due || src.workDate || null;
+    if (due && !/^\d{4}-\d{2}-\d{2}$/.test(String(due).slice(0, 10))) {
+      throw Object.assign(err(400, 'BAD_DATE'), { message: 'Use a due date like 2026-12-20.' });
+    }
+    writePromise(g, {
+      due: due ? String(due).slice(0, 10) : null,
+      lead: typeof src.lead === 'string' ? src.lead : null,
+      department: typeof src.department === 'string' ? src.department : null,
+      commitment: typeof src.commitment === 'string' ? src.commitment : null,
+    }, actor);
+    store.audit(actor, 'promise.set', 'group', g.id, { due: g.promise.due, lead: g.promise.lead });
+    store.touch();
+    return { promise: insight.assessPromise(g), group: groupView(g) };
+  }
+
+  function promiseBoard(now = Date.now()) {
+    const items = D().groups.filter((g) => !g.mergedInto).map((g) => insight.assessPromise(g, now)).filter(Boolean);
+    items.sort((a, b) => (a.state === 'overdue' ? 0 : a.state === 'on_track' ? 1 : 2) - (b.state === 'overdue' ? 0 : b.state === 'on_track' ? 1 : 2) || String(a.due || '9').localeCompare(String(b.due || '9')));
+    return { items, summary: insight.accountability(items) };
+  }
+
+  function agendaSheet(now = Date.now()) {
+    const ag = agenda();
+    const proposed = ranked({ status: 'open' });
+    const source = ag.items.length ? ag.items : proposed.slice(0, 8);
+    const gp = D().gp || {};
+    const board = promiseBoard(now);
+    return {
+      village: gp.full || gp.name,
+      district: gp.district, state: gp.state, sample: Boolean(gp.sample),
+      date: gp.nextMeeting && gp.nextMeeting.date,
+      time: gp.nextMeeting && gp.nextMeeting.time,
+      place: gp.nextMeeting && gp.nextMeeting.place,
+      items: source.map((g, i) => ({
+        order: i + 1, id: g.id, title: g.title, ward: g.ward, status: g.status,
+        people: g.why.D, yes: g.why.Y, no: g.why.N, score: g.why.score, why: g.why.text,
+        urgency: g.why.urgency, onAgenda: Boolean(g.onAgenda),
+      })),
+      overdue: board.items.filter((p) => p.state === 'overdue'),
+      accountability: board.summary,
+      minutes: gp.minutes || null,
+      signoff: {
+        sarpanch: ((gp.officials || []).find((o) => o.role === 'sarpanch')) || { name: 'Sarpanch', title: 'Sarpanch' },
+        secretary: ((gp.officials || []).find((o) => o.role === 'secretary')) || { name: 'Secretary', title: 'Secretary' },
+      },
+    };
+  }
+
+  function saveMinutes(text, actor) {
+    const raw = typeof text === 'string' ? text.slice(0, 4000) : '';
+    const actions = insight.extractActions(raw);
+    D().gp.minutes = { text: raw, actions: actions.items, at: nowIso(), by: actor, engine: actions.engine };
+    store.audit(actor, 'minutes.save', 'gp', D().gp.id, { actions: actions.items.length });
+    store.touch();
+    return D().gp.minutes;
+  }
+
+  function saveInspection(id, text, actor) {
+    const g = store.get('groups', id);
+    if (!g) throw err(404, 'NOT_FOUND');
+    const raw = typeof text === 'string' ? text.slice(0, 2000) : '';
+    const actions = insight.extractActions(raw);
+    g.inspection = { text: raw, actions: actions.items, at: nowIso(), by: actor, engine: actions.engine };
+    store.audit(actor, 'inspection.note', 'group', g.id);
+    store.touch();
+    return { inspection: g.inspection, group: groupView(g) };
   }
 
   function updateTexts(g, template, workDate) {
@@ -825,6 +997,7 @@ function createService(store) {
       openGroups: open.length, openPeople: new Set(open.flatMap((g) => groupRequests(store.get('groups', g.id)).map((r) => r.villagerId))).size,
       review: reviewQueue('needs').counts, declines: D().counters.declines,
       pendingUsers: D().villagers.filter((v) => !v.deletedAt && v.verification === 'pending').length,
+      accountability: promiseBoard().summary,
     };
   }
 
@@ -1042,6 +1215,7 @@ function createService(store) {
     if (stage === 'in_progress') {
       if (g.status !== 'approved') deny('Approve this need in the Gram Sabha before starting work.');
       g.work = { assignee: who || null, expected: when, at: nowIso() };
+      if (who || when) writePromise(g, { due: when, lead: who || null, commitment: note || null }, actor);
       const line = note || (who ? `Work has started. ${who} is doing it.` : 'Work has started.');
       const u = publishUpdate(id, { template: 'ST-05', note: line, workDate: when }, actor);
       store.audit(actor, 'need.in_progress', 'group', g.id, g.work);
@@ -1195,6 +1369,112 @@ function createService(store) {
     store.touch();
     return { ok: true };
   }
+  function briefingSnapshot() {
+    const gp = D().gp || {};
+    const open = ranked({ status: 'open' });
+    const board = promiseBoard();
+    return {
+      village: (gp.name && gp.name.en) || 'Kondapur',
+      wards: (gp.wards || []).map((w) => ({ n: w.n, name: w.name && w.name.en })),
+      issues: open.map((g) => ({
+        rank: g.rank, id: g.id, title: g.title && g.title.en, ward: g.ward, topic: g.topic, object: g.object,
+        people: g.why.D, score: g.why.score, urgency: g.why.urgency,
+      })),
+      promises: board.items.map((p) => ({
+        title: p.title && p.title.en, ward: p.ward, state: p.state, due: p.due, lead: p.lead,
+        daysOverdue: p.daysOverdue, commitment: p.commitment,
+      })),
+    };
+  }
+
+  function briefing(text) {
+    const query = typeof text === 'string' ? text.slice(0, 400) : '';
+    const answer = answerBriefing(query, briefingSnapshot());
+    return { ...answer, voice: ai.status().sarvam ? 'sarvam' : 'browser', fallback: 'browser-speech' };
+  }
+
+  function mandalView() {
+    const open = ranked({ status: 'open' });
+    const all = ranked({ status: 'all' });
+    const board = promiseBoard();
+    const topics = { water: 0, roads: 0, sanitation: 0, power: 0 };
+    for (const g of open) {
+      const key = bucket(g.topic, g.object);
+      if (key) topics[key] += 1;
+    }
+    const gp = D().gp || {};
+    return buildMandal({
+      name: (gp.name && gp.name.en) || 'Kondapur',
+      open: open.length,
+      resolved: all.filter((g) => g.status === 'done').length,
+      overdue: board.summary.overdue,
+      voices: summary().peopleHeard,
+      topics,
+    });
+  }
+
+  const DEMO_PHONES = { 1: '9700000101', 2: '9700000102', 3: '9876500012', 4: '9700000104' };
+
+  function demoLine(body) {
+    const src = body && typeof body === 'object' ? body : {};
+    const sample = DEMO_LINES.find((s) => s.id === src.id);
+    return {
+      transcript: sample ? sample.transcript : (typeof src.transcript === 'string' ? src.transcript.slice(0, 500) : ''),
+      lang: sample ? sample.lang : (['te', 'hi', 'en'].includes(src.lang) ? src.lang : 'en'),
+      ward: sample ? sample.ward : (Number(src.ward) || 3),
+      label: sample ? sample.label : 'Custom',
+      id: sample ? sample.id : null,
+    };
+  }
+
+  function demoSpeaker(ward, lang) {
+    const phone = DEMO_PHONES[ward] || DEMO_PHONES[3];
+    if (phone !== '9876500012') {
+      const h = phoneHash(phone);
+      const have = (D().residents || []).find((r) => r.phoneHash === h && Number(r.ward) === Number(ward));
+      if (!have) addResident({ name: 'Demo speaker', phone, ward, houseNo: `${ward}-demo` });
+    }
+    const session = ensureVillager({ phone, lang, ward });
+    const v = villagerByToken(session.token);
+    if (!hasConsent(v, 'intake')) recordConsent(v, { purpose: 'intake', granted: true, method: 'tap', lang });
+    return v;
+  }
+
+  async function demoPreview(body) {
+    const line = demoLine(body);
+    const u = await pipeline.understand({ lang: line.lang, ward: line.ward, browserTranscript: line.transcript });
+    const open = ranked({ status: 'open', ward: line.ward }).map((g) => ({
+      id: g.id, ward: g.ward, object: g.object, topic: g.topic, title: g.title,
+      summary: `${(g.title && g.title.en) || ''} ${(g.title && g.title.te) || ''}`,
+      people: g.why.D, votes: g.why.Y,
+    }));
+    const similar = insight.findSimilar(open, {
+      ward: u.ward, object: u.object, topic: u.topic, transcript: u.transcript, translation: u.translation, summary: u.summary,
+    });
+    return {
+      id: line.id, label: line.label, lang: line.lang, ward: line.ward, transcript: line.transcript,
+      understanding: insight.buildUnderstanding({ ...u, lang: line.lang }),
+      similar, engine: 'offline-rules',
+    };
+  }
+
+  async function demoFile(body) {
+    const line = demoLine(body);
+    const v = demoSpeaker(line.ward, line.lang);
+    const draft = await createDraft(v, {
+      transcript: line.transcript, lang: line.lang,
+      idempotencyKey: `demo-${v.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    });
+    const wantSupport = Boolean(body && (body.support || body.supportGroupId));
+    const groupId = (body && body.supportGroupId) || (draft.similar && draft.similar[0] && draft.similar[0].groupId);
+    if (wantSupport && groupId) {
+      const joined = supportExisting(v, draft.id, groupId);
+      return { filed: 'support', ...joined, understanding: draft.understanding };
+    }
+    const sent = await confirm(v, draft.id, { separate: Boolean(body && body.separate) });
+    return { filed: 'request', request: sent };
+  }
+
   function setPrefs(v, prefs) {
     const body = prefs || {};
     v.prefs = {
@@ -1217,6 +1497,8 @@ function createService(store) {
     createDraft, confirm, discard, setPicture, editDraft, requestView, myRequests, myUpdates, openNeeds, vote, deleteMe, markHeard,
     ranked, groupView, groupDetail, addToAgenda, removeFromAgenda, agenda, decide, previewUpdate, publishUpdate,
     reviewQueue, recategorise, mergeRequest, restoreRequest, splitRequest, mergeGroups, moderate, summary, recentUpdates, exportCsv, logEvent, audienceOf,
+    supportExisting, setPromise, promiseBoard, agendaSheet, saveMinutes, saveInspection,
+    briefing, mandalView, demoPreview, demoFile, demoLines: () => DEMO_LINES,
     _phone: { phoneHash, encPhone, decPhone, maskPhone },
   };
 }

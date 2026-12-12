@@ -8,23 +8,20 @@ button:disabled { cursor: default; }
 h1:focus { outline: none; }
 
 .v-stage { min-height: 100vh; min-height: 100dvh; display: flex; justify-content: center; }
-.v-screen { width: 100%; max-width: 480px; height: auto; min-height: 100vh; min-height: 100dvh; overflow: visible;
+.v-screen { width: 100%; max-width: 100%; height: auto; min-height: 100vh; min-height: 100dvh; overflow-x: clip;
   padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); box-sizing: border-box; }
 .v-screen > .v-home-ind { display: none; }
 .v-appbar { position: relative; height: auto; min-height: 72px; padding-top: 12px; padding-bottom: 12px; align-items: center; }
 .v-appbar__gp { flex: 1; min-width: 0; }
 .v-appbar__gp b, .v-appbar__gp span { overflow-wrap: anywhere; }
-.v-screen { max-width: 100%; overflow-x: clip; }
 .v-screen > * { min-width: 0; max-width: 100%; }
 
-/* Desktop / tablet: show the phone as a framed device, like the design boards. */
-@media (min-width: 700px) and (min-height: 860px) {
-  body { background: radial-gradient(90% 70% at 50% 30%, #F6E7CF 0%, #EADBC4 100%); }
-  .v-stage { align-items: center; padding: 24px 0; }
-  .v-screen { width: 390px; max-width: 390px; min-height: 844px; height: 844px; overflow: hidden auto; border-radius: 44px;
-    box-shadow: 0 0 0 10px #241A12, 0 30px 70px rgba(52,36,20,.35); scrollbar-width: none; }
-  .v-screen::-webkit-scrollbar { display: none; }
-  .v-screen > .v-home-ind { display: block; }
+/* Desktop: one calm column, not a full-bleed stretch and not a tiny phone. */
+@media (min-width: 760px) {
+  body { background: radial-gradient(90% 70% at 50% 18%, #F8EBD4 0%, #E7D3B4 100%); }
+  .v-stage { align-items: flex-start; justify-content: center; padding: 28px 16px 40px; }
+  .v-screen { width: min(680px, 100%); max-width: 680px; margin: 0 auto; min-height: calc(100dvh - 68px); height: auto;
+    border-radius: 32px; overflow: hidden auto; box-shadow: 0 22px 50px rgba(52, 36, 20, .14), inset 0 0 0 1px rgba(255, 255, 255, .72); }
 }
 /* 360-wide phones: one line of label, three topic pictures across, digits that fit. */
 @media (max-width: 380px) {
@@ -135,7 +132,29 @@ html[data-text="sm"] .v-title h1 { font-size: 28px !important; }
 .verify-chip { display: flex; align-items: center; gap: 8px; margin: 8px 20px 0; padding: 10px 12px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--cream-300); text-align: left; color: var(--ink-800); font: 600 14px/1.3 var(--font-te); }
 .home-stack { display: flex; flex-direction: column; align-items: stretch; gap: 8px; flex: 0 0 auto; width: 100%; position: relative; z-index: 2; }
 .home-stack .hello { margin: 4px 16px 0; }
-.home-stack .verify-chip { margin: 0 16px; flex: none; }
+.home-stack .trust-pill { margin: 0 auto; flex: none; width: auto; max-width: calc(100% - 48px); }
+[data-s="03"] .trust-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 12px; border-radius: 999px; background: var(--cream-50); color: var(--ink-800); box-shadow: inset 0 0 0 1px var(--cream-300); font: 600 13px/1.3 var(--font-te); }
+[data-s="03"] .sahayak-pill { display: inline-flex; align-items: center; gap: 8px; align-self: center; width: auto; margin: 4px auto 8px; min-height: 40px; padding: 0 14px; border-radius: 999px; background: transparent; color: var(--ink-800); box-shadow: inset 0 0 0 1.5px var(--cream-400); font: 600 15px/1 var(--font-te); }
+[data-s="03"] .sahayak-pill:hover { background: var(--cream-50); }
+[data-s="03"] .v-mic { transition: transform .16s ease, box-shadow .16s ease; }
+[data-s="03"] .v-mic:hover { transform: translateY(-2px) scale(1.04); }
+[data-s="03"] .v-mic:active { transform: scale(.96); }
+[data-s="03"] .tile { height: auto; min-height: 124px; overflow: hidden; }
+[data-s="03"] .tile b,
+[data-s="03"] .tile small,
+[data-s="03"] .tile em.preview { display: block; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-s="03"] .tile em.preview { margin-top: 6px; font: 600 13px/1.35 var(--font-text); font-style: normal; color: var(--ink-700); }
+[data-s="03"] .tile:hover { transform: translateY(-1px); box-shadow: inset 0 0 0 1.5px var(--cream-300), 0 10px 22px rgba(60, 36, 16, .08); }
+.pulse { margin: 4px 20px 12px; min-width: 0; }
+.pulse__k { margin: 0 0 8px; font: 700 13px/1.2 var(--font-te); color: var(--ink-800); }
+.pulse__row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+.pulse__chip { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; background: var(--cream-50); color: var(--ink-900); box-shadow: inset 0 0 0 1px var(--cream-400); font: 600 13px/1.2 var(--font-te); }
+.pulse__chip span { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pulse__chip:hover { background: var(--terracotta-50, #FDF1E9); }
+.pulse__live { margin: 8px 0 0; font: 600 13px/1.3 var(--font-te); color: var(--ink-700); }
+@keyframes vgs-breathe { 50% { transform: scale(1.045); opacity: .65; } }
+body.is-recording [data-s="04"] .v-wave i { transform-origin: center bottom; animation: vgs-wave .7s ease-in-out infinite alternate; }
+@keyframes vgs-wave { to { transform: scaleY(1.35); } }
 .home-stack .v-title { margin: 0; }
 .home-stack .v-title h1 { font-size: 28px; line-height: 1.25; }
 .home-stack .sahayak-open { margin: 0 16px; width: calc(100% - 32px); position: relative; z-index: 2; flex: none; }
@@ -143,8 +162,10 @@ body[data-s="03"] .mic-zone,
 body[data-s="03"] .tiles { flex: 0 0 auto; position: relative; z-index: 1; }
 @media (max-width: 430px) {
   body[data-s="03"] .v-screen { height: auto; overflow-x: clip; overflow-y: auto; }
-  body[data-s="03"] .v-mic-wrap { width: 200px; height: 200px; }
-  body[data-s="03"] .tile { height: 128px; }
+  body[data-s="03"] .v-mic-wrap { width: 188px; height: 188px; }
+  body[data-s="03"] .v-mic { width: 124px; height: 124px; }
+  body[data-s="03"] .tile { height: auto; min-height: 112px; }
+  body[data-s="03"] .halo--3 { animation: vgs-breathe 3.2s ease-in-out infinite; }
   .home-stack .v-title h1 { font-size: 26px !important; }
 }
 .sahayak-open { margin: 0 20px 8px; width: calc(100% - 40px); }
@@ -177,6 +198,21 @@ body.is-recording .sahayak-screen .v-mic--sm { box-shadow: 0 0 0 6px var(--terra
 .verify-card p { margin: 8px 0 0; line-height: 1.45; }
 .v-mic--sm { width: 52px; height: 52px; flex: none; }
 .v-card input.auth, .v-screen input.auth { display: block; width: calc(100% - 40px); margin: 8px 20px; height: 52px; border: 0; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line-strong); padding: 0 14px; font: 500 16px/1 var(--font-text); box-sizing: border-box; }
+.tap-speak { margin: 0 24px 4px; text-align: center; font: 700 20px/1.25 var(--font-te); color: var(--ink-900); }
+.tap-speak__h { margin: 0 24px 8px; text-align: center; font: 500 13px/1.3 var(--font-text); color: var(--ink-600); }
+.listen-cue { margin: 8px 24px 0; text-align: center; font: 700 18px/1.3 var(--font-te); color: var(--no-700); }
+.understood, .dup { margin: 12px 20px; padding: 14px 16px; text-align: left; box-sizing: border-box; }
+.understood b, .dup b { display: block; font: 700 16px/1.3 var(--font-te); }
+.understood__say, .sent-say { margin: 8px 20px 0; font: 600 16px/1.45 var(--font-te); text-align: center; overflow-wrap: anywhere; }
+.understood .understood__say { margin: 8px 0; text-align: left; }
+.understood dl { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 6px 10px; margin: 8px 0 0; }
+.understood dt { font: 600 11px/1.3 var(--font-text); letter-spacing: .04em; text-transform: uppercase; color: var(--ink-500); }
+.understood dd { margin: 0; font: 600 14px/1.35 var(--font-text); overflow-wrap: anywhere; }
+.understood__noise { margin: 6px 0 0; font: 600 13px/1.4 var(--font-text); color: var(--warn-700); }
+.dup p { margin: 6px 0 0; font: 600 15px/1.35 var(--font-te); }
+.dup__meta, .dup__why { font: 500 12px/1.4 var(--font-text) !important; color: var(--ink-600); }
+.dup .v-btn { width: 100%; margin-top: 8px; min-height: 48px; }
+[data-s="03"] .v-mic { width: 168px; height: 168px; }
 
 .v-settings { display: grid; gap: 12px; padding: 0 0 16px; }
 .v-settings .setcard { margin: 0 16px; padding: 16px; box-sizing: border-box; }

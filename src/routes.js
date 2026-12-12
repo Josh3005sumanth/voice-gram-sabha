@@ -15,6 +15,7 @@ const { version, build } = require('./version');
 const { createIvr } = require('./ivr');
 const auth = require('./auth');
 const settingsLib = require('./settings');
+const insight = require('./insight');
 
 const ROOT = path.join(__dirname, '..');
 const audioManifest = () => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'audio', 'manifest.json'), 'utf8')); } catch { return { langs: {} }; } };
@@ -62,6 +63,27 @@ function register(router, { store, svc, reseed, startedAt }) {
       ok: true, service: 'voice-gram-sabha', version, build, commit: (process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || 'local').slice(0, 7),
       uptimeS: Math.round((Date.now() - startedAt) / 1000), rev: store.data.rev,
       providers: { stt: s.sarvam ? 'sarvam:saaras:v4' : 'browser', tts: s.sarvam ? 'sarvam:bulbul:v3 (dynamic only)' : 'recorded phrases', llm: s.llm || 'keywords', sarvam: s.sarvamState },
+      capabilities: {
+        voice: {
+          sarvam: Boolean(s.sarvam),
+          stt: s.sarvam ? 'sarvam:saaras:v4' : 'browser',
+          tts: s.sarvam ? 'sarvam:bulbul:v3' : 'recorded-phrases',
+          wispr: 'field-ready',
+          browserMic: true,
+        },
+        nlu: {
+          active: s.llm || 'offline-rules',
+          offlineRules: true,
+          languages: ['te', 'hi', 'en', 'hinglish', 'tenglish'],
+        duplicateDetection: true,
+        actionExtraction: true,
+        understandingPanel: true,
+        briefing: true,
+        mandalPreview: true,
+        },
+        fallbackReady: true,
+        timeoutsMs: { stt: Number(process.env.STT_TIMEOUT_MS || 8000), understand: Number(process.env.UNDERSTAND_TIMEOUT_MS || 9000) },
+      },
       audio: { version: manifest.version, clips, langs: Object.keys(manifest.langs || {}) },
       data: { requests: store.data.requests.length, groups: store.data.groups.length, sample: Boolean(store.data.gp && store.data.gp.sample) },
     });
@@ -155,7 +177,12 @@ function register(router, { store, svc, reseed, startedAt }) {
   router.post('/api/consents', (req, res, { body }) => send(res, 200, svc.recordConsent(villagerOf(req), body)));
   router.post('/api/consents/declined', (req, res) => send(res, 200, svc.declined()));
   router.post('/api/requests', async (req, res, { body }) => send(res, 200, await svc.createDraft(villagerOf(req), body)));
-  router.post('/api/requests/:id/confirm', async (req, res, { params, body }) => send(res, 200, await svc.confirm(villagerOf(req), params.id, body)));
+  router.post('/api/requests/:id/confirm', async (req, res, { params, body }) => send(res, 200, await svc.confirm(villagerOf(req), params.id, body || {})));
+  router.post('/api/requests/:id/support', (req, res, { params, body }) => {
+    const groupId = body && (body.groupId || body.group);
+    if (!groupId || typeof groupId !== 'string') return send(res, 400, { error: { code: 'BAD_GROUP', message: 'Choose the open need you want to support.' } });
+    send(res, 200, svc.supportExisting(villagerOf(req), params.id, groupId));
+  });
   router.post('/api/requests/:id/topic', (req, res, { params, body }) => send(res, 200, svc.setPicture(villagerOf(req), params.id, body.object)));
   router.post('/api/requests/:id/text', (req, res, { params, body }) => send(res, 200, svc.editDraft(villagerOf(req), params.id, body.transcript)));
   router.post('/api/requests/:id/discard', (req, res, { params }) => send(res, 200, svc.discard(villagerOf(req), params.id)));
@@ -219,6 +246,31 @@ function register(router, { store, svc, reseed, startedAt }) {
   router.get('/api/admin/groups/:id', (req, res, { params }) => { const s = official(req); send(res, 200, svc.groupDetail(params.id, s.role)); });
   router.post('/api/admin/groups/:id/merge', (req, res, { params, body }) => { const s = official(req, ['secretary']); send(res, 200, svc.mergeGroups(params.id, body.intoId, actorOf(s))); });
   router.get('/api/admin/agenda', (req, res) => { official(req); send(res, 200, svc.agenda()); });
+  router.get('/api/admin/agenda/sheet', (req, res) => { official(req); send(res, 200, svc.agendaSheet()); });
+  router.get('/api/admin/promises', (req, res) => { official(req); send(res, 200, svc.promiseBoard()); });
+  router.post('/api/admin/dictate', (req, res, { body }) => {
+    official(req);
+    const text = body && typeof body.text === 'string' ? body.text.slice(0, 4000) : '';
+    send(res, 200, insight.extractActions(text));
+  });
+  router.post('/api/admin/briefing', (req, res, { body }) => {
+    official(req);
+    send(res, 200, svc.briefing(body && body.text));
+  });
+  router.get('/api/admin/mandal', (req, res) => { official(req); send(res, 200, svc.mandalView()); });
+  router.get('/api/admin/demo/lines', (req, res) => { official(req); send(res, 200, { lines: svc.demoLines() }); });
+  router.post('/api/admin/demo/preview', async (req, res, { body }) => {
+    official(req);
+    send(res, 200, await svc.demoPreview(body || {}));
+  });
+  router.post('/api/admin/demo/file', async (req, res, { body }) => {
+    official(req);
+    send(res, 200, await svc.demoFile(body || {}));
+  });
+  router.post('/api/admin/minutes', (req, res, { body }) => {
+    const s = official(req);
+    send(res, 200, svc.saveMinutes(body && body.text, actorOf(s)));
+  });
   router.post('/api/admin/agenda', (req, res, { body }) => { const s = official(req); send(res, 200, svc.addToAgenda(body.groupId, actorOf(s), body.meetingDate)); });
   router.del('/api/admin/agenda/:id', (req, res, { params }) => { const s = official(req); send(res, 200, svc.removeFromAgenda(params.id, actorOf(s))); });
   router.post('/api/admin/agenda/:id/decision', (req, res, { params, body }) => { const s = official(req, ['sarpanch']); send(res, 200, svc.decide(params.id, body, `Sarpanch ${s.name}`)); });
@@ -302,6 +354,14 @@ function register(router, { store, svc, reseed, startedAt }) {
     official(req, ['sarpanch']);
     svc.revokeSessions();
     send(res, 200, { ok: true }, { 'Set-Cookie': auth.sessionCookie(req, 'vgs_staff', '', 0) });
+  });
+  router.post('/api/admin/groups/:id/promise', (req, res, { params, body }) => {
+    const s = official(req);
+    send(res, 200, svc.setPromise(params.id, body || {}, actorOf(s)));
+  });
+  router.post('/api/admin/groups/:id/inspection', (req, res, { params, body }) => {
+    const s = official(req);
+    send(res, 200, svc.saveInspection(params.id, body && body.text, actorOf(s)));
   });
   router.post('/api/admin/groups/:id/stage', (req, res, { params, body }) => {
     const s = official(req);
