@@ -16,7 +16,7 @@ Villagers speak a need in Telugu, Hindi, or English. The sarpanch gets one ranke
 | Sarpanch Padma | [/admin](https://voice-gram-sabha-v2.onrender.com/admin) | **padma** / **padma-demo** (or tap Fill sarpanch) |
 | Secretary Anil | [/admin](https://voice-gram-sabha-v2.onrender.com/admin) | **anil** / **anil-demo** |
 
-App version **2.15.0**. No API keys. `docker compose up` serves port 3000.
+App version **2.16.0**. No API keys. `docker compose up` serves port 3000. A spoken need shows how it was understood (language, category, ward, urgency lens, and whether Sarvam or the offline rules ran). A similar open need can be supported instead of split. The console takes Wispr Flow or browser dictation, tracks promises, and prints a ranked Gram Sabha agenda.
 
 ### 60-second judge path
 

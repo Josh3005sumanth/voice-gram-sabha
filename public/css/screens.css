@@ -295,7 +295,7 @@
 [data-s="14"] .hd .ico {width: 60px; height: 60px; border-radius: 16px;}
 [data-s="14"] .hd h1 {margin: 0; font: 600 24px/1.2 var(--font-display); letter-spacing: -.01em; display: flex; align-items: center; gap: 12px;}
 [data-s="14"] .hd .te {font: 500 15px/1.4 var(--font-te); color: var(--ink-600); margin-top: 2px;}
-[data-s="14"] .hd .chips {display: flex; gap: 6px; margin-top: 8px;}
+[data-s="14"] .hd .chips {display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap;}
 [data-s="14"] .cols {display: grid; grid-template-columns: 1fr 392px; gap: 20px;}
 [data-s="14"] .sum {padding: 4px 20px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 20px;}
 [data-s="14"] .sum p {margin: 6px 0 0; font: 400 14px/1.55 var(--font-text); color: var(--ink-800);}

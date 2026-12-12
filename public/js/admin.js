@@ -13,6 +13,7 @@
     groupId: null, reviewTab: 'needs', reviewId: null, reviewChecks: [], meet: 0,
     decision: 'approve', note: '', workDate: nextMonday(), preview: null,
     summary: null, groups: [], agenda: null, detail: null, review: null, updates: null,
+    promises: null, sheet: null, minutes: '', inspection: '',
     rev: 0, updatedAt: 0, busy: false, toast: '',
   };
   var DECISIONS = [
@@ -24,6 +25,7 @@
   var NAV = [
     ['needs', 'list-ordered', 'Ranked needs', ''],
     ['agenda', 'calendar-check', 'Agenda', 'agenda'],
+    ['promises', 'shield-check', 'Promises', 'overdue'],
     ['meeting', 'presentation', 'Meeting mode', ''],
     ['updates', 'megaphone', 'Spoken updates', ''],
     ['review', 'inbox', 'Review queue', 'review'],
@@ -104,10 +106,10 @@
   /* ---------------- chrome ---------------- */
   function side() {
     var sum = ui.summary || {};
-    var counts = { agenda: sum.onAgenda || 0, review: sum.review ? sum.review.needs : 0, users: sum.pendingUsers || 0 };
+    var counts = { agenda: sum.onAgenda || 0, review: sum.review ? sum.review.needs : 0, users: sum.pendingUsers || 0, overdue: sum.accountability ? sum.accountability.overdue : 0 };
     var links = NAV.map(function (n, i) {
       var cnt = n[3] && counts[n[3]] ? '<span class="cnt' + (n[0] === 'agenda' ? ' cnt--muted' : '') + '">' + counts[n[3]] + '</span>' : '';
-      var label = (i === 3 ? '<div class="d-nav__label">Operations</div>' : '') +
+      var label = (n[0] === 'updates' ? '<div class="d-nav__label">Operations</div>' : '') +
         '<a href="#/' + n[0] + '" class="' + (ui.view === n[0] ? 'on' : '') + '" data-act="nav" data-v="' + n[0] + '">' + ico(n[1], 18, 2) + esc(n[2]) + cnt + '</a>';
       return label;
     }).join('');
@@ -272,10 +274,115 @@
       '<div class="cols"><div><section class="d-card" style="padding:16px 20px 20px;margin-bottom:16px">' + workflowHtml(g) + (g.proof ? '<p style="margin:12px 0 0"><a href="' + esc(g.proof.url) + '">Photo proof</a></p>' : '') + '</section><section class="d-card"><div class="sum"><div><div class="l">English summary</div><p>' + esc((g.summary && g.summary.en) || g.why.text) + '</p></div><div><div class="l">Telugu</div><p class="te">' + esc((g.summary && g.summary.local) || g.title.te) + '</p></div></div>' +
       '<div class="factors"><div><span>People (D)</span><b>' + g.why.D + '</b></div><div><span>Net yes (Y−N)</span><b>' + g.why.net + ' <small>½ = ' + g.why.half + '</small></b></div><div><span>Urgency × recency</span><b>×' + g.why.U + ' <small>×' + g.why.R + '</small></b></div><div class="tot"><span>Score</span><b>' + g.why.score + '</b></div><div class="tot"><span>Why</span><b style="font-size:13px;font-family:var(--font-text);font-weight:600">#' + (g.rank || '–') + '</b></div></div>' +
       '<div class="d-card__head"><h2>Voice samples</h2><span class="sp"></span><span class="d-chip">' + (g.sharedCount || 0) + ' shared of ' + (g.sampleOf || 0) + '</span></div>' + clips + '</section>' +
-      '<section class="d-card" style="margin-top:16px;padding:8px 20px 16px"><div class="d-card__head" style="padding-left:0"><h2>People</h2><span class="sp"></span><span style="font:500 12px/1 var(--font-text);color:var(--ink-500)">' + (S.role === 'secretary' ? 'Full numbers · secretary' : 'Numbers masked · sarpanch') + '</span></div>' + reqs + '</section></div>' +
+      '<section class="d-card" style="margin-top:16px;padding:8px 20px 16px"><div class="d-card__head" style="padding-left:0"><h2>People</h2><span class="sp"></span><span style="font:500 12px/1 var(--font-text);color:var(--ink-500)">' + (S.role === 'secretary' ? 'Full numbers · secretary' : 'Numbers masked · sarpanch') + '</span></div>' + reqs + '</section>' +
+      '<section class="d-card" style="margin-top:16px;padding:16px 20px">' + dictateBox('inspection', 'Inspection note', (g.inspection && g.inspection.text) || ui.inspection, 'The drain is overflowing. Sanitation will clean it by Friday.') +
+      (g.priority ? '<p class="priority-line" data-testid="priority-lens">Urgency lens, beside the rank: ' + esc(g.priority.formula) + '</p>' : '') +
+      '<button class="d-btn d-btn--secondary" data-act="save-inspection" data-id="' + g.id + '" type="button">Save inspection note</button></section></div>' +
       '<aside><section class="d-card"><div class="d-card__head"><h2>Who raised this</h2></div>' + whoHtml + '</section>' +
       (g.updates && g.updates.length ? '<section class="d-card" style="margin-top:16px;padding:16px 20px"><h2 style="margin:0 0 8px;font:600 15px/1.3 var(--font-display)">Latest update</h2><p style="margin:0;font:500 14px/1.5 var(--font-text)">' + esc(g.updates[0].text) + '</p><p style="color:var(--ink-500);font-size:12px">' + esc(g.updates[0].author) + '</p></section>' : '') +
+      (g.promise ? '<section class="d-card promise-card" style="margin-top:16px;padding:16px 20px" data-testid="group-promise"><h2 style="margin:0 0 8px;font:600 15px/1.3 var(--font-display)">Promise</h2><p style="margin:0">' + esc(g.promise.commitment || 'No commitment yet') + '</p><p class="dup__meta">' + esc(g.promise.lead || '') + (g.promise.due ? ' · due ' + esc(g.promise.due) : '') + ' · ' + esc(g.promise.state) + '</p></section>' : '') +
       '</aside></div>');
+    bindDictates();
+  }
+
+  function dictateBox(id, label, value, placeholder) {
+    return '<div class="dictate" data-testid="dictate-' + id + '"><div class="dictate__top"><span>' + esc(label) + '</span><span class="wispr">Wispr Flow</span></div>' +
+      '<p class="dictate__cue">Focus this box and dictate with Wispr Flow, or use the browser mic. Commitments, owners, and dates are extracted here even with no API key.</p>' +
+      '<textarea id="' + id + '" rows="3" placeholder="' + esc(placeholder || '') + '">' + esc(value || '') + '</textarea>' +
+      '<div class="dictate__row"><button type="button" class="d-btn d-btn--secondary d-btn--sm" data-act="dictate" data-for="' + id + '">' + ico('mic', 14, 2.2) + 'Browser mic</button></div>' +
+      '<div id="' + id + '-actions" class="dictate__actions"></div></div>';
+  }
+  function actionHtml(r) {
+    var items = (r && (r.items || r.actions)) || [];
+    if (!items.length) return '<p class="dictate__empty">No action item in that yet.</p>';
+    return items.map(function (it) {
+      return '<p class="dictate__item"><b>' + esc(it.commitment || '') + '</b><span>' + esc(it.owner || 'Owner not named') + (it.due ? ' · due ' + esc(it.due) : '') + '</span></p>';
+    }).join('');
+  }
+  function bindDictates() {
+    ['note', 'minutes', 'meet-note', 'inspection'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el || el._bound) return;
+      el._bound = true;
+      el.addEventListener('input', function () {
+        if (id === 'note' || id === 'meet-note') ui.note = el.value;
+        if (id === 'minutes') ui.minutes = el.value;
+        if (id === 'inspection') ui.inspection = el.value;
+        clearTimeout(el._t);
+        el._t = setTimeout(function () {
+          api('/api/admin/dictate', { body: { text: el.value } }).then(function (r) {
+            var box = document.getElementById(id + '-actions');
+            if (box) box.innerHTML = actionHtml(r);
+          }).catch(function () { /* a slow extractor must not block the note */ });
+        }, 250);
+      });
+    });
+  }
+  function startDictation(id) {
+    var Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.focus();
+    if (!Rec) { toast('This browser has no mic dictation. Focus the box and use Wispr Flow.'); return; }
+    if (ui._rec) { try { ui._rec.stop(); } catch (e) { /* already stopped */ } }
+    var rec = new Rec();
+    ui._rec = rec;
+    rec.lang = 'en-IN';
+    rec.continuous = true;
+    rec.interimResults = true;
+    var base = el.value ? el.value.replace(/\s+$/, '') + ' ' : '';
+    rec.onresult = function (ev) {
+      var said = '';
+      for (var i = 0; i < ev.results.length; i++) said += ev.results[i][0].transcript;
+      el.value = (base + said).trim();
+      el.dispatchEvent(new Event('input'));
+    };
+    rec.onerror = function () { toast('Mic dictation stopped. The text you already have is kept. Wispr Flow still works in this box.'); };
+    try { rec.start(); toast('Listening. Speak the note, then click the mic again to stop.'); }
+    catch (e) { toast('Mic dictation did not start. Focus the box and use Wispr Flow.'); }
+  }
+
+  function renderPromises() {
+    document.body.dataset.s = '13';
+    var board = ui.promises || { items: [], summary: {} };
+    var sum = board.summary || {};
+    var chips = '<div class="promise-sum" data-testid="promise-summary">' +
+      '<span class="d-chip d-chip--ok">' + (sum.resolved || 0) + ' resolved</span>' +
+      '<span class="d-chip">' + (sum.onTrack || 0) + ' on track</span>' +
+      '<span class="d-chip d-chip--no">' + (sum.overdue || 0) + ' overdue</span></div>';
+    var rows = (board.items || []).map(function (p) {
+      var title = (p.title && p.title.en) || 'Need';
+      return '<tr data-testid="promise-row" data-state="' + esc(p.state) + '"><td style="padding-left:16px"><b>' + esc(title) + '</b><div style="color:var(--ink-500);font-size:12px">Ward ' + esc(p.ward) + ' · ' + esc(p.lead || '') + '</div></td>' +
+        '<td>' + esc(p.commitment || '') + '</td><td><input class="promise-due" data-id="' + esc(p.groupId) + '" type="date" value="' + esc(p.due || '') + '" aria-label="Due date"></td>' +
+        '<td><span class="d-chip d-chip--' + (p.state === 'overdue' ? 'no' : p.state === 'resolved' ? 'ok' : 'med') + '">' + esc(p.state) + (p.daysOverdue ? ' · ' + p.daysOverdue + 'd' : '') + '</span></td>' +
+        '<td><button class="d-btn d-btn--sm d-btn--secondary" data-act="save-promise" data-id="' + esc(p.groupId) + '" type="button">Save</button></td></tr>';
+    }).join('') || '<tr><td style="padding:24px">No promises yet. Approve a need and dictate a due date, or set one here after it is on the agenda.</td></tr>';
+    $app.innerHTML = shell('<div class="d-pagehead"><div><h1>Promise tracker</h1><p>Approved and scheduled work, with the due date, the lead, and what is overdue.</p></div><span class="sp"></span>' +
+      '<button class="d-btn d-btn--secondary" data-act="nav" data-v="sheet">' + ico('calendar-check', 16, 2) + 'Print agenda</button></div>' +
+      chips + '<section class="d-card" style="margin-top:16px"><table class="d-table"><thead><tr><th style="padding-left:16px">Need</th><th>Commitment</th><th>Due</th><th>State</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></section>');
+  }
+
+  function renderSheet() {
+    document.body.dataset.s = 'print';
+    var s = ui.sheet || { items: [], overdue: [], signoff: {}, accountability: {} };
+    var village = (s.village && (s.village.en || s.village)) || 'Gram Panchayat';
+    var place = (s.place && s.place.en) || '';
+    var rows = (s.items || []).map(function (g) {
+      var title = (g.title && g.title.en) || '';
+      return '<tr><td>' + g.order + '</td><td><b>' + esc(title) + '</b><div>' + esc(g.why || '') + '</div></td><td>Ward ' + esc(g.ward) + '</td><td>' + esc(g.people) + '</td><td>' + esc(g.yes) + ' / ' + esc(g.no) + '</td><td>' + esc(g.score) + '</td></tr>';
+    }).join('') || '<tr><td colspan="6">No ranked needs yet.</td></tr>';
+    var late = (s.overdue || []).map(function (p) {
+      return '<li><b>' + esc((p.title && p.title.en) || '') + '</b> — ' + esc(p.commitment || '') + ' · ' + esc(p.lead || '') + ' · due ' + esc(p.due || '') + ' · ' + esc(p.daysOverdue) + ' days overdue</li>';
+    }).join('') || '<li>No overdue commitment from an earlier meeting.</li>';
+    var sar = (s.signoff && s.signoff.sarpanch) || {};
+    var sec = (s.signoff && s.signoff.secretary) || {};
+    $app.innerHTML = '<article class="print-sheet" data-testid="print-sheet"><header class="print-head"><img src="/img/icon.svg" alt=""><div><p class="print-kicker">Gram Sabha agenda</p><h1>' + esc(village) + '</h1><p>' + esc(s.district || '') + (s.state ? ', ' + esc(s.state) : '') + ' · ' + esc(s.date || '') + (s.time ? ' · ' + esc(s.time) : '') + (place ? ' · ' + esc(place) : '') + '</p></div></header>' +
+      '<div class="no-print print-actions"><button class="d-btn d-btn--primary" data-act="print" type="button" data-testid="do-print">Print / save PDF</button><button class="d-btn d-btn--secondary" data-act="nav" data-v="agenda" type="button">Back</button></div>' +
+      '<h2>Ranked priorities</h2><table class="print-table"><thead><tr><th>#</th><th>Need</th><th>Ward</th><th>Supporters</th><th>Yes / No</th><th>Score</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<h2>Overdue commitments from earlier meetings</h2><ul class="print-overdue">' + late + '</ul>' +
+      (s.minutes && s.minutes.text ? '<h2>Minutes</h2><p>' + esc(s.minutes.text) + '</p>' : '') +
+      '<section class="print-sign"><div><b>Sarpanch</b><span>' + esc(sar.name || 'Sarpanch') + '</span><i></i></div><div><b>Secretary</b><span>' + esc(sec.name || 'Secretary') + '</span><i></i></div><div><b>Date pinned</b><span>' + esc(s.date || '') + '</span><i></i></div></section>' +
+      '<p class="print-foot">Pin this sheet on the panchayat notice board. Scores use distinct people, votes, urgency, and recency. Spam is left out of the rank.</p></article>';
   }
 
   /* ---------------- agenda ---------------- */
@@ -287,8 +394,13 @@
         '<td>' + g.why.Y + ' yes / ' + g.why.N + ' no</td><td><button class="d-btn d-btn--sm d-btn--secondary" data-act="focus" data-id="' + g.id + '">Open in meeting</button> ' +
         (g.status === 'on_agenda' ? '<button class="d-btn d-btn--sm d-btn--ghost" data-act="remove" data-id="' + g.id + '">Remove</button>' : '') + '</td></tr>';
     }).join('') || '<tr><td style="padding:24px">Nothing on the agenda yet. Add a need from Ranked needs.</td></tr>';
-    $app.innerHTML = shell('<div class="d-pagehead"><div><h1>Agenda</h1><p>' + esc((a.meeting && a.meeting.date) || '') + ' · ' + esc((a.meeting && a.meeting.time) || '') + ' · ' + esc(a.meeting && a.meeting.place && a.meeting.place.en) + '. Villagers can vote on these.</p></div><span class="sp"></span><button class="d-btn d-btn--primary" data-act="nav" data-v="meeting">' + ico('presentation', 16, 2) + 'Start meeting</button></div>' +
-      '<section class="d-card"><table class="d-table"><thead><tr><th style="padding-left:16px">#</th><th>Need</th><th>Votes</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></section>');
+    $app.innerHTML = shell('<div class="d-pagehead"><div><h1>Agenda</h1><p>' + esc((a.meeting && a.meeting.date) || '') + ' · ' + esc((a.meeting && a.meeting.time) || '') + ' · ' + esc(a.meeting && a.meeting.place && a.meeting.place.en) + '. Villagers can vote on these.</p></div><span class="sp"></span>' +
+      '<button class="d-btn d-btn--secondary" data-act="nav" data-v="sheet" data-testid="open-print">' + ico('calendar-check', 16, 2) + 'Print agenda</button>' +
+      '<button class="d-btn d-btn--primary" data-act="nav" data-v="meeting">' + ico('presentation', 16, 2) + 'Start meeting</button></div>' +
+      '<section class="d-card"><table class="d-table"><thead><tr><th style="padding-left:16px">#</th><th>Need</th><th>Votes</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></section>' +
+      '<section class="d-card" style="margin-top:16px;padding:16px 20px">' + dictateBox('minutes', 'Meeting minutes', ui.minutes, 'Water department will repair the handpump by 20 December. Roads will fill the school-gate pothole within 7 days.') +
+      '<button class="d-btn d-btn--primary" data-act="save-minutes" type="button" style="margin-top:10px">Save minutes</button></section>');
+    bindDictates();
   }
 
   /* ---------------- meeting mode (screen 15) ---------------- */
@@ -342,7 +454,10 @@
           : '<div class="decide-note" data-testid="decide-locked">Only the sarpanch can record the Gram Sabha decision. You\'re signed in as ' + esc(S.name || 'the secretary') + '. <button type="button" data-act="logout">Sign out and sign in as padma</button>.</div>')) +
       '</section>' +
       '<aside class="rail"><h3>Agenda <span>' + items.length + '</span></h3>' + rail +
-      '<div class="livevote">' + ico('megaphone', 22, 2.2) + '<div><b>Votes stay open until you decide</b><span>' + yes + ' yes · ' + no + ' no on this item</span></div></div></aside></div></div>';
+      '<div class="livevote">' + ico('megaphone', 22, 2.2) + '<div><b>Votes stay open until you decide</b><span>' + yes + ' yes · ' + no + ' no on this item</span></div></div>' +
+      dictateBox('meet-note', 'Decision remark', ui.note, 'Approve. Water department will repair it by Friday.') +
+      '</aside></div></div>';
+    bindDictates();
     if (!ui.meetStarted) ui.meetStarted = Date.now();
   }
   function mmss(s) { return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
@@ -365,7 +480,7 @@
       '<div class="d-pagehead"><div><h1>Record a decision</h1><p>Villagers hear this in the language they used. Fixed phrases are studio recordings. A typed note is spoken when a voice key is set, otherwise it stays on screen.</p></div></div>' +
       '<div class="cols"><section class="d-card" style="overflow:auto"><div class="step"><h3><span class="n">1</span> Decision</h3><div class="opts">' + opts + '</div></div>' +
       '<div class="step"><h3><span class="n">2</span> When work starts <small>optional · spoken as a weekday</small></h3><div class="row2"><label class="field"><span style="display:block;font:600 11px/1 var(--font-text);color:var(--ink-500);letter-spacing:.04em;text-transform:uppercase;margin-bottom:6px">Work date</span><input id="work" type="date" value="' + esc(ui.workDate) + '" style="border:0;font:500 14px/1.3 var(--font-text);width:100%"></label>' +
-      '<label class="field"><span style="display:block;font:600 11px/1 var(--font-text);color:var(--ink-500);letter-spacing:.04em;text-transform:uppercase;margin-bottom:6px">Note for the villager</span><input id="note" value="' + esc(ui.note) + '" placeholder="Approved, work starts Monday" style="border:0;font:500 14px/1.3 var(--font-text);width:100%"></label></div></div>' +
+      dictateBox('note', 'Note for the villager', ui.note, 'Approved. Water department will repair the handpump by Friday.') + '</div></div>' +
       '<div class="step"><h3><span class="n">3</span> Who hears it</h3><div class="aud"><div><span class="l">' + ico('users-round', 14, 2) + 'People</span><b class="num">' + ((pv && pv.audience && pv.audience.total) || g.why.D) + '</b><span>Raisers and voters</span></div>' +
       '<div><span class="l">' + ico('smartphone', 14, 2) + 'In the app</span><b class="num">' + ((pv && pv.audience && pv.audience.channel && pv.audience.channel.app) || '–') + '</b><span>Shows on their timeline</span></div>' +
       '<div><span class="l">' + ico('phone', 14, 2) + 'Missed-call</span><b class="num">' + ((pv && pv.audience && pv.audience.channel && pv.audience.channel.ivr) || 0) + '</b><span>Queued, not dialled in this release</span></div></div></div>' +
@@ -558,6 +673,7 @@
     var n = document.getElementById('note');
     var w = document.getElementById('work');
     if (n) n.addEventListener('input', function () { ui.note = n.value; });
+    bindDictates();
     if (w) w.addEventListener('change', function () { ui.workDate = w.value; loadPreview(); });
     var q = document.getElementById('q');
     if (q && ui.view !== 'needs') q.addEventListener('input', function () { ui.q = q.value; });
@@ -658,7 +774,7 @@
   }
   function render() {
     if (!S.authed) return renderLogin();
-    var map = { needs: renderDash, group: renderGroup, agenda: renderAgenda, meeting: renderMeeting, update: renderUpdate, review: renderReview, impact: renderImpact, settings: renderSettings, updates: renderUpdates, users: renderUsers };
+    var map = { needs: renderDash, group: renderGroup, agenda: renderAgenda, meeting: renderMeeting, update: renderUpdate, review: renderReview, impact: renderImpact, settings: renderSettings, updates: renderUpdates, users: renderUsers, promises: renderPromises, sheet: renderSheet };
     (map[ui.view] || renderDash)();
     var h = document.querySelector('h1');
     if (h && !ui.addOpen) { h.tabIndex = -1; try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
@@ -708,6 +824,8 @@
     live();
     var jobs = [api('/api/admin/summary').then(function (s) { ui.summary = s; ui.rev = s.rev; ui.updatedAt = Date.now(); })];
     if (ui.view === 'needs' || ui.view === 'impact') jobs.push(loadGroups());
+    if (ui.view === 'promises') jobs.push(api('/api/admin/promises').then(function (r) { ui.promises = r; }));
+    if (ui.view === 'sheet') jobs.push(api('/api/admin/agenda/sheet').then(function (r) { ui.sheet = r; if (r.minutes) ui.minutes = r.minutes.text || ui.minutes; }));
     if (ui.view === 'agenda' || ui.view === 'meeting') jobs.push(loadAgenda().then(function () {
       if (ui.view !== 'meeting') return null;
       var items = ((ui.agenda && ui.agenda.items) || []).filter(function (g) { return g.status === 'on_agenda' || g.status === 'approved' || g.status === 'in_progress' || !g.decision; });
@@ -749,6 +867,8 @@
 
   function decide(which) {
     ui.decision = which;
+    var noted = document.getElementById('meet-note');
+    if (noted) ui.note = noted.value;
     ui.busy = true;
     api('/api/admin/agenda/' + ui.groupId + '/decision', { body: { decision: which, note: ui.note || '', workDate: ui.workDate || null } }).then(function (r) {
       ui.busy = false;
@@ -816,7 +936,24 @@
     } else if (act === 'focus') { ui.meet = 0; go('meeting'); setTimeout(function () { var items = (ui.agenda && ui.agenda.items) || []; var i = items.findIndex(function (g) { return g.id === el.getAttribute('data-id'); }); if (i >= 0) { ui.meet = i; render(); } }, 300); }
     else if (act === 'meet') { ui.meet = Number(el.getAttribute('data-i')); render(); }
     else if (act === 'decide') decide(el.getAttribute('data-d'));
-    else if (act === 'post') { ui.groupId = el.getAttribute('data-id'); ui.previewLang = 'te'; go('update', ui.groupId); }
+    else if (act === 'dictate') startDictation(el.getAttribute('data-for'));
+    else if (act === 'print') { window.print(); }
+    else if (act === 'save-minutes') {
+      var mins = (document.getElementById('minutes') || {}).value || ui.minutes || '';
+      api('/api/admin/minutes', { body: { text: mins } }).then(function (r) {
+        ui.minutes = r.text || mins;
+        var box = document.getElementById('minutes-actions');
+        if (box) box.innerHTML = actionHtml(r);
+        toast('Minutes saved. ' + ((r.actions && r.actions.length) || 0) + ' action items.');
+      }).catch(function (e) { if (e.code !== 'LOGIN') toast(e.message); });
+    } else if (act === 'save-inspection') {
+      var noteEl = document.getElementById('inspection');
+      api('/api/admin/groups/' + el.getAttribute('data-id') + '/inspection', { body: { text: noteEl ? noteEl.value : '' } }).then(function () { toast('Inspection note saved.'); }).catch(function (e) { if (e.code !== 'LOGIN') toast(e.message); });
+    } else if (act === 'save-promise') {
+      var id = el.getAttribute('data-id');
+      var dueEl = document.querySelector('.promise-due[data-id="' + id + '"]');
+      api('/api/admin/groups/' + id + '/promise', { body: { due: dueEl ? dueEl.value : null } }).then(function () { toast('Promise updated.'); refresh(); }).catch(function (e) { if (e.code !== 'LOGIN') toast(e.message); });
+    } else if (act === 'post') { ui.groupId = el.getAttribute('data-id'); ui.previewLang = 'te'; go('update', ui.groupId); }
     else if (act === 'decision') { ui.decision = el.getAttribute('data-d'); loadPreview().then(render); }
     else if (act === 'pvlang') { ui.previewLang = el.getAttribute('data-l'); render(); }
     else if (act === 'preview') { ui.note = (document.getElementById('note') || {}).value || ui.note; loadPreview().then(render); }

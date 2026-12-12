@@ -19,7 +19,8 @@
         '<button class="v-btn v-btn--outline sahayak-open" data-act="sahayak" data-testid="sahayak">' + I('message-circle', 22, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('sahayak')) + '</span></button>' +
         '</div>' +
         '<div class="mic-zone"><div class="v-mic-wrap"><span class="halo halo--3"></span><span class="halo halo--2"></span><span class="halo halo--1"></span>' +
-        '<button class="v-mic" data-act="mic" aria-label="Tap and speak">' + I('mic', 64, 2.2) + '</button></div></div>' +
+        '<button class="v-mic" data-act="mic" data-testid="tap-speak" aria-label="Tap to speak">' + I('mic', 64, 2.2) + '</button></div></div>' +
+        '<p class="tap-speak" style="font-family:' + fontOf(L()) + '">' + esc(t('tap_speak')) + '</p><p class="tap-speak__h">' + esc(h('tap_speak')) + '</p>' +
         '<div style="flex:1"></div><div class="tiles">' +
         '<button class="tile" data-act="my">' + ico('brand', 'ticket', 28, 2.2) + (unheard ? '<span class="badge badge--new"><i>' + I('play', 12, 3) + '</i>' + esc(t('new')) + '</span>' : '') +
         '<b style="font-family:' + fontOf(L()) + '">' + esc(t('my_reqs')) + '</b><small>My requests' + (nReq ? ' · ' + nReq : '') + '</small></button>' +
@@ -139,7 +140,8 @@
         '<div style="display:grid;place-items:center;margin-top:8px"><div class="v-mic-wrap" style="width:240px;height:240px">' +
         '<svg class="v-ring" viewBox="0 0 240 240"><circle cx="120" cy="120" r="112" fill="none" stroke="var(--no-100)" stroke-width="10"/><circle cx="120" cy="120" r="112" fill="none" stroke="var(--no-600)" stroke-width="10" stroke-linecap="round" stroke-dasharray="703.7" stroke-dashoffset="703.7"/></svg>' +
         '<button class="v-mic v-mic--listening" data-act="stop" aria-label="Stop recording"><span class="stop-sq"></span></button></div></div>' +
-        '<div class="timer num" style="margin-top:22px">0:00<small> / 1:00</small></div><div style="flex:1"></div>' +
+        '<div class="timer num" style="margin-top:22px">0:00<small> / 1:00</small></div>' +
+        '<p class="listen-cue" data-testid="listen-cue" style="font-family:' + fontOf(L()) + '">' + esc(t('listening')) + '</p><div style="flex:1"></div>' +
         '<div class="tapstop" style="font-family:' + fontOf(L()) + '">' + I('square', 20, 2.6) + esc(t('tap_stop')) + '</div>' +
         '<div class="tapstop__h">' + esc(h('tap_stop')) + '</div>' + homeInd();
     },
@@ -197,6 +199,53 @@
     prompt: function () { return ['VP-07b']; },
   };
 
+  function understandHtml(d) {
+    var u = d && d.understanding;
+    if (!u) return '';
+    var lang = (u.language && u.language.label) || '';
+    var cat = (u.category && u.category.title && (u.category.title[L()] || u.category.title.en)) || '';
+    var loc = (u.location && u.location.label) || '';
+    var pri = u.priority || {};
+    var eng = (u.engine && u.engine.label) || '';
+    var row = function (k, v) { return '<dt>' + esc(k) + '</dt><dd>' + esc(v || '—') + '</dd>'; };
+    return '<section class="v-card understood" data-testid="understood">' +
+      '<b style="font-family:' + fontOf(L()) + '">' + esc(t('understood')) + '</b>' +
+      (u.spoken && u.spoken[L()] ? '<p class="understood__say" data-testid="spoken-readback">' + esc(u.spoken[L()]) + '</p>' : '') +
+      (u.noisy ? '<p class="understood__noise">' + esc(t('recorded')) + '</p>' : '') +
+      '<dl>' + row('Heard', u.transcript || d.transcript) + row('Language', lang) + row('Category', cat) + row('Place', loc) +
+      row('Urgency lens', pri.formula) + row('Engine', eng) + '</dl></section>';
+  }
+  function sendDraft(el, separate) {
+    if (!draft) return;
+    if (el) el.disabled = true;
+    A.stop(); stopListening();
+    var words = (document.getElementById('edit-words') || {}).value;
+    var saveWords = words != null ? api('/api/requests/' + draft.id + '/text', { body: { transcript: words } }) : Promise.resolve(draft);
+    saveWords.then(function (r) {
+      draft = r;
+      return api('/api/requests/' + draft.id + '/confirm', { body: separate ? { separate: true } : {} });
+    }).then(function (r) { draft = r; myReqs = null; show('sent', {}, { noHash: true }); }).catch(function (e) {
+      if (el) el.disabled = false;
+      if (e.network) {
+        O.put({ id: draft.id + '-c', confirmId: draft.id, createdAt: new Date().toISOString(), lang: L(), ward: draft.ward, durationS: mine && mine.durationS });
+        return show('offline', {}, { noHash: true });
+      }
+      failed(e);
+    });
+  }
+  function supportExisting(el) {
+    if (!draft || !(draft.similar && draft.similar[0])) return sendDraft(el, false);
+    if (el) el.disabled = true;
+    A.stop(); stopListening();
+    var groupId = draft.similar[0].groupId;
+    api('/api/requests/' + draft.id + '/support', { body: { groupId: groupId } }).then(function (r) {
+      draft = r; myReqs = null; show('sent', {}, { noHash: true });
+    }).catch(function (e) {
+      if (el) el.disabled = false;
+      failed(e);
+    });
+  }
+
   SCREENS.confirm = {
     n: '06',
     render: function () {
@@ -213,31 +262,32 @@
       }
       var words = '<label class="type-need"><span style="font-family:' + fontOf(L()) + '">' + esc(t('your_words')) + '</span><textarea id="edit-words" data-testid="edit-words" rows="3">' + esc(draft.transcript || '') + '</textarea><small>' + esc(h('your_words')) + '</small></label>';
       var pics = (low ? '<div class="or">' + esc(t('pick_or')) + '</div><div class="pics pics--row">' + pictureButtons() + '</div>' : '') + words + '<div style="flex:1;min-height:12px"></div>';
-      return appbar() + title('confirm', { size: 34, style: 'margin:16px 0 22px' }) + '<div class="v-card v-card--raised rb">' + card + '</div>' + pics + sayhint('say_yn') +
-        '<div class="v-footer">' + btn('again', 'v-btn--xl v-btn--outline', I('rotate-ccw', 24, 2.6), t('again'), ' style="flex:.8"') + btn('yes', 'v-btn--xl v-btn--ok', I('check', 26, 3), t('yes')) + '</div>' + homeInd();
+      var understood = understandHtml(draft);
+      var match = (draft.similar || [])[0];
+      var dup = match ? '<section class="v-card dup" data-testid="similar-need"><b style="font-family:' + fontOf(L()) + '">' + esc(t('same_need')) + '</b><p>' + esc((match.title && (match.title[L()] || match.title.en)) || '') + '</p><p class="dup__meta">Ward ' + esc(match.ward) + ' · ' + esc(match.people) + ' people · ' + Math.round((match.score || 0) * 100) + '%</p><p class="dup__why">' + esc((match.reasons || []).join(' · ')) + '</p>' +
+        '<button class="v-btn v-btn--ok" data-act="support" data-testid="support-existing" type="button">' + I('users-round', 20, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('support_btn')) + '</span></button>' +
+        '<button class="v-btn v-btn--outline" data-act="separate" data-testid="send-separate" type="button"><span style="font-family:' + fontOf(L()) + '">' + esc(t('separate_btn')) + '</span></button></section>' : '';
+      var footer = match
+        ? '<div class="v-footer">' + btn('again', 'v-btn--xl v-btn--outline', I('rotate-ccw', 24, 2.6), t('again'), ' style="flex:1"') + '</div>'
+        : '<div class="v-footer">' + btn('again', 'v-btn--xl v-btn--outline', I('rotate-ccw', 24, 2.6), t('again'), ' style="flex:.8"') + btn('yes', 'v-btn--xl v-btn--ok', I('check', 26, 3), t('yes')) + '</div>';
+      return appbar() + title('confirm', { size: 34, style: 'margin:16px 0 22px' }) + '<div class="v-card v-card--raised rb">' + card + '</div>' + understood + dup + pics + sayhint(match ? 'support_btn' : 'say_yn') +
+        footer + homeInd();
     },
     prompt: function () { return draft ? draft.readback : ['GEN-01']; },
     afterPrompt: function () { confirmListen(false); },
     act: {
       mine: function () { var rec = mine || (draft && draft.audio); if (rec) A.playUrl(rec.url); },
+      support: function (el) { supportExisting(el); },
+      separate: function (el) { sendDraft(el, true); },
       pic: function (el) {
         api('/api/requests/' + draft.id + '/topic', { body: { object: el.getAttribute('data-o') } }).then(function (r) {
           draft = r; draft.lowConfidence = false; rerender(); speak(draft.readback, SCREENS.confirm.afterPrompt);
         }).catch(failed);
       },
       yes: function (el) {
-        if (el) el.disabled = true;
-        A.stop(); stopListening();
-        var words = (document.getElementById('edit-words') || {}).value;
-        var saveWords = words != null ? api('/api/requests/' + draft.id + '/text', { body: { transcript: words } }) : Promise.resolve(draft);
-        saveWords.then(function (r) { draft = r; return api('/api/requests/' + draft.id + '/confirm', { body: {} }); }).then(function (r) { draft = r; myReqs = null; show('sent', {}, { noHash: true }); }).catch(function (e) {
-          if (el) el.disabled = false;
-          if (e.network) {
-            O.put({ id: draft.id + '-c', confirmId: draft.id, createdAt: new Date().toISOString(), lang: L(), ward: draft.ward, durationS: mine && mine.durationS });
-            return show('offline', {}, { noHash: true });
-          }
-          failed(e);
-        });
+        var match = draft && draft.similar && draft.similar[0];
+        if (match && !el) return supportExisting(null);
+        sendDraft(el, false);
       },
       again: function () {
         A.stop(); stopListening();
@@ -253,6 +303,12 @@
   SCREENS.sent = {
     n: '07',
     render: function () {
+      if (draft && draft.supported) {
+        return appbar() + '<div class="done"><span class="h1"></span><span class="h2"></span><span class="c">' + I('check', 52, 3) + '</span></div>' +
+          title('joined', { size: 32, style: 'margin:12px 0 16px' }) +
+          '<div class="v-card understood" data-testid="supported"><p class="understood__say">' + esc(draft.say || t('joined')) + '</p><p class="dup__meta">' + esc(draft.people || 0) + ' people on this need</p></div>' +
+          '<div style="flex:1"></div><div class="v-footer">' + btn('home', 'v-btn--xl v-btn--primary', I('house', 24, 2.4), t('home_btn')) + '</div>' + homeInd();
+      }
       var others = draft && draft.others ? draft.others : 0;
       var lbl = function (k) { return '<b style="font-family:' + fontOf(L()) + '">' + esc(t(k, { k: others })) + '</b><small>' + esc(h(k, { k: others })) + '</small>'; };
       var faces = ['#C56A40', '#1E7B4A', '#1F5FA8'].slice(0, Math.min(3, Math.max(1, others))).map(function (c) { return '<span style="background:' + c + '">' + I('user', 20, 2.4) + '</span>'; }).join('');
@@ -267,6 +323,7 @@
       }).join('');
       return appbar() + '<div class="done"><span class="h1"></span><span class="h2"></span><span class="c">' + I('check', 52, 3) + '</span>' + conf + '</div>' +
         title('sent', { size: 34, style: 'margin:12px 0 20px' }) +
+        (draft && draft.understanding && draft.understanding.spoken ? '<p class="understood__say sent-say" data-testid="spoken-readback">' + esc(draft.understanding.spoken[L()] || '') + '</p>' : '') +
         '<div class="v-card v-card--raised ticket"><div class="ticket__top"><div class="ticket__lbl" style="flex:1"><b style="font-family:' + fontOf(L()) + '">' + esc(t('your_no')) + '</b><span>' + esc(h('your_no')) + '</span></div>' +
         '<div class="ticket__no num" data-testid="req-number">' + esc(draft && draft.number) + '</div><button class="v-play v-play--solid" data-act="num" aria-label="Hear number again">' + I('volume-2', 24, 2.4) + '</button></div>' +
         '<div class="ticket__cut"></div><div class="crowd">' + crowd + '</div></div>' +
