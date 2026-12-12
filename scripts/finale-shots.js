@@ -123,7 +123,9 @@ async function main() {
       await a.waitForSelector('[data-testid=promise-summary]');
       await shot(a, `console-promises-${size.tag}`);
       await goAdmin(a, 'agenda');
-      await a.waitForSelector('[data-testid=dictate-minutes]');
+      await a.waitForSelector('#minutes');
+      await a.fill('#minutes', 'Water department will repair the handpump by 20 December 2026.');
+      await a.waitForSelector('.dictate__chip');
       await shot(a, `console-wispr-${size.tag}`);
       await goAdmin(a, 'sheet');
       await a.waitForSelector('[data-testid=print-sheet]');

@@ -117,7 +117,7 @@
     var ini = S.initials || 'PS';
     return (ui.navOpen ? '<button class="d-backdrop" data-act="menu-close" aria-label="Close menu"></button>' : '') + '<aside class="d-side' + (ui.navOpen ? ' is-open' : '') + '"><div class="d-side__brand"><img src="/img/icon.svg" alt=""><div><b>Voice Gram Sabha</b><span>Panchayat console</span></div></div>' +
       '<div class="d-gp"><b>Kondapur Gram Panchayat</b><span class="te">కొండాపూర్ గ్రామ పంచాయతీ</span><br><span>Siddipet · Telangana · 4 wards</span>' +
-      (sum.gp && sum.gp.sample ? '<br><span class="d-chip d-chip--brand" style="margin-top:8px">Sample data</span>' : '') + '</div>' +
+      (sum.gp && sum.gp.sample ? '<span class="sample-tag">Sample data</span>' : '') + '</div>' +
       '<div class="d-nav__label">Gram Sabha</div><nav class="d-nav">' + links + '</nav>' +
       '<div class="d-side__foot"><div class="d-avatar"' + (S.role === 'secretary' ? ' style="background:#0F7C74"' : '') + '>' + esc(ini) + '</div><div><b>' + esc(S.name || 'Padma') + '</b><span>' + esc(S.title || 'Sarpanch') + '</span></div>' +
       '<button data-act="logout" aria-label="Sign out" style="margin-left:auto;color:#7D887F">' + ico('log-out', 18, 2) + '</button></div></aside>';
@@ -125,7 +125,7 @@
   function top() {
     var sec = ui.updatedAt ? Math.max(0, Math.round((Date.now() - ui.updatedAt) / 1000)) : 0;
     return '<div class="d-top"><button class="d-menu" data-act="menu" type="button" aria-label="Open menu">' + ico('list-ordered', 20, 2) + '</button><label class="d-search">' + ico('search', 16, 2) +
-      '<input id="q" value="' + esc(ui.q) + '" placeholder="Search needs, wards, request no." aria-label="Search" style="flex:1;border:0;background:transparent;font:inherit;color:inherit;outline:none">' +
+      '<input id="q" value="' + esc(ui.q) + '" placeholder="Search needs or wards..." aria-label="Search">' +
       '<kbd>/</kbd></label><span class="d-live"><i></i>Live · updated ' + sec + 's ago</span><span style="flex:1"></span>' +
       '<div class="d-seg"><button class="on" type="button">EN</button><button class="te" type="button" disabled title="Console copy is English in this release">తెలుగు</button></div>' +
       '<button class="d-btn d-btn--secondary" data-act="demo-tools" data-testid="demo-tools" type="button">Demo</button>' +
@@ -297,8 +297,8 @@
   function actionHtml(r) {
     var items = (r && (r.items || r.actions)) || [];
     if (!items.length) return '<p class="dictate__empty">No action item in that yet.</p>';
-    return items.map(function (it) {
-      return '<p class="dictate__item"><b>' + esc(it.commitment || '') + '</b><span>' + esc(it.owner || 'Owner not named') + (it.due ? ' · due ' + esc(it.due) : '') + '</span></p>';
+    return items.slice(0, 3).map(function (it) {
+      return '<p class="dictate__chip"><span><i>Commitment</i>' + esc(it.commitment || '—') + '</span><span><i>Owner</i>' + esc(it.owner || 'Not named') + '</span><span><i>Due</i>' + esc(it.due ? prettyDate(it.due) : 'No date') + '</span></p>';
     }).join('');
   }
   function bindDictates() {
@@ -348,20 +348,45 @@
     document.body.dataset.s = '13';
     var board = ui.promises || { items: [], summary: {} };
     var sum = board.summary || {};
-    var chips = '<div class="promise-sum" data-testid="promise-summary">' +
-      '<span class="d-chip d-chip--ok">' + (sum.resolved || 0) + ' resolved</span>' +
-      '<span class="d-chip">' + (sum.onTrack || 0) + ' on track</span>' +
-      '<span class="d-chip d-chip--no">' + (sum.overdue || 0) + ' overdue</span></div>';
+    var kpis = '<div class="kpi-row" data-testid="promise-summary">' +
+      '<article class="kpi kpi--no"><span>Overdue</span><b>' + (sum.overdue || 0) + '</b></article>' +
+      '<article class="kpi kpi--track"><span>On track</span><b>' + (sum.onTrack || 0) + '</b></article>' +
+      '<article class="kpi kpi--ok"><span>Resolved</span><b>' + (sum.resolved || 0) + '</b></article></div>';
     var rows = (board.items || []).map(function (p) {
       var title = (p.title && p.title.en) || 'Need';
-      return '<tr data-testid="promise-row" data-state="' + esc(p.state) + '"><td style="padding-left:16px"><b>' + esc(title) + '</b><div style="color:var(--ink-500);font-size:12px">Ward ' + esc(p.ward) + ' · ' + esc(p.lead || '') + '</div></td>' +
-        '<td>' + esc(p.commitment || '') + '</td><td><input class="promise-due" data-id="' + esc(p.groupId) + '" type="date" value="' + esc(p.due || '') + '" aria-label="Due date"></td>' +
-        '<td><span class="d-chip d-chip--' + (p.state === 'overdue' ? 'no' : p.state === 'resolved' ? 'ok' : 'med') + '">' + esc(p.state) + (p.daysOverdue ? ' · ' + p.daysOverdue + 'd' : '') + '</span></td>' +
-        '<td><button class="d-btn d-btn--sm d-btn--secondary" data-act="save-promise" data-id="' + esc(p.groupId) + '" type="button">Save</button></td></tr>';
-    }).join('') || '<tr><td style="padding:24px">No promises yet. Approve a need and dictate a due date, or set one here after it is on the agenda.</td></tr>';
-    $app.innerHTML = shell('<div class="d-pagehead"><div><h1>Promise tracker</h1><p>Approved and scheduled work, with the due date, the lead, and what is overdue.</p></div><span class="sp"></span>' +
+      var active = p.state !== 'resolved' && p.state !== 'closed';
+      var editing = ui.promiseEdit === p.groupId;
+      var due = '<div class="due-line"><span>Due ' + esc(prettyDate(p.due)) + '</span>' +
+        (active ? '<button type="button" class="text-btn" data-act="edit-due" data-id="' + esc(p.groupId) + '">' + (editing ? 'Close' : 'Change date') + '</button>' : '') + '</div>' +
+        (editing ? '<label class="due-edit">New date<input class="promise-due" data-id="' + esc(p.groupId) + '" data-orig="' + esc(p.due || '') + '" type="date" value="' + esc(p.due || '') + '" aria-label="Due date"></label><button class="d-btn d-btn--sm d-btn--primary promise-save" data-act="save-promise" data-id="' + esc(p.groupId) + '" type="button" hidden>Save</button>' : '');
+      var nudge = p.state === 'overdue' ? '<button type="button" class="d-btn d-btn--secondary d-btn--sm" data-act="nudge" data-id="' + esc(p.groupId) + '">Open and follow up</button>' : '';
+      return '<article class="promise-row" data-testid="promise-row" data-state="' + esc(p.state) + '"><header><div><b>' + esc(title) + '</b><span>Ward ' + esc(p.ward) + ' · ' + esc(p.lead || 'Panchayat') + '</span></div>' +
+        '<span class="d-chip d-chip--' + (p.state === 'overdue' ? 'no' : p.state === 'resolved' ? 'ok' : 'med') + '">' + esc(p.state) + (p.daysOverdue ? ' · ' + p.daysOverdue + 'd' : '') + '</span></header>' +
+        '<p>' + esc(p.commitment || 'No commitment written yet.') + '</p>' +
+        '<ol class="mini-time"><li class="on">Raised</li><li class="' + (p.state === 'resolved' ? 'on' : 'now') + '">' + (p.state === 'resolved' ? 'Done' : 'Promised') + '</li><li class="' + (p.state === 'overdue' ? 'late' : '') + '">' + (p.state === 'overdue' ? 'Late' : 'Due') + '</li></ol>' +
+        due + nudge + '</article>';
+    }).join('') || '<p class="empty-note">No promises yet. Approve a need and dictate a due date.</p>';
+    $app.innerHTML = shell('<div class="d-pagehead"><div><h1>Promise tracker</h1><p>What the sabha promised, what is late, and what is finished.</p></div><span class="sp"></span>' +
       '<button class="d-btn d-btn--secondary" data-act="nav" data-v="sheet">' + ico('calendar-check', 16, 2) + 'Print agenda</button></div>' +
-      chips + '<section class="d-card" style="margin-top:16px"><table class="d-table"><thead><tr><th style="padding-left:16px">Need</th><th>Commitment</th><th>Due</th><th>State</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></section>');
+      kpis + '<div class="promise-list">' + rows + '</div>');
+    bindPromiseDates();
+  }
+  function prettyDate(iso) {
+    if (!iso) return 'No date';
+    var d = new Date(String(iso).slice(0, 10) + 'T00:00:00');
+    if (isNaN(d.getTime())) return String(iso);
+    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function bindPromiseDates() {
+    var nodes = document.querySelectorAll('.promise-due');
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].addEventListener('input', function (ev) {
+        var input = ev.target;
+        var save = input.parentNode && input.parentNode.parentNode && input.parentNode.parentNode.querySelector('[data-act=save-promise]');
+        if (!save) save = input.closest('.promise-row') && input.closest('.promise-row').querySelector('[data-act=save-promise]');
+        if (save) save.hidden = input.value === (input.getAttribute('data-orig') || '');
+      });
+    }
   }
 
   function renderSheet() {
@@ -789,37 +814,42 @@
     if (ui.brief) {
       var items = (ui.brief.items || []).map(function (it, i) {
         var title = it.title || '';
+        var badge = it.urgency ? '<span class="d-chip d-chip--' + (it.urgency === 'high' ? 'high' : 'med') + '">' + esc(it.urgency) + '</span>' : (it.state ? '<span class="d-chip d-chip--' + (it.state === 'overdue' ? 'no' : 'ok') + '">' + esc(it.state) + '</span>' : '');
         var meta = it.people != null
-          ? ('Ward ' + it.ward + ' · ' + it.people + ' people · score ' + it.score + ' · ' + (it.urgency || ''))
-          : ((it.lead || 'Panchayat') + (it.due ? ' · due ' + it.due : '') + (it.daysOverdue ? ' · ' + it.daysOverdue + ' days late' : ''));
-        return '<div class="brief-row"><b>' + esc(it.rank || (i + 1)) + '</b><div><strong>' + esc(title) + '</strong><span>' + esc(meta) + '</span></div></div>';
+          ? ('Ward ' + it.ward + ' · ' + it.people + ' people · score ' + it.score)
+          : ((it.lead || 'Panchayat') + (it.due ? ' · due ' + prettyDate(it.due) : '') + (it.daysOverdue ? ' · ' + it.daysOverdue + ' days late' : ''));
+        return '<article class="brief-item"><b>' + esc(it.rank || (i + 1)) + '</b><div><strong>' + esc(title) + '</strong><span>' + esc(meta) + '</span></div>' + badge + '</article>';
       }).join('');
-      card = '<section class="d-card brief-card" data-testid="brief-card"><h2>' + esc(ui.brief.title) + '</h2><p class="said">' + esc(ui.brief.spoken) + '</p>' + items +
-        '<button type="button" class="d-btn d-btn--primary" data-act="brief-hear" data-testid="brief-hear">' + ico('volume-2', 16, 2.2) + 'Hear this</button></section>';
+      card = '<section class="d-card brief-card" data-testid="brief-card"><header class="brief-card__head"><h2>' + esc(ui.brief.title) + '</h2>' +
+        '<button type="button" class="listen-btn" data-act="brief-hear" data-testid="brief-hear" aria-label="Listen">' + ico('volume-2', 16, 2.2) + '<span>Listen</span><i class="eq" aria-hidden="true"></i><i class="eq" aria-hidden="true"></i><i class="eq" aria-hidden="true"></i></button></header>' +
+        '<p class="said">' + esc(ui.brief.spoken) + '</p>' + items + '</section>';
     }
-    $app.innerHTML = shell('<div class="d-pagehead"><div><h1>Voice briefing</h1><p>Speak a question, or tap one. The answer stays on this card. This browser reads it aloud. Sarvam speaks it when a voice key is set.</p></div></div>' +
+    $app.innerHTML = shell('<div class="d-pagehead"><div><h1>Voice briefing</h1><p>Ask out loud, or tap a prompt. The answer is one sentence, then the list. Listen sits on the card.</p></div></div>' +
       '<div class="brief-asks" data-testid="brief-asks">' + chips + '</div>' +
-      '<label class="brief-field"><span>Or ask in Telugu, Hindi, or English</span><textarea id="brief-q" rows="2" placeholder="Read the top 3 village issues">' + esc(ui.briefQuery || '') + '</textarea></label>' +
-      '<div class="brief-actions"><button type="button" class="d-btn d-btn--secondary" data-act="brief-mic">' + ico('mic', 16, 2) + 'Browser mic</button>' +
-      '<button type="button" class="d-btn d-btn--primary" data-act="brief-send" data-testid="brief-send">Ask</button></div>' + card);
+      '<form class="cmdbar" data-testid="brief-command"><button type="button" class="cmdbar__mic" data-act="brief-mic" aria-label="Speak a question">' + ico('mic', 18, 2.2) + '</button>' +
+      '<input id="brief-q" type="text" placeholder="Ask in Telugu, Hindi, or English" value="' + esc(ui.briefQuery || '') + '" autocomplete="off">' +
+      '<button type="button" class="d-btn d-btn--primary" data-act="brief-send" data-testid="brief-send">Ask</button></form>' + card);
   }
 
   function renderMandal() {
     document.body.dataset.s = '13';
     var m = ui.mandal || { villages: [], heat: [], totals: {}, banner: '' };
     var totals = m.totals || {};
+    var heatTotal = (m.heat || []).reduce(function (n, h) { return n + (h.count || 0); }, 0) || 1;
+    var heatIcons = { water: 'droplet', roads: 'map-pin', sanitation: 'trash-2', power: 'zap' };
     var heat = (m.heat || []).map(function (h) {
-      return '<div class="heat-cell"><span>' + esc(h.label) + '</span><b>' + esc(h.count) + '</b><span class="bar"><i style="width:' + Math.max(8, h.share || 0) + '%"></i></span></div>';
+      var pct = Math.round(((h.count || 0) / heatTotal) * 100);
+      return '<div class="heat-cell"><span class="heat-ico">' + ico(heatIcons[h.key] || 'landmark', 16, 2) + '</span><span>' + esc(h.label) + '</span><b>' + esc(h.count) + '</b><small>' + pct + '% of these needs</small><span class="bar"><i style="width:' + Math.max(6, h.share || 0) + '%"></i></span></div>';
     }).join('');
     var cards = (m.villages || []).map(function (v) {
       var topics = v.topics || {};
-      return '<article class="d-card mandal-card' + (v.live ? ' is-live' : '') + '" data-testid="mandal-' + esc(v.id) + '"><header><b>' + esc(v.name) + '</b><span class="d-chip' + (v.live ? ' d-chip--ok' : '') + '">' + (v.live ? 'Live village' : 'Sample') + '</span></header>' +
-        '<p>' + esc(v.voices) + ' voices · ' + esc(v.open) + ' open · ' + esc(v.resolved) + ' done</p>' +
-        '<p class="late">' + esc(v.resolution) + '% resolved · ' + esc(v.overdue) + ' overdue</p>' +
+      return '<article class="d-card mandal-card' + (v.live ? ' is-live' : '') + '" data-testid="mandal-' + esc(v.id) + '"><header><b>' + esc(v.name) + '</b><span class="kind' + (v.live ? ' kind--live' : '') + '">' + (v.live ? 'Live village' : 'Sample') + '</span></header>' +
+        '<p class="statline">' + esc(v.voices) + ' voices · ' + esc(v.open) + ' open · ' + esc(v.resolved) + ' done · ' + esc(v.overdue) + ' overdue</p>' +
+        '<div class="res"><span>' + esc(v.resolution) + '% resolved</span><span class="bar"><i style="width:' + Math.max(0, v.resolution || 0) + '%"></i></span></div>' +
         '<ul><li>Water ' + esc(topics.water || 0) + '</li><li>Roads ' + esc(topics.roads || 0) + '</li><li>Sanitation ' + esc(topics.sanitation || 0) + '</li><li>Power ' + esc(topics.power || 0) + '</li></ul></article>';
     }).join('');
-    $app.innerHTML = shell('<div class="d-pagehead"><div><h1>Mandal overview</h1><p>' + esc(totals.villages || 0) + ' panchayats · ' + esc(totals.voices || 0) + ' voices · ' + esc(totals.open || 0) + ' open needs · ' + esc(totals.overdue || 0) + ' overdue promises</p></div></div>' +
-      '<p class="mandal-banner" data-testid="mandal-banner">' + esc(m.banner || '') + '</p>' +
+    $app.innerHTML = shell('<div class="d-pagehead"><div><h1>Mandal overview</h1><p>' + esc(totals.villages || 0) + ' panchayats · ' + esc(totals.voices || 0) + ' voices · ' + esc(totals.open || 0) + ' open needs · ' + esc(totals.overdue || 0) + ' overdue promises</p>' +
+      '<p class="mandal-note" data-testid="mandal-banner">' + esc(m.banner || '') + '</p></div></div>' +
       '<div class="heat" data-testid="mandal-heat">' + heat + '</div>' +
       '<div class="mandal-grid">' + cards + '</div>');
   }
@@ -852,6 +882,9 @@
   function hearBrief(text) {
     var line = String(text || '').slice(0, 500);
     if (!line) return;
+    var btn = document.querySelector('[data-testid=brief-hear]');
+    if (btn) btn.classList.add('is-playing');
+    var stopBars = function () { if (btn) btn.classList.remove('is-playing'); };
     var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
     var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 2500);
     fetch('/api/tts?lang=en&text=' + encodeURIComponent(line.slice(0, 280)), ctrl ? { signal: ctrl.signal } : undefined).then(function (r) {
@@ -1056,6 +1089,8 @@
     else if (act === 'brief-send') askBrief((document.getElementById('brief-q') || {}).value || ui.briefQuery || '');
     else if (act === 'brief-mic') startDictation('brief-q');
     else if (act === 'brief-hear') hearBrief(ui.brief && ui.brief.spoken);
+    else if (act === 'edit-due') { var pid = el.getAttribute('data-id'); ui.promiseEdit = ui.promiseEdit === pid ? null : pid; render(); }
+    else if (act === 'nudge') go('group', el.getAttribute('data-id'));
     else if (act === 'demo-tools') { ui.demoOpen = !ui.demoOpen; render(); }
     else if (act === 'demo-line') {
       api('/api/admin/demo/preview', { body: { id: el.getAttribute('data-id') } }).then(function (r) {

@@ -59,7 +59,7 @@ function answerBriefing(query, data = {}) {
     if (parsed.ward) rows = rows.filter((p) => Number(p.ward) === parsed.ward);
     const title = parsed.ward ? `Overdue promises in ${wardName(parsed.ward)}` : 'Overdue promises';
     const spoken = rows.length
-      ? `${village} has ${rows.length} overdue promise${rows.length === 1 ? '' : 's'}. ${rows.slice(0, 3).map(promiseLine).join(' ')}`
+      ? `${village} has ${rows.length} overdue promise${rows.length === 1 ? '' : 's'}: ${rows[0].title}.`
       : `${village} has no overdue promise${parsed.ward ? ` in ${wardName(parsed.ward)}` : ''}.`;
     return { intent: parsed.intent, title, spoken, heard: parsed.heard, ward: parsed.ward, items: rows.slice(0, 6), engine: 'rules' };
   }
@@ -68,14 +68,14 @@ function answerBriefing(query, data = {}) {
     const late = promises.filter((p) => p.state === 'overdue' && Number(p.ward) === parsed.ward);
     const title = `Summary for ${wardName(parsed.ward)}`;
     const head = rows.length
-      ? `${wardName(parsed.ward)} has ${rows.length} open need${rows.length === 1 ? '' : 's'}. ${rows.slice(0, 3).map(issueLine).join(' ')}`
+      ? `${wardName(parsed.ward)} has ${rows.length} open need${rows.length === 1 ? '' : 's'}, led by ${rows[0].title}.`
       : `${wardName(parsed.ward)} has no open need on the ranked list.`;
-    const tail = late.length ? ` Overdue: ${late.map(promiseLine).join(' ')}` : '';
+    const tail = late.length ? ` Overdue: ${late[0].title}.` : '';
     return { intent: 'ward', title, spoken: head + tail, heard: parsed.heard, ward: parsed.ward, items: rows.slice(0, 5), overdue: late, engine: 'rules' };
   }
   const top = issues.slice(0, 3);
   const spoken = top.length
-    ? `The top ${top.length} open needs in ${village} are: ${top.map(issueLine).join(' ')}`
+    ? `The leading need in ${village} is ${top[0].title}, Ward ${top[0].ward}, score ${top[0].score}.`
     : `${village} has no open needs on the list.`;
   return { intent: 'top', title: `Top ${top.length || ''} needs`.trim(), spoken, heard: parsed.heard, items: top, engine: 'rules' };
 }

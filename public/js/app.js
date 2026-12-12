@@ -583,23 +583,28 @@
       var nReq = myReqs ? myReqs.length : 0;
       var ver = (S.villager && S.villager.verification) || 'none';
       var chip = ver === 'verified' ? t('verify_ok') : ver === 'pending' ? t('verify_wait') : ver === 'rejected' ? t('verify_no') : t('verify_title');
+      var topNeed = (needs && needs[0] && needs[0].title) ? (needs[0].title[L()] || needs[0].title.en || '') : '';
+      var latest = myReqs && myReqs[0];
+      var latestTitle = latest ? ((latest.groupTitle && (latest.groupTitle[L()] || latest.groupTitle.en)) || (latest.need && latest.need.en) || '') : '';
       return appbar() +
         '<div class="home-stack">' +
         '<div class="hello">' + I('sun', 20, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('hello') + ((S.villager && S.villager.name) ? ', ' + S.villager.name : '')) + '</span></div>' +
-        '<button class="verify-chip" data-act="verify" data-testid="verify-state" data-state="' + esc(ver) + '">' + I(ver === 'verified' ? 'shield-check' : 'shield', 16, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(chip) + '</span></button>' +
-        (unheard ? '<button class="verify-chip" data-act="inbox" data-testid="inbox-badge">' + I('bell', 16, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('inbox')) + ' · ' + unheard + '</span></button>' : '') +
+        '<button class="trust-pill" data-act="verify" data-testid="verify-state" data-state="' + esc(ver) + '">' + I(ver === 'verified' ? 'shield-check' : 'shield', 16, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(chip) + '</span></button>' +
+        (unheard ? '<button class="trust-pill" data-act="inbox" data-testid="inbox-badge">' + I('bell', 16, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('inbox')) + ' · ' + unheard + '</span></button>' : '') +
         title('home', { size: 28 }) +
-        '<button class="v-btn v-btn--outline sahayak-open" data-act="sahayak" data-testid="sahayak">' + I('message-circle', 22, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('sahayak')) + '</span></button>' +
         '</div>' +
         '<div class="mic-zone"><div class="v-mic-wrap"><span class="halo halo--3"></span><span class="halo halo--2"></span><span class="halo halo--1"></span>' +
         '<button class="v-mic" data-act="mic" data-testid="tap-speak" aria-label="Tap to speak">' + I('mic', 64, 2.2) + '</button></div></div>' +
         '<p class="tap-speak" style="font-family:' + fontOf(L()) + '">' + esc(t('tap_speak')) + '</p><p class="tap-speak__h">' + esc(h('tap_speak')) + '</p>' +
+        '<button class="sahayak-pill" data-act="sahayak" data-testid="sahayak" type="button">' + I('message-circle', 18, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('sahayak')) + '</span></button>' +
         '<div style="flex:1"></div><div class="tiles">' +
-        '<button class="tile" data-act="my">' + ico('brand', 'ticket', 28, 2.2) + (unheard ? '<span class="badge badge--new"><i>' + I('play', 12, 3) + '</i>' + esc(t('new')) + '</span>' : '') +
-        '<b style="font-family:' + fontOf(L()) + '">' + esc(t('my_reqs')) + '</b><small>My requests' + (nReq ? ' · ' + nReq : '') + '</small></button>' +
-        '<button class="tile" data-act="needs">' + ico('sanit', 'users-round', 28, 2.2) + (toVote ? '<span class="badge badge--vote"><i>' + toVote + '</i>' + esc(t('vote')) + '</span>' : '') +
-        '<b style="font-family:' + fontOf(L()) + '">' + esc(t('village')) + '</b><small>Village needs</small></button></div>' +
-        '<div style="height:42px"></div>' + homeInd();
+        '<button class="tile" data-act="my">' + ico('brand', 'ticket', 26, 2.2) + (unheard ? '<span class="badge badge--new"><i>' + I('play', 12, 3) + '</i>' + esc(t('new')) + '</span>' : '') +
+        '<b style="font-family:' + fontOf(L()) + '">' + esc(t('my_reqs')) + '</b><small>My requests' + (nReq ? ' · ' + nReq : '') + '</small>' +
+        (latestTitle ? '<em class="preview">' + esc(latestTitle) + '</em>' : '') + '</button>' +
+        '<button class="tile" data-act="needs">' + ico('sanit', 'users-round', 26, 2.2) + (toVote ? '<span class="badge badge--vote"><i>' + toVote + '</i>' + esc(t('vote')) + '</span>' : '') +
+        '<b style="font-family:' + fontOf(L()) + '">' + esc(t('village')) + '</b><small>Village needs' + (needs && needs.length ? ' · ' + needs.length : '') + '</small>' +
+        (topNeed ? '<em class="preview">' + esc(topNeed) + '</em>' : '') + '</button></div>' +
+        '<div style="height:28px"></div>' + homeInd();
     },
     enter: function () {
       refreshMine().then(function () { if (cur.name === 'home') rerender(); });
