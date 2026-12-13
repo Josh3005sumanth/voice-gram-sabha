@@ -5,7 +5,7 @@
     var on = active === g.id && !g.myVote;
     var meta = '<div class="need__meta"><span>' + I('map-pin', 15, 2.4) + esc(t('ward_n', { n: g.ward })) + '</span><span>' + I('users-round', 15, 2.4) + esc(t('people', { n: g.why.D })) + '</span></div>';
     var top = '<div class="need__top">' + ico(g.tone || 'brand', g.icon, 32, 2) + '<div class="need__t"><b style="font-family:' + fontOf(L()) + '">' + esc(g.title[L()] || g.title.en) + '</b>' + meta + '</div>' +
-      (on ? '' : '<button class="v-play v-play--sm" data-act="hear" data-id="' + g.id + '" aria-label="Hear this need">' + I('play', 20, 2.6) + '</button>') + '</div>';
+      (on ? '' : '<button class="v-play v-play--sm" data-act="hear" data-id="' + g.id + '" aria-label="' + esc(t('a_hear_need')) + '">' + I('play', 20, 2.6) + '</button>') + '</div>';
     var body;
     if (g.myVote) {
       body = '<div class="res"><div class="res__bar"><i style="width:' + g.votes.yesPct + '%"></i></div><div class="res__row"><span class="mine"><i>' + I('check', 14, 3.2) + '</i><span style="font-family:' + fontOf(L()) + '">' +
@@ -14,7 +14,7 @@
       var msg = g.block === 'ward' ? t('other_ward', { n: g.ward, mine: S.ward }) : t('cannot_vote');
       body = '<p class="pnote" data-testid="vote-block" data-block="' + esc(g.block || 'unverified') + '" style="margin:12px 0 0">' + esc(msg) + '</p>';
     } else {
-      var q = on ? '<div class="q"><button class="v-play v-play--solid v-play--sm" data-act="hear" data-id="' + g.id + '" aria-label="Hear the question">' + I(A.state().speaking ? 'pause' : 'play', 20, 2.6) + '</button>' +
+      var q = on ? '<div class="q"><button class="v-play v-play--solid v-play--sm" data-act="hear" data-id="' + g.id + '" aria-label="' + esc(t('a_hear_q')) + '">' + I(A.state().speaking ? 'pause' : 'play', 20, 2.6) + '</button>' +
         '<div style="flex:1"><b style="font-family:' + fontOf(L()) + '">' + esc(t('q_first')) + '</b><small>' + esc(h('q_first')) + '</small></div>' +
         '<span class="eq"><i style="height:10px"></i><i style="height:20px"></i><i style="height:14px"></i><i style="height:22px"></i><i style="height:8px"></i></span></div>' : '';
       body = q + '<div class="votes"' + (on ? '' : ' style="margin-top:14px"') + '>' + btn('vote', 'v-btn--no', I('x', 22, 3), t('no'), ' data-id="' + g.id + '" data-v="no"') +
@@ -31,7 +31,7 @@
       else if (!needs.length) cards = '<div class="v-card" style="text-align:center;padding:28px"><b style="font:700 20px/1.3 ' + fontOf(L()) + '">' + esc(t('no_needs')) + '</b></div>';
       else cards = needs.map(needCard).join('');
       return back(t('village_h'), h('village_h')) + '<div class="list">' + cards + '</div>' +
-        '<div class="dock"><button class="v-mic" data-act="dock" aria-label="Vote by speaking">' + I('mic', 32, 2.4) + '</button><div><b style="font-family:' + fontOf(L()) + '">' + esc(t('dock')) + '</b><small>' + esc(h('dock')) + '</small></div><button type="button" class="v-btn v-btn--outline dock__skip" data-act="skip" data-testid="need-skip"><span style="font-family:' + fontOf(L()) + '">' + esc(t('skip')) + '</span></button></div>' + tabbar('needs') + homeInd();
+        '<div class="dock"><button class="v-mic" data-act="dock" aria-label="' + esc(t('a_dock')) + '">' + I('mic', 32, 2.4) + '</button><div><b style="font-family:' + fontOf(L()) + '">' + esc(t('dock')) + '</b><small>' + esc(h('dock')) + '</small></div><button type="button" class="v-btn v-btn--outline dock__skip" data-act="skip" data-testid="need-skip"><span style="font-family:' + fontOf(L()) + '">' + esc(t('skip')) + '</span></button></div>' + tabbar('needs') + homeInd();
     },
     enter: function () {
       active = null;
@@ -116,7 +116,7 @@
   SCREENS.my = {
     n: '09',
     render: function () {
-      var head = back(t('view_updates'), 'My updates');
+      var head = back(t('view_updates'), h('view_updates'));
       if (!myReqs) return head + '<div class="list"><div class="v-card need skel"></div></div>' + homeInd();
       if (!myReqs.length) {
         return head + '<div class="v-card empty">' + ico('brand', 'ticket', 34, 2) + '<h2 style="font-family:' + fontOf(L()) + '">' + esc(t('no_reqs')) + '</h2><p>' + esc(h('no_reqs')) + '</p></div><div style="flex:1"></div>' +
@@ -128,7 +128,7 @@
         var info = C.STATUS[st.st] || { label: { en: '' }, icon: 'inbox' };
         var steps = r.timeline || [];
         var nowAt = steps.indexOf(st);
-        var dots = '<ol class="myreq__steps" aria-label="Step ' + (nowAt + 1) + ' of ' + steps.length + '">' + steps.map(function (x) {
+        var dots = '<ol class="myreq__steps" aria-label="' + esc(t('a_stepof', { n: nowAt + 1, m: steps.length })) + '">' + steps.map(function (x) {
           return '<li class="myreq__dot myreq__dot--' + esc(x.state) + '"></li>';
         }).join('') + '</ol>';
         return '<article class="myreq-card"><button class="myreq__main" data-act="open" data-id="' + r.id + '" data-testid="my-request" data-number="' + esc(r.number || '') + '">' + ico(r.tone, r.icon, 26, 2) +
@@ -137,7 +137,7 @@
           (u && u.new ? '<span class="upd__new">' + esc(t('new')) + '</span>' : '<span class="chev">' + I('chevron-right', 22, 2.4) + '</span>') + '</button>' +
           '<div class="myreq__foot"><span class="st-pill st-pill--' + pillTone(st.st) + '" data-testid="status-pill" data-st="' + esc(st.st || '') + '">' + I(info.icon, 16, 2.6) + '<span style="font-family:' + fontOf(L()) + '">' + esc(info.label[L()] || info.label.en) + '</span></span>' +
           dots + '<span class="myreq__votes" style="font-family:' + fontOf(L()) + '">' + I('users-round', 14, 2.4) + esc(t('n_voted', { n: r.people || 0 })) + '</span>' +
-          '<button type="button" class="myreq__hear" data-act="hear" data-id="' + r.id + '" data-testid="hear-update" aria-label="Hear update">' + I('volume-2', 20, 2.4) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('hear_update')) + '</span></button></div></article>';
+          '<button type="button" class="myreq__hear" data-act="hear" data-id="' + r.id + '" data-testid="hear-update" aria-label="' + esc(t('a_hear_upd')) + '">' + I('volume-2', 20, 2.4) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('hear_update')) + '</span></button></div></article>';
       }).join('');
       return head + '<div class="list list--my">' + cards + '</div><div style="flex:1"></div>' + dataLink() + '<div class="v-tabpad"></div>' + tabbar('my') + homeInd();
     },
@@ -204,16 +204,16 @@
       var head = back(t('my_req'), h('my_req'));
       if (!r) return head + '<div class="list"><div class="v-card need skel"></div></div>' + homeInd();
       var u = r.updates[0];
-      var upd = u ? '<div class="upd"><div class="upd__top">' + (u.new ? '<span class="upd__new">' + esc(t('new')) + '</span>' : '') + '<span class="upd__who">' + esc(u.author) + ' · ' + dateShort(u.ts) + '</span></div>' +
+      var upd = u ? '<div class="upd"><div class="upd__top">' + (u.new ? '<span class="upd__new">' + esc(t('new')) + '</span>' : '') + '<span class="upd__who">' + esc(authorName(u.author)) + ' · ' + dateShort(u.ts) + '</span></div>' +
         '<h3 style="font-family:' + fontOf(L()) + '">' + esc((C.STATUS[u.template] || {})[L()] || u.text) + '</h3>' + (u.note ? '<p class="upd__note">' + esc(u.note) + '</p>' : '') +
-        (u.proof ? '<img class="proof" data-testid="proof" alt="Photo of the finished work" src="' + esc(u.proof) + '">' : '') +
-        '<div class="v-player"><button class="v-play v-play--solid v-play--sm" data-act="upd" aria-label="Play the update">' + I('play', 20, 2.6) + '</button><span class="bars">' + wave(31, 30, 6, 26) + '</span><time>' + mmss(seqDur(u.clips)) + '</time></div></div>' : '';
+        (u.proof ? '<img class="proof" data-testid="proof" alt="' + esc(t('a_proof')) + '" src="' + esc(u.proof) + '">' : '') +
+        '<div class="v-player"><button class="v-play v-play--solid v-play--sm" data-act="upd" aria-label="' + esc(t('a_play_upd')) + '">' + I('play', 20, 2.6) + '</button><span class="bars">' + wave(31, 30, 6, 26) + '</span><time>' + mmss(seqDur(u.clips)) + '</time></div></div>' : '';
       var tl = r.timeline.map(function (s, i) {
         var st = C.STATUS[s.st] || {};
         var lbl = s.label || st.label || { en: s.key };
-        var when = s.at ? dateShort(s.at) : s.plannedAt ? 'from ' + dateShort(s.plannedAt) : '';
+        var when = s.at ? dateShort(s.at) : s.plannedAt ? t('from_date', { d: dateShort(s.plannedAt) }) : '';
         return '<li class="' + (s.state === 'now' ? 'now' : s.state === 'next' ? 'next' : '') + '"><span class="dot">' + I(st.icon || 'circle', 22, 2.4) + '</span><span class="lbl"><b style="font-family:' + fontOf(L()) + '">' + esc(lbl[L()] || lbl.en) + '</b><span>' + esc((DEMO && L() !== 'en' ? lbl.en + (when ? ' · ' : '') : '') + when) + '</span></span>' +
-          '<button class="v-play v-play--sm' + (s.state === 'now' ? ' v-play--solid' : '') + '" data-act="step" data-i="' + i + '" aria-label="Hear: ' + esc(lbl.en) + '">' + I('play', 18, 2.6) + '</button></li>';
+          '<button class="v-play v-play--sm' + (s.state === 'now' ? ' v-play--solid' : '') + '" data-act="step" data-i="' + i + '" aria-label="' + esc(t('a_hear', { x: lbl[L()] || lbl.en })) + '">' + I('play', 18, 2.6) + '</button></li>';
       }).join('');
       return head + '<div class="v-card head">' + ico(r.tone, r.icon, 34, 2) + '<div style="flex:1"><b style="font-family:' + fontOf(L()) + '">' + esc((r.groupTitle && r.groupTitle[L()]) || r.title[L()]) + '</b>' +
         '<div class="chips"><span class="v-chip v-chip--sm" style="background:var(--terracotta-100);color:var(--terracotta-800)">' + I('ticket', 15, 2.4) + esc(r.joined ? t('joined') : t('no_n', { n: r.number })) + '</span>' + wardChip(r.ward, true) + '</div></div></div>' +

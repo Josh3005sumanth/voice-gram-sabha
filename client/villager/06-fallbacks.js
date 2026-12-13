@@ -6,15 +6,15 @@
     render: function () {
       var items = cur.params.items || [];
       var q = items.map(function (it) {
-        return '<div class="qi">' + ico('brand', 'audio-lines', 28, 2) + '<div style="flex:1"><b style="font-family:' + fontOf(L()) + '">' + esc(t('recorded_need')) + '</b><small>Ward ' + esc(it.ward) +
-          (it.durationS ? ' · ' + mmss(it.durationS) + ' recording' : '') + '</small></div><span class="wait">' + I('hourglass', 16, 2.4) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t(flushing ? 'sending' : 'waiting')) + '</span></span></div>';
+        return '<div class="qi">' + ico('brand', 'audio-lines', 28, 2) + '<div style="flex:1"><b style="font-family:' + fontOf(L()) + '">' + esc(t('recorded_need')) + '</b><small>' + esc(t('q_ward_rec', { n: it.ward })) +
+          (it.durationS ? ' · ' + esc(t('q_recording', { d: mmss(it.durationS) })) : '') + '</small></div><span class="wait">' + I('hourglass', 16, 2.4) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t(flushing ? 'sending' : 'waiting')) + '</span></span></div>';
       }).join('');
       return appbar() + '<div style="display:flex;justify-content:center;margin-top:2px"><span class="v-offline">' + I('cloud-off', 20, 2.4) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('offline')) +
-        '</span> <span style="font:500 13px/1 var(--font-text);opacity:.7">' + (navigator.onLine === false ? 'Offline' : 'Weak network') + '</span></span></div>' +
+        '</span> <span style="font:500 13px/1 var(--font-text);opacity:.7">' + esc(t(navigator.onLine === false ? 'net_offline' : 'net_weak')) + '</span></span></div>' +
         '<div class="ill"><span class="bg"></span><span class="cloud">' + I('wifi-off', 22, 2.2) + '</span><span class="phone"><div>' + I('audio-lines', 34, 2.2) + '</div></span><span class="ok">' + I('check', 26, 3) + '</span></div>' +
         title('saved_phone', { style: 'margin:16px 0 22px' }) +
-        '<div class="v-card queue"><div class="queue__h"><span style="font-family:' + fontOf(L()) + '">' + esc(t('to_send')) + '</span><span>Waiting to send · ' + items.length + '</span></div>' + q +
-        '<div class="sync">' + I('refresh-cw', 18, 2.2) + 'Sends by itself when the network returns</div></div><div style="flex:1"></div>' +
+        '<div class="v-card queue"><div class="queue__h"><span style="font-family:' + fontOf(L()) + '">' + esc(t('to_send')) + '</span><span>' + esc(t('queue_wait', { n: items.length })) + '</span></div>' + q +
+        '<div class="sync">' + I('refresh-cw', 18, 2.2) + '' + esc(t('queue_auto')) + '</div></div><div style="flex:1"></div>' +
         '<div class="v-footer">' + btn('retry', 'v-btn--xl v-btn--outline', I('refresh-cw', 22, 2.6), t('again'), ' style="flex:.8"') + btn('home', 'v-btn--xl v-btn--primary', I('house', 24, 2.4), t('home_btn')) + '</div>' + homeInd();
     },
     enter: function () {
@@ -95,10 +95,9 @@
     n: '09',
     render: function () {
       var v = S.villager || {};
-      return back(t('my_data'), 'My data') + '<div class="v-card head">' + ico('brand', 'shield-check', 34, 2) + '<div style="flex:1"><b class="num">' + esc(v.phone || '') + '</b><div class="chips">' + wardChip(S.ward, true) +
+      return back(t('my_data'), h('my_data')) + '<div class="v-card head">' + ico('brand', 'shield-check', 34, 2) + '<div style="flex:1"><b class="num">' + esc(v.phone || '') + '</b><div class="chips">' + wardChip(S.ward, true) +
         '<span class="v-chip v-chip--sm">' + esc(C.LANG_INFO[L()].name) + '</span></div></div></div>' +
-        '<div class="v-card datacard">Your voice notes are kept for 1 year after the work is done. Only panchayat staff can hear them' + (S.shareVoice ? '' : '; the sarpanch sees a summary, not your voice') + '.' +
-        '<br><br>Deleting removes your number, your recordings and your words within 7 days.</div>' +
+        '<div class="v-card datacard">' + esc(t(S.shareVoice ? 'data_keep' : 'data_keep_sum')) + '<br><br>' + esc(t('data_del')) + '</div>' +
         '<div style="flex:1"></div><div class="v-footer">' + btn('lang', 'v-btn--xl v-btn--outline', I('globe', 24, 2.4), C.LANG_INFO[L()].name, ' style="flex:.7"') +
         btn('out', 'v-btn--xl v-btn--outline', I('log-out', 24, 2.4), t('signout'), ' style="flex:.7"') +
         btn('del', 'v-btn--xl v-btn--no', I('trash-2', 24, 2.4), cur.params.sure ? t('yes') + '?' : t('delete_data')) + '</div>' + homeInd();

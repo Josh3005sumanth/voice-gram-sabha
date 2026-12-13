@@ -191,7 +191,7 @@ test('health reports voice and NLU fallbacks, and bad JSON does not crash', asyn
     const health = await call('GET', '/api/health');
     assert.equal(health.status, 200);
     assert.equal(health.json.ok, true);
-    assert.equal(health.json.version, '2.23.1');
+    assert.equal(health.json.version, '2.23.2');
     assert.equal(health.json.capabilities.fallbackReady, true);
     assert.equal(health.json.capabilities.nlu.active, 'offline-rules');
     assert.equal(health.json.capabilities.nlu.duplicateDetection, true);

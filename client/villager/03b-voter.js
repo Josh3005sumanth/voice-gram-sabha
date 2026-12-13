@@ -38,7 +38,7 @@
       return back(t('voter_title'), h('voter_title')) + trail(2) +
         '<div class="vc" data-testid="voter-card">' +
         '<div class="vc__stage"><div class="vc__frame" data-state="' + esc(vc.state) + '">' +
-        '<video class="vc__video" playsinline muted autoplay aria-label="Camera"></video>' + sampleCard() +
+        '<video class="vc__video" playsinline muted autoplay aria-label="' + esc(t('a_camera')) + '"></video>' + sampleCard() +
         '<span class="vc__c vc__c--tl"></span><span class="vc__c vc__c--tr"></span><span class="vc__c vc__c--bl"></span><span class="vc__c vc__c--br"></span><span class="vc__scan"></span>' +
         '<p class="vc__pill" data-testid="voter-status" role="status" aria-live="polite" data-state="' + esc(vc.state) + '">' + SVG_CARD + '<span style="' + f + '">' + esc(t(vc.noCam ? 'voter_nocam' : 'voter_place')) + '</span></p></div></div>' +
         '<p class="vc__hint">' + SVG_CARD + '<span style="' + f + '">' + esc(t('voter_tip')) + '</span></p>' + talkOrb() + '</div>' +
@@ -51,8 +51,8 @@
         tileBtn('typeid', I('keyboard', 22, 2.2), t('voter_type'), 'voter-type') +
         tileBtn('usephone', I('phone', 22, 2.2), t('voter_phone'), 'voter-use-phone') +
         '</div>' +
-        '<div class="vc__manual" hidden><div class="vc__manual-row"><input class="auth num" id="vc-epic" data-testid="voter-epic" autocapitalize="characters" maxlength="12" placeholder="TSK1842901" value="TSK1842901" aria-label="Voter ID number"><button class="vc__fill" type="button" data-act="fillid" data-testid="epic-fill-lakshmi"><span style="' + f + '">' + esc(t('fill_lakshmi_s')) + '</span></button>' +
-        '<button class="v-btn v-btn--ok" type="button" data-act="epic" data-testid="voter-epic-ok" aria-label="OK">' + I('check', 22, 3) + '</button></div></div>' +
+        '<div class="vc__manual" hidden><div class="vc__manual-row"><input class="auth num" id="vc-epic" data-testid="voter-epic" autocapitalize="characters" maxlength="12" placeholder="TSK1842901" value="TSK1842901" aria-label="' + esc(t('a_epic')) + '"><button class="vc__fill" type="button" data-act="fillid" data-testid="epic-fill-lakshmi"><span style="' + f + '">' + esc(t('fill_lakshmi_s')) + '</span></button>' +
+        '<button class="v-btn v-btn--ok" type="button" data-act="epic" data-testid="voter-epic-ok" aria-label="' + esc(t('a_ok')) + '">' + I('check', 22, 3) + '</button></div></div>' +
         '</div>' + homeInd();
     },
     enter: function () {

@@ -60,7 +60,8 @@
   function villageName() { var g = gpOf(); return (g.name && (g.name[L()] || g.name.en)) || 'Kondapur'; }
   function areaLabel(ward) {
     var g = gpOf();
-    return villageName() + (ward ? ' · ' + t('ward_n', { n: ward }) : '') + (g.district ? ', ' + g.district : '') + (g.state ? ', ' + g.state : '');
+    var dist = g.district ? (g.district === 'Siddipet' ? t('district_name') : g.district) : ''; var st = g.state ? (g.state === 'Telangana' ? t('state_name') : g.state) : '';
+    return villageName() + (ward ? ' · ' + t('ward_n', { n: ward }) : '') + (dist ? ', ' + dist : '') + (st ? ', ' + st : '');
   }
   function suggestLang() {
     var st = String(gpOf().state || '').toLowerCase();
@@ -153,7 +154,7 @@
 
   /* ---------------- Step 4: villager details, by voice ---------------- */
   var NAME_ASK = { te: 'మీ పేరు చెప్పండి.', hi: 'अपना नाम बोलिए।', en: 'Please say your name.' };
-  function detailName() { return (S.dName != null ? S.dName : (S.villager && S.villager.name)) || ''; }
+  function detailName() { return personName((S.dName != null ? S.dName : (S.villager && S.villager.name)) || ''); }
   function detailWard() { return S.ward || S.areaWard || (S.villager && S.villager.ward) || ''; }
   function detailPlace() { var w = detailWard(); return (w ? t('ward_n', { n: w }) + ' · ' : '') + villageName(); }
   function extractName(text) {

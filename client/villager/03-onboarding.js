@@ -12,7 +12,7 @@
       return appbar() +
         '<div class="start">' +
         '<div class="v-mic-wrap"><span class="halo halo--3"></span><span class="halo halo--2"></span><span class="halo halo--1"></span>' +
-        '<button class="v-mic" data-act="go" aria-label="Tap to start">' + I('volume-2', 64, 2.2) + '</button></div>' +
+        '<button class="v-mic" data-act="go" aria-label="' + esc(t('a_start')) + '">' + I('volume-2', 64, 2.2) + '</button></div>' +
         '<div>' + lines + '<p class="start__h">' + esc(h('start')) + '</p>' +
         (S.metaError ? '<p class="pnote" data-testid="reconnect">' + esc(t('reconnect')) + '</p>' : '') + '</div></div>' +
         '<div class="v-footer"><button class="v-btn v-btn--xl v-btn--primary" data-act="go"><span style="font-family:' + fontOf(L()) + '">' + esc(t('start')) +
@@ -32,7 +32,7 @@
         return '<button class="lang' + (on ? ' lang--on' : '') + '" data-act="pick" data-lang="' + l + '" data-testid="lang-' + l + '" aria-pressed="' + on + '">' + (on ? '<span class="check">' + I('check', 18, 3) + '</span>' : '') +
           (l === sug ? '<span class="soon lang__sug">' + I('map-pin', 12, 2.6) + '</span>' : '') +
           '<span class="lang__glyph" style="font-family:' + fontOf(l) + '">' + li.glyph + '</span><span class="lang__spk">' + I('volume-2', 22, 2.2) + '</span>' +
-          '<span><span class="lang__name" style="font-family:' + fontOf(l) + '">' + li.name + '</span><div class="lang__en">' + li.en + (l === sug ? ' · ' + esc(C.t('suggested', 'en')) : '') + '</div></span></button>';
+          '<span><span class="lang__name" style="font-family:' + fontOf(l) + '">' + li.name + '</span><div class="lang__en">' + langName(l) + (l === sug ? ' · ' + esc(t('suggested')) : '') + '</div></span></button>';
       }).join('');
       return appbar() + trail(1) + title('lang_q', { style: 'margin:18px 0 10px' }) + talkOrb() + '<div class="lang-grid" style="margin-top:14px">' + tiles + '</div><div style="flex:1"></div>' + homeInd();
     },
@@ -78,7 +78,7 @@
       return appbar() + trail(1) +
         '<div class="shield"><span class="bg"></span><span class="bg2"></span><span class="core">' + I(share ? 'headphones' : 'mic', 40, 2.2) + '</span><span class="lock">' + I('shield-check', 24, 2.4) + '</span></div>' +
         title(share ? 'share' : 'consent', { style: 'margin:14px 0 20px' }) + facts + '<div style="flex:1"></div>' +
-        '<div class="v-prompt" aria-label="Consent message"><span class="v-prompt__ic">' + I('volume-2', 20, 2.4) + '</span><span class="bars">' + wave(7, 34, 6, 24) + '</span><time>0:00 / ' + mmss(A.clipDur(prompt)) + '</time></div>' +
+        '<div class="v-prompt" aria-label="' + esc(t('a_consent')) + '"><span class="v-prompt__ic">' + I('volume-2', 20, 2.4) + '</span><span class="bars">' + wave(7, 34, 6, 24) + '</span><time>0:00 / ' + mmss(A.clipDur(prompt)) + '</time></div>' +
         '<div style="height:16px"></div>' + sayhint(share ? 'say_yn' : 'say_yes') +
         '<div class="v-footer">' + btn('no', 'v-btn--xl v-btn--no', I('x', 26, 3), t('no_thanks'), ' style="flex:.8"') + btn('yes', 'v-btn--xl v-btn--ok', I('check', 26, 3), t('yes')) + '</div>' + homeInd();
     },
@@ -121,8 +121,8 @@
       var boxes = '';
       for (var i = 0; i < 10; i++) boxes += '<span class="pd' + (i === d.length ? ' pd--now' : '') + (i === 5 ? ' pd--gap' : '') + '">' + (d[i] || '') + '</span>';
       var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'].map(function (k) {
-        if (k === 'del') return '<button class="key key--fn" data-act="del" aria-label="Delete">' + I('delete', 30, 2.2) + '</button>';
-        if (k === 'ok') return '<button class="key key--ok" data-act="ok" aria-label="OK"' + (d.length === 10 ? '' : ' disabled') + '>' + I('check', 32, 3) + '</button>';
+        if (k === 'del') return '<button class="key key--fn" data-act="del" aria-label="' + esc(t('a_delete')) + '">' + I('delete', 30, 2.2) + '</button>';
+        if (k === 'ok') return '<button class="key key--ok" data-act="ok" aria-label="' + esc(t('a_ok')) + '"' + (d.length === 10 ? '' : ' disabled') + '>' + I('check', 32, 3) + '</button>';
         return '<button class="key num" data-act="key" data-k="' + k + '">' + k + '</button>';
       }).join('');
       return back(t('phone'), h('phone')) + trail(2) +
@@ -177,8 +177,8 @@
       var boxes = '';
       for (var i = 0; i < 6; i++) boxes += '<span class="pd' + (i === d.length ? ' pd--now' : '') + '">' + (d[i] || '') + '</span>';
       var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'].map(function (k) {
-        if (k === 'del') return '<button class="key key--fn" data-act="del" aria-label="Delete">' + I('delete', 30, 2.2) + '</button>';
-        if (k === 'ok') return '<button class="key key--ok" data-act="ok" data-testid="otp-ok" aria-label="OK"' + (d.length === 6 ? '' : ' disabled') + '>' + I('check', 32, 3) + '</button>';
+        if (k === 'del') return '<button class="key key--fn" data-act="del" aria-label="' + esc(t('a_delete')) + '">' + I('delete', 30, 2.2) + '</button>';
+        if (k === 'ok') return '<button class="key key--ok" data-act="ok" data-testid="otp-ok" aria-label="' + esc(t('a_ok')) + '"' + (d.length === 6 ? '' : ' disabled') + '>' + I('check', 32, 3) + '</button>';
         return '<button class="key num" data-act="key" data-k="' + k + '">' + k + '</button>';
       }).join('');
       var demo = S.demoOtp ? '<p class="pnote" data-testid="demo-otp" data-code="' + esc(S.demoOtp) + '">' + I('info', 14, 2.4) + ' <span style="font-family:' + fontOf(L()) + '">' + esc(t('otp_note', { code: S.demoOtp })) + '</span></p>' : '<p class="pnote">' + I('phone', 14, 2.4) + ' <span style="font-family:' + fontOf(L()) + '">' + esc(t('otp_sms')) + '</span></p>';
@@ -188,7 +188,7 @@
         : '<div class="v-footer" style="padding-top:0"><button class="v-btn v-btn--outline" data-act="resend" data-testid="otp-resend" type="button"><span style="font-family:' + fontOf(L()) + '">' + esc(t('resend')) + '</span></button></div>';
       return back(t('otp_title'), h('otp_title')) + trail(2) +
         '<div class="phone-ico">' + I('shield-check', 34, 2.2) + '</div>' +
-        '<div class="pdigits num" aria-label="One time code">' + boxes + '</div>' + demo + resend +
+        '<div class="pdigits num" aria-label="' + esc(t('otp_title')) + '">' + boxes + '</div>' + demo + resend +
         (S.otpErr ? '<p class="pnote" data-testid="otp-err" style="color:var(--no-700)">' + esc(S.otpErr) + '</p>' : '') +
         '<div style="flex:1"></div><div class="keypad">' + keys + '</div>' + homeInd();
     },
@@ -275,16 +275,16 @@
       var key = state === 'verified' ? 'verify_ok' : state === 'pending' ? 'verify_wait' : state === 'rejected' ? 'verify_no' : 'verify_title';
       var form = (state === 'verified' || state === 'pending') ? '' :
         '<label class="lbl" for="v-name">' + esc(t('phone') ? '' : '') + '</label>' +
-        '<input class="auth" id="v-name" data-testid="verify-name" placeholder="Name" value="' + esc(v.name || '') + '">' +
-        '<input class="auth" id="v-house" data-testid="verify-house" placeholder="House number">' +
-        '<input class="auth" id="v-voter" data-testid="verify-voter" placeholder="Voter ID">' +
-        '<input class="auth" id="v-aadhaar" data-testid="verify-aadhaar" inputmode="numeric" maxlength="4" placeholder="Aadhaar last 4 (optional)">' +
-        '<p class="pnote">Only the last 4 digits. A full Aadhaar number is never stored.</p>' +
+        '<input class="auth" id="v-name" data-testid="verify-name" placeholder="' + esc(t('ph_name')) + '" value="' + esc(v.name || '') + '">' +
+        '<input class="auth" id="v-house" data-testid="verify-house" placeholder="' + esc(t('ph_house')) + '">' +
+        '<input class="auth" id="v-voter" data-testid="verify-voter" placeholder="' + esc(t('ph_voter')) + '">' +
+        '<input class="auth" id="v-aadhaar" data-testid="verify-aadhaar" inputmode="numeric" maxlength="4" placeholder="' + esc(t('ph_aadhaar')) + '">' +
+        '<p class="pnote">' + esc(t('verify_last4')) + '</p>' +
         btn('send', 'v-btn--xl v-btn--yes', I('check', 24, 3), t('verify_send'), ' data-testid="verify-send"');
       return back(t('verify_head'), '') +
         '<div class="v-card verify-card" data-testid="verify-card" data-state="' + esc(state) + '"><b style="font-family:' + fontOf(L()) + '">' + esc(t(key)) + '</b><p>' + esc(h(key)) + '</p>' +
         (v.verifyReason ? '<p>' + esc(v.verifyReason) + '</p>' : '') +
-        '<p class="pnote">Ward ' + esc(S.ward || '–') + ' · ' + esc(v.phone || '') + '</p></div>' + form +
+        '<p class="pnote">' + esc(t('ward_n', { n: S.ward || '–' })) + ' · ' + esc(v.phone || '') + '</p></div>' + form +
         '<div style="flex:1"></div><div class="v-footer">' + btn('home', 'v-btn--xl v-btn--outline', I('house', 22, 2.2), t('hello')) + '</div>' + homeInd();
     },
     prompt: function () { return [G('verify')]; },

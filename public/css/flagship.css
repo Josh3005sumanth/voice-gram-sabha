@@ -615,3 +615,18 @@ body[data-s="08"] .need__meta > span { white-space: nowrap; }
 .vc__fill { min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: var(--ok-100); color: var(--ink-900); box-shadow: inset 0 0 0 1.5px var(--ok-600); font: 700 15px/1 var(--font-text); cursor: pointer; flex-shrink: 0; }
 .vc__manual-row .vc__fill { height: 56px; } body[data-s="VC"] .vc__manual-row .auth { flex: 1 1 120px; min-width: 0; }
 body[data-s="VC"] .vc__manual-row .auth { flex: 1 1 100%; width: auto; } body[data-s="VC"] .vc__manual-row .vc__fill { flex: 1 1 auto; } body[data-s="VC"] .vc__manual-row { justify-content: flex-start; } .fill-lakshmi--pill { flex-wrap: wrap; } .fill-lakshmi--pill > span { white-space: nowrap; }
+
+/* v2.23.2 brand pass: one civic palette (terracotta + cream + ink) for the new conversational screens */
+.fill-lakshmi, .vc__fill, .fill-lakshmi--pill { background: var(--terracotta-50); color: var(--ink-900); box-shadow: inset 0 0 0 2px var(--terracotta-600); }
+.fill-lakshmi .v-btn__ic, .fill-lakshmi--pill > svg { color: var(--terracotta-600); }
+.v-talk[data-state="listen"] { box-shadow: inset 0 0 0 2px var(--terracotta-600); }
+.v-talk[data-state="listen"] .v-talk__orb { background: var(--terracotta-600); }
+.v-talk[data-state="listen"] .v-talk__orb i { border-color: var(--terracotta-600); }
+.hub-card__ic { background: var(--terracotta-100); color: var(--terracotta-800); }
+.hub-card--listen { box-shadow: inset 0 0 0 1.5px var(--terracotta-300, var(--cream-400)), 0 6px 18px rgba(60,36,16,.06); }
+.vote-call { background: var(--terracotta-50); color: var(--ink-900); box-shadow: inset 0 0 0 2px var(--terracotta-600); }
+.vote-call b { color: var(--ink-900); }
+.vote-call p { color: var(--ink-700); }
+.vd-badge { background: var(--terracotta-100); color: var(--terracotta-800); }
+.loc__found { box-shadow: inset 0 0 0 2px var(--terracotta-600); }
+.loc__found > svg { color: var(--terracotta-600); }
