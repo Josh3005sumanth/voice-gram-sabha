@@ -246,7 +246,7 @@
       kpi('inbox', 'New today', s.newToday, 'requests', '<span class="' + (delta >= 0 ? 'up' : '') + '">' + (delta >= 0 ? '▲ ' : '▼ ') + Math.abs(delta) + '</span> vs yesterday · ' + (s.ivrToday || 0) + ' via missed call') +
       kpi('users-round', 'People heard', s.peopleHeard, 'this month', 'One person counted once · ' + (s.wardsCovered || 0) + ' of 4 wards') +
       kpi('venus', "Women's share", (s.women == null ? '–' : s.women + '%'), 'target 50%', '<div class="d-bar" style="height:6px;position:relative;overflow:visible"><i style="width:' + (s.women || 0) + '%;background:var(--clay-500);border-radius:3px"></i><span style="position:absolute;left:50%;top:-3px;width:2px;height:12px;background:var(--ink-900)"></span></div>') +
-      kpi('calendar-check', 'On the agenda', s.onAgenda, 'items', 'Gram Sabha ' + (meet.date || '') + ' · <span class="up">' + (s.votesOpen || 0) + ' votes open</span>') +
+      kpi('calendar-check', 'On the agenda', s.onAgenda, 'items', 'Gram Sabha ' + (meet.date ? prettyDate(meet.date) : '') + ' · <span class="up">' + (s.votesOpen || 0) + ' votes open</span>') +
       '</div><div class="grid"><section class="d-card" style="overflow:auto"><div class="filters"><div class="wards">' + wards + '</div>' +
       '<label class="d-filter">Topic: <select data-act="topic" aria-label="Topic" style="border:0;background:transparent;font:inherit">' + topics + '</select></label>' +
       '<label class="d-filter">Status: <select data-act="status" aria-label="Status" style="border:0;background:transparent;font:inherit">' +
@@ -256,7 +256,7 @@
       [['open', 'Open'], ['all', 'All'], ['approved', 'Approved'], ['in_progress', 'In progress'], ['done', 'Done']].map(function (st) {
         return '<button type="button" class="' + (ui.status === st[0] ? 'on' : '') + '" data-act="stab" data-s="' + st[0] + '">' + st[1] + '</button>';
       }).join('') + '</div>' +
-      '<table class="d-table t"><thead><tr><th style="width:40px;padding-left:12px">#</th><th>Need</th><th style="width:44px">Ward</th><th style="width:44px">People</th><th style="width:88px">Votes</th><th style="width:80px">Urgency</th><th style="width:56px">Score</th><th style="width:40px"></th></tr></thead><tbody>' + rows + '</tbody></table></section>' +
+      '<table class="d-table t"><thead><tr><th style="width:40px;padding-left:12px">#</th><th>Need</th><th style="width:56px">Ward</th><th style="width:64px">People</th><th style="width:96px">Votes</th><th style="width:104px">Urgency</th><th style="width:68px">Score</th><th style="width:52px"><span class="sr-only">Add</span></th></tr></thead><tbody>' + rows + '</tbody></table></section>' +
       '<aside style="display:flex;flex-direction:column;gap:16px"><section class="d-card"><div class="d-card__head"><h2>Who is being heard</h2><span class="sp"></span><span class="d-chip">30 days</span></div><div class="inc" style="margin-top:8px">' +
       incRow('Women', inc.women, 'var(--clay-500)', 50) + incRow("Can't read (self-reported)", inc.cantRead, 'var(--info-600)') + incRow('Aged 60+', inc.aged60, 'var(--t-pension)') + incRow('Via missed call (basic phone)', inc.ivr, 'var(--ok-600)') +
       '</div><div class="wardbars">' + bars + '</div><div class="note">' + ico('shield-check', 14, 2) + 'Groups under 5 people are hidden to protect privacy.</div></section>' +
@@ -299,7 +299,8 @@
       (g.onAgenda ? '<span class="d-chip d-chip--ok">On the agenda</span>' : '<button class="d-btn d-btn--primary" data-act="add" data-id="' + g.id + '">' + ico('plus', 16, 2.4) + 'Add to agenda</button>') +
       '<button class="d-btn d-btn--primary" data-act="post" data-id="' + g.id + '">' + ico('megaphone', 16, 2.2) + 'Post update</button></div>' +
       '<div class="cols"><div><section class="d-card" style="padding:16px 20px 20px;margin-bottom:16px">' + workflowHtml(g) + (g.proof ? '<p style="margin:12px 0 0"><a href="' + esc(g.proof.url) + '">Photo proof</a></p>' : '') + '</section><section class="d-card"><div class="sum"><div><div class="l">English summary</div><p>' + esc((g.summary && g.summary.en) || g.why.text) + '</p></div><div><div class="l">Telugu</div><p class="te">' + esc((g.summary && g.summary.local) || g.title.te) + '</p></div></div>' +
-      '<div class="factors"><div><span>People (D)</span><b>' + g.why.D + '</b></div><div><span>Net yes (Y−N)</span><b>' + g.why.net + ' <small>½ = ' + g.why.half + '</small></b></div><div><span>Urgency × recency</span><b>×' + g.why.U + ' <small>×' + g.why.R + '</small></b></div><div class="tot"><span>Score</span><b>' + g.why.score + '</b></div><div class="tot"><span>Why</span><b style="font-size:13px;font-family:var(--font-text);font-weight:600">#' + (g.rank || '–') + '</b></div></div>' +
+      '<div class="factors" data-testid="factors"><div><span>People (D)</span><b>' + g.why.D + '</b></div><div><span>Net yes (Y−N)</span><b>' + g.why.net + ' <small>½ = ' + g.why.half + '</small></b></div><div><span>Urgency × recency</span><b>×' + g.why.U + ' <small>×' + g.why.R + '</small></b></div><div class="tot"><span>Score</span><b>' + g.why.score + '</b></div>' +
+      '<div class="why-callout" data-testid="why-callout"><span class="why-callout__rank num">#' + (g.rank || '–') + '</span><div><span class="why-callout__k">Why it ranks ' + (g.rank ? '#' + g.rank : 'here') + '</span><p>' + esc(g.why.text || 'Distinct people, net yes votes, urgency and recency. No hidden boosts.') + '</p></div></div></div>' +
       '<div class="d-card__head"><h2>Voice samples</h2><span class="sp"></span><span class="d-chip">' + (g.sharedCount || 0) + ' shared of ' + (g.sampleOf || 0) + '</span></div>' + clips + '</section>' +
       '<section class="d-card" style="margin-top:16px;padding:8px 20px 16px"><div class="d-card__head" style="padding-left:0"><h2>People</h2><span class="sp"></span><span style="font:500 12px/1 var(--font-text);color:var(--ink-500)">' + (S.role === 'secretary' ? 'Full numbers · secretary' : 'Numbers masked · sarpanch') + '</span></div>' + reqs + '</section>' +
       '<section class="d-card" style="margin-top:16px;padding:16px 20px">' + dictateBox('inspection', 'Inspection note', (g.inspection && g.inspection.text) || ui.inspection, 'The drain is overflowing. Sanitation will clean it by Friday.') +
@@ -431,7 +432,7 @@
       return '<tr><td>' + g.order + '</td><td><b>' + esc(title) + '</b><div>' + esc(why) + '</div></td><td>Ward ' + esc(g.ward) + '</td><td>' + esc(g.people) + '</td><td>' + esc(g.yes) + ' / ' + esc(g.no) + '</td><td>' + esc(g.score) + '</td></tr>';
     }).join('') || '<tr><td colspan="6">No ranked needs yet.</td></tr>';
     var late = (s.overdue || []).map(function (p) {
-      return '<li><b>' + esc((p.title && p.title.en) || '') + '</b> — ' + esc(p.commitment || '') + ' · ' + esc(p.lead || '') + ' · due ' + esc(p.due || '') + ' · ' + esc(p.daysOverdue) + ' days overdue</li>';
+      return '<li><b>' + esc((p.title && p.title.en) || '') + '</b> — ' + esc(p.commitment || '') + ' · ' + esc(p.lead || '') + ' · due ' + esc(p.due ? prettyDate(p.due) : 'no date') + ' · ' + esc(p.daysOverdue) + ' days overdue</li>';
     }).join('') || '<li>No overdue commitment from an earlier meeting.</li>';
     var sar = (s.signoff && s.signoff.sarpanch) || {};
     var sec = (s.signoff && s.signoff.secretary) || {};
@@ -440,7 +441,7 @@
       '<h2>Ranked priorities</h2><table class="print-table"><thead><tr><th>#</th><th>Need</th><th>Ward</th><th>Supporters</th><th>Yes / No</th><th>Score</th></tr></thead><tbody>' + rows + '</tbody></table>' +
       '<h2>Overdue commitments from earlier meetings</h2><ul class="print-overdue">' + late + '</ul>' +
       (s.minutes && s.minutes.text ? '<h2>Minutes</h2><p>' + esc(s.minutes.text) + '</p>' : '') +
-      '<section class="print-sign"><div><b>Sarpanch</b><span>' + esc(sar.name || 'Sarpanch') + '</span><i></i></div><div><b>Secretary</b><span>' + esc(sec.name || 'Secretary') + '</span><i></i></div><div><b>Date pinned</b><span>' + esc(s.date || '') + '</span><i></i></div></section>' +
+      '<section class="print-sign"><div><b>Sarpanch</b><span>' + esc(sar.name || 'Sarpanch') + '</span><i></i></div><div><b>Secretary</b><span>' + esc(sec.name || 'Secretary') + '</span><i></i></div><div><b>Date pinned</b><span>' + esc(s.date ? prettyDate(s.date) : '') + '</span><i></i></div></section>' +
       '<p class="print-foot">Pin this sheet on the panchayat notice board. Scores use distinct people, votes, urgency, and recency. Spam is left out of the rank.</p></article>';
   }
 
@@ -449,11 +450,11 @@
     document.body.dataset.s = '13';
     var a = ui.agenda || { items: [], meeting: {} };
     var rows = a.items.map(function (g, i) {
-      return '<tr><td style="padding-left:16px"><span class="rank' + (i < 3 ? ' rank--' + (i + 1) : '') + '">' + (i + 1) + '</span></td><td><button class="need" data-act="open" data-id="' + g.id + '" style="background:none;text-align:left"><span class="ico ico--' + esc(g.tone) + '">' + ico(g.icon, 20, 2) + '</span><div><b>' + esc(g.title.en) + '</b><span class="meta">Ward ' + g.ward + (g.department ? ' · ' + esc(g.department.en) : '') + ' · score ' + g.why.score + '</span></div></button> <span class="d-chip">' + esc(humanLabel(g.status)) + '</span></td>' +
+      return '<tr><td style="padding-left:16px"><span class="rank' + (i < 3 ? ' rank--' + (i + 1) : '') + '">' + (i + 1) + '</span></td><td><button class="need" data-act="open" data-id="' + g.id + '" style="background:none;text-align:left"><span class="ico ico--' + esc(g.tone) + '">' + ico(g.icon, 20, 2) + '</span><div><b>' + esc(g.title.en) + '</b><span class="meta">Ward ' + g.ward + (g.department ? ' · ' + esc(g.department.en) : '') + ' · score ' + g.why.score + '</span></div></button>' + (g.status && g.status !== 'on_agenda' ? ' <span class="d-chip">' + esc(humanLabel(g.status)) + '</span>' : '') + '</td>' +
         '<td>' + g.why.Y + ' yes / ' + g.why.N + ' no</td><td><button class="d-btn d-btn--sm d-btn--secondary" data-act="focus" data-id="' + g.id + '">Open in meeting</button> ' +
         (g.status === 'on_agenda' ? '<button class="d-btn d-btn--sm d-btn--ghost" data-act="remove" data-id="' + g.id + '">Remove</button>' : '') + '</td></tr>';
     }).join('') || '<tr><td style="padding:24px">Nothing on the agenda yet. Add a need from Ranked needs.</td></tr>';
-    $app.innerHTML = shell('<div class="d-pagehead"><div><h1>Agenda</h1><p>' + esc((a.meeting && a.meeting.date) || '') + ' · ' + esc((a.meeting && a.meeting.time) || '') + ' · ' + esc(a.meeting && a.meeting.place && a.meeting.place.en) + '. Villagers can vote on these.</p></div><span class="sp"></span>' +
+    $app.innerHTML = shell('<div class="d-pagehead"><div><h1>Agenda</h1><p>' + esc(a.meeting && a.meeting.date ? prettyDate(a.meeting.date) : 'Date not set') + ' · ' + esc((a.meeting && a.meeting.time) || '') + ' · ' + esc(a.meeting && a.meeting.place && a.meeting.place.en) + '. Villagers can vote on these.</p></div><span class="sp"></span>' +
       '<button class="d-btn d-btn--secondary" data-act="nav" data-v="sheet" data-testid="open-print">' + ico('calendar-check', 16, 2) + 'Print agenda</button>' +
       '<button class="d-btn d-btn--primary" data-act="nav" data-v="meeting">' + ico('presentation', 16, 2) + 'Start meeting</button></div>' +
       '<section class="d-card"><table class="d-table"><thead><tr><th style="padding-left:16px">#</th><th>Need</th><th>Votes</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></section>' +
@@ -487,7 +488,7 @@
       return '<button class="ai' + (i === ui.meet ? ' on' : '') + '" data-act="meet" data-i="' + i + '" data-id="' + it.id + '" type="button"><span class="n">' + (i + 1) + '</span><span style="text-align:left"><b>' + esc(it.title.en) + '</b><span>Ward ' + it.ward + ' · ' + it.why.D + ' people</span></span><span class="s' + (i === ui.meet ? ' s--now' : '') + '">' + (i === ui.meet ? 'Now' : it.why.score) + '</span></button>';
     }).join('');
     var elapsed = ui.meetStarted ? mmss(Math.round((Date.now() - ui.meetStarted) / 1000)) : '00:00';
-    $app.innerHTML = '<div class="mm"><div class="mm__top"><img src="/img/icon.svg" alt=""><div class="mm__title"><b>Gram Sabha · Kondapur</b><span>' + esc((ui.agenda && ui.agenda.meeting && ui.agenda.meeting.date) || '') + ' · Panchayat office</span></div>' +
+    $app.innerHTML = '<div class="mm"><div class="mm__top"><img src="/img/icon.svg" alt=""><div class="mm__title"><b>Gram Sabha · Kondapur</b><span>' + esc(ui.agenda && ui.agenda.meeting && ui.agenda.meeting.date ? prettyDate(ui.agenda.meeting.date) : '') + ' · Panchayat office</span></div>' +
       '<div class="segs">' + segs + '</div><div class="mm__clock">' + ico('timer', 18, 2.2) + 'Item ' + (ui.meet + 1) + ' of ' + items.length + ' · ' + elapsed + '</div>' +
       '<span class="mchip" style="margin-left:8px">' + esc(S.name || '') + ' · ' + esc(S.role || '') + '</span>' +
       '<button class="mm__btn" data-act="nav" data-v="needs">' + ico('x', 18, 2.4) + 'Exit</button></div><div class="mm__body"><section class="stage">' +
@@ -841,7 +842,7 @@
     var chips = asks.map(function (a) {
       return '<button type="button" class="d-btn d-btn--secondary brief-ask" data-act="brief-ask" data-q="' + esc(a[0]) + '">' + esc(a[1]) + '</button>';
     }).join('');
-    var card = '';
+    var card = '<section class="d-card brief-empty" data-testid="brief-empty"><span class="brief-empty__orb" aria-hidden="true">' + ico('audio-lines', 28, 2.2) + '</span><div><h2>Ask about your village, out loud</h2><p>Tap the mic and speak in Telugu, Hindi, or English, or tap a prompt above. You get one spoken sentence, then the list. Answers come only from this village&rsquo;s requests and promises.</p><ul><li>&ldquo;Top 3 issues&rdquo;</li><li>&ldquo;Ward 2 lo samasyalu enti?&rdquo;</li><li>&ldquo;Which promises are late?&rdquo;</li></ul></div></section>';
     if (ui.brief) {
       var items = (ui.brief.items || []).map(function (it, i) {
         var title = it.title || '';
@@ -951,10 +952,16 @@
     }).catch(function (e) { if (e.code !== 'LOGIN') toast(e.message); });
   }
 
+  var lastView = null, enterTimer = 0;
   function render() {
     if (!S.authed) return renderLogin();
     var map = { needs: renderDash, group: renderGroup, agenda: renderAgenda, meeting: renderMeeting, update: renderUpdate, review: renderReview, impact: renderImpact, settings: renderSettings, updates: renderUpdates, users: renderUsers, promises: renderPromises, sheet: renderSheet, briefing: renderBriefing, mandal: renderMandal };
     (map[ui.view] || renderDash)();
+    if (ui.view !== lastView) {
+      lastView = ui.view;
+      $app.classList.remove('is-entering'); void $app.offsetWidth; $app.classList.add('is-entering');
+      clearTimeout(enterTimer); enterTimer = setTimeout(function () { $app.classList.remove('is-entering'); }, 900);
+    }
     var h = document.querySelector('h1');
     if (h && !ui.addOpen) { h.tabIndex = -1; try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
   }

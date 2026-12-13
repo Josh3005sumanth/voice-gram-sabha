@@ -115,6 +115,28 @@ async function staff(page, view) {
     await page.waitForFunction(() => document.body.dataset.s === '15');
     return;
   }
+  if (view === 'group') {
+    // Rank #1 group detail: score breakdown + Voice samples with the featured (first) clip.
+    const id = await page.evaluate(async () => (await fetch('/api/admin/groups', { credentials: 'include' }).then((r) => r.json())).groups[0].id);
+    await page.goto(`http://127.0.0.1:${PORT}/admin#/group/${id}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.clip.on');
+    await page.locator('.clip.on').scrollIntoViewIfNeeded();
+    const orphan = await page.evaluate(() => {
+      const f = document.querySelector('.factors');
+      const cols = getComputedStyle(f).gridTemplateColumns.split(' ').length;
+      const last = f.lastElementChild.getBoundingClientRect();
+      const box = f.getBoundingClientRect();
+      // the last cell must reach the right edge of the grid, or a hole is left beside it
+      return Math.abs(box.right - last.right) > 2 ? cols : 0;
+    });
+    if (orphan) throw new Error('score breakdown leaves an empty cell beside the last item');
+    return;
+  }
+  if (['agenda', 'promises', 'briefing', 'mandal'].includes(view)) {
+    await page.goto(`http://127.0.0.1:${PORT}/admin#/${view}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(500);
+    return;
+  }
   const link = page.locator(`.d-side [data-act=nav][data-v=${view}]`);
   if (!(await link.isVisible())) await page.click('.d-menu');
   await link.click();
@@ -172,6 +194,7 @@ async function main() {
     const browser = await chromium.launch({ headless: true, channel: 'chrome', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
     const shots = {
       'dark users': path.join(ROOT, 'docs/screenshots/users-phone-dark-412.png'),
+      'dark group': path.join(ROOT, 'docs/screenshots/group-voice-samples-dark-412.png'),
       'light users': path.join(ROOT, 'docs/screenshots/users-phone-light-412.png'),
       'dark home': path.join(ROOT, 'docs/screenshots/villager-home-dark-412.png'),
       appearance: path.join(ROOT, 'docs/screenshots/settings-appearance-412.png'),
@@ -196,6 +219,11 @@ async function main() {
           ['review', () => staff(page, 'review')],
           ['meeting', () => staff(page, 'meeting')],
           ['settings', () => staff(page, 'settings')],
+          ['group detail voice samples', () => staff(page, 'group')],
+          ['agenda', () => staff(page, 'agenda')],
+          ['promises', () => staff(page, 'promises')],
+          ['briefing', () => staff(page, 'briefing')],
+          ['mandal', () => staff(page, 'mandal')],
         ];
         page.on('pageerror', (e) => console.log('pageerror', scheme, width, e.message));
         for (const [name, go] of jobs) {
@@ -206,6 +234,7 @@ async function main() {
           counts[scheme] += bad.length;
           if (bad.length) failures.push(scheme + ' ' + width + ' ' + name + ' ' + JSON.stringify(bad));
           if (width === 412 && scheme === 'dark' && name === 'users') await page.screenshot({ path: shots['dark users'] });
+          if (width === 412 && scheme === 'dark' && name === 'group detail voice samples') await page.screenshot({ path: shots['dark group'] });
           if (width === 412 && scheme === 'light' && name === 'users') await page.screenshot({ path: shots['light users'] });
           if (width === 412 && scheme === 'light' && name === 'settings') {
             const details = page.locator('#set-appearance');
@@ -251,11 +280,22 @@ async function main() {
         userAgent: UA, colorScheme: 'dark',
       });
       const page = await ctx.newPage();
-      await staff(page, 'users');
-      const bad = await page.evaluate(scan);
+      let forcedBad = 0;
+      for (const view of ['users', 'group', 'agenda', 'promises', 'briefing']) {
+        await staff(page, view);
+        const bad = await page.evaluate(scan);
+        checks += 1;
+        forcedBad += bad.length;
+        if (bad.length) failures.push('force-dark ' + view + ' ' + JSON.stringify(bad));
+      }
+      const fv = await forcedBrowser.newContext({ viewport: { width: 412, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, userAgent: UA, colorScheme: 'dark' });
+      const vp = await fv.newPage();
+      await villager(vp, 'home');
+      const vbad = await vp.evaluate(scan);
       checks += 1;
-      if (bad.length) failures.push('force-dark users ' + JSON.stringify(bad));
-      forced = bad.length ? 'fail' : 'pass';
+      forcedBad += vbad.length;
+      if (vbad.length) failures.push('force-dark villager home ' + JSON.stringify(vbad));
+      forced = forcedBad ? 'fail' : 'pass';
       await forcedBrowser.close();
     } catch (e) {
       forced = 'unavailable: ' + e.message;
