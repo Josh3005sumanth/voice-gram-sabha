@@ -100,16 +100,16 @@
         '<div class="v-card datacard">Your voice notes are kept for 1 year after the work is done. Only panchayat staff can hear them' + (S.shareVoice ? '' : '; the sarpanch sees a summary, not your voice') + '.' +
         '<br><br>Deleting removes your number, your recordings and your words within 7 days.</div>' +
         '<div style="flex:1"></div><div class="v-footer">' + btn('lang', 'v-btn--xl v-btn--outline', I('globe', 24, 2.4), C.LANG_INFO[L()].name, ' style="flex:.7"') +
-        btn('out', 'v-btn--xl v-btn--outline', I('log-out', 24, 2.4), 'Log out', ' style="flex:.7"') +
+        btn('out', 'v-btn--xl v-btn--outline', I('log-out', 24, 2.4), t('signout'), ' style="flex:.7"') +
         btn('del', 'v-btn--xl v-btn--no', I('trash-2', 24, 2.4), cur.params.sure ? t('yes') + '?' : t('delete_data')) + '</div>' + homeInd();
     },
-    prompt: function () { return ['GEN-01']; },
+    prompt: function () { return [G('data')]; },
     act: {
       lang: function () { show('lang'); },
       out: function () {
         api('/api/auth/logout', { body: {} }).catch(function () { /* cookie cleared or already gone */ }).then(function () {
           S.authed = false; S.villager = null; myReqs = null; needs = null; save();
-          show('phone');
+          show('voter');
         });
       },
       del: function () {

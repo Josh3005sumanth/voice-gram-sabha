@@ -6,12 +6,22 @@
     return '<header class="v-appbar"><div class="v-appbar__brand"><img src="/img/icon.svg" alt="" width="44" height="44">' +
       '<div class="v-appbar__gp"><b style="font-family:' + fontOf(L()) + '">' + esc(t('gp')) + '</b><span>' + esc(gp.name.en) + ' Gram Panchayat</span></div></div>' +
       '<button class="v-iconbtn" data-act="settings" aria-label="Settings">' + I('settings', 26, 2.2) + '</button>' +
-      replayBtn() + '</header>';
+      replayBtn() + '</header>' +
+      '<div class="v-guidebar">' + (cur.name === 'home' ? langChips() : '<span></span>') + guidePill() + '</div>';
   }
   function back(title, helper) {
     return '<header class="v-appbar"><button class="v-iconbtn v-iconbtn--back" data-act="back" aria-label="Back">' + I('arrow-left', 30, 2.4) + '</button>' +
-      '<div class="v-appbar__gp" style="flex:1"><b style="font-size:22px;font-weight:700;font-family:' + fontOf(L()) + '">' + esc(title) + '</b><span>' + esc(helper) + '</span></div>' + replayBtn() + '</header>';
+      '<div class="v-appbar__gp" style="flex:1"><b style="font-size:22px;font-weight:700;font-family:' + fontOf(L()) + '">' + esc(title) + '</b>' + (helper ? '<span>' + esc(helper) + '</span>' : '') + '</div>' + guidePill() + replayBtn() + '</header>';
   }
+  // Always-visible "Guide ON / Replay" pill: the whole app speaks; tap to mute or unmute the guide.
+  function guidePill() {
+    var on = guideOn();
+    return '<button type="button" class="v-guide' + (on ? ' v-guide--on' : '') + '" data-act="guide" data-testid="guide-pill" aria-pressed="' + on + '" aria-label="Voice guide ' + (on ? 'on' : 'off') + '">' +
+      I(on ? 'volume-2' : 'volume-x', 16, 2.4) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t(on ? 'guide_on' : 'guide_off')) + '</span></button>';
+  }
+  // Two glyphs the icon set does not have, drawn in the same 24px stroke style.
+  var SVG_CAMERA = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+  var SVG_CARD = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="11" r="2.2"/><path d="M5 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14 10h5M14 14h4"/></svg>';
   function replayBtn() {
     return '<button class="v-iconbtn v-replay' + (A.state().speaking ? ' v-replay--speaking' : '') + '" data-act="replay" aria-label="Hear again">' + SPEAKER + '</button><div class="v-speakbar" aria-hidden="true"><i></i></div>';
   }

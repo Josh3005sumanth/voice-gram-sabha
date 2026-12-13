@@ -38,7 +38,7 @@
       return appbar() + trail(0) + title('lang', { style: 'margin:22px 0 22px' }) + '<div class="lang-grid">' + tiles + '</div><div style="flex:1"></div>' + okFooter() + homeInd();
     },
     enter: function () { S.pendingLang = S.lang || S.pendingLang || guessLang(); },
-    prompt: function () { return ['VP-02']; },
+    prompt: function () { return ['VP-02', G('lang_tap')]; },
     act: {
       pick: function (el) {
         var l = el.getAttribute('data-lang');
@@ -119,7 +119,7 @@
       return back(t('phone'), h('phone')) + trail(2) +
         '<div class="phone-ico">' + I('phone', 34, 2.2) + '</div>' +
         '<div class="pdigits num" aria-live="polite" aria-label="' + esc(d.join(' ')) + '">' + boxes + '</div>' +
-        '<p class="pnote">' + I('lock', 14, 2.4) + ' Only the panchayat sees your number</p><div style="flex:1"></div>' +
+        '<p class="pnote">' + I('lock', 14, 2.4) + ' <span style="font-family:' + fontOf(L()) + '">' + esc(t('privacy_note')) + '</span></p><div style="flex:1"></div>' +
         '<div class="keypad">' + keys + '</div>' + homeInd();
     },
     enter: function () {
@@ -143,7 +143,7 @@
         if (el) el.disabled = true;
         api('/api/auth/otp', { body: { phone: S.phone } }).then(function (r) {
           S.demoOtp = r.otp || '';
-          S.otp = '';
+          S.otp = S.demoOtp; // demo: pre-filled so testing is one tap
           S.otpErr = '';
           S.otpSentAt = Date.now();
           show('otp');
@@ -163,12 +163,12 @@
         if (k === 'ok') return '<button class="key key--ok" data-act="ok" data-testid="otp-ok" aria-label="OK"' + (d.length === 6 ? '' : ' disabled') + '>' + I('check', 32, 3) + '</button>';
         return '<button class="key num" data-act="key" data-k="' + k + '">' + k + '</button>';
       }).join('');
-      var demo = S.demoOtp ? '<p class="pnote" data-testid="demo-otp" data-code="' + esc(S.demoOtp) + '">' + I('info', 14, 2.4) + ' Demo code <b class="num">' + esc(S.demoOtp) + '</b>. No SMS provider, so it is also in the server log.</p>' : '<p class="pnote">' + I('phone', 14, 2.4) + ' We sent a code by SMS</p>';
+      var demo = S.demoOtp ? '<p class="pnote" data-testid="demo-otp" data-code="' + esc(S.demoOtp) + '">' + I('info', 14, 2.4) + ' <span style="font-family:' + fontOf(L()) + '">' + esc(t('otp_note', { code: S.demoOtp })) + '</span></p>' : '<p class="pnote">' + I('phone', 14, 2.4) + ' <span style="font-family:' + fontOf(L()) + '">' + esc(t('otp_sms')) + '</span></p>';
       var left = Math.max(0, 20 - Math.floor((Date.now() - (S.otpSentAt || Date.now())) / 1000));
       var resend = left
         ? '<p class="pnote" data-testid="otp-wait">' + esc(t('resend_in', { n: left })) + '</p>'
         : '<div class="v-footer" style="padding-top:0"><button class="v-btn v-btn--outline" data-act="resend" data-testid="otp-resend" type="button"><span style="font-family:' + fontOf(L()) + '">' + esc(t('resend')) + '</span></button></div>';
-      return back('Enter the code', '6 digits') + trail(2) +
+      return back(t('otp_title'), h('otp_title')) + trail(2) +
         '<div class="phone-ico">' + I('shield-check', 34, 2.2) + '</div>' +
         '<div class="pdigits num" aria-label="One time code">' + boxes + '</div>' + demo + resend +
         (S.otpErr ? '<p class="pnote" data-testid="otp-err" style="color:var(--no-700)">' + esc(S.otpErr) + '</p>' : '') +
@@ -186,7 +186,7 @@
       }, 500);
       return function () { clearInterval(iv); };
     },
-    prompt: function () { return ['VP-04']; },
+    prompt: function () { return [G(S.demoOtp && S.otp === S.demoOtp ? 'otp_demo' : 'otp')]; },
     act: {
       key: function (el) {
         if ((S.otp || '').length >= 6) return;
@@ -217,7 +217,7 @@
         if (el) el.disabled = true;
         api('/api/auth/otp', { body: { phone: S.phone } }).then(function (r) {
           S.demoOtp = r.otp || '';
-          S.otp = '';
+          S.otp = S.demoOtp;
           S.otpErr = '';
           S.otpSentAt = Date.now();
           rerender();
@@ -269,7 +269,7 @@
         '<p class="pnote">Ward ' + esc(S.ward || '–') + ' · ' + esc(v.phone || '') + '</p></div>' + form +
         '<div style="flex:1"></div><div class="v-footer">' + btn('home', 'v-btn--xl v-btn--outline', I('house', 22, 2.2), t('hello')) + '</div>' + homeInd();
     },
-    prompt: function () { return ['VP-04b']; },
+    prompt: function () { return [G('verify')]; },
     enter: function () {
       var iv = setInterval(function () {
         api('/api/me').then(function (r) {
@@ -301,7 +301,7 @@
   };
 
   function afterConsent() {
-    if (!S.authed) return show('phone');
+    if (!S.authed) return show('voter');
     if (!S.ward) return show('ward');
     show('home');
   }

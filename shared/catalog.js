@@ -364,7 +364,85 @@
     joined: { te: 'మీ ఓటు కలిసింది', hi: 'आपका वोट जुड़ा', en: 'Your vote is added' },
     my_list: { te: 'నా విన్నపాలు', hi: 'मेरी अर्ज़ियाँ', en: 'My requests' },
     reconnect: { te: 'మళ్ళీ కలపండి', hi: 'फिर जोड़ें', en: 'Try connecting again', h: 'The panchayat line did not answer' },
+    // v2.21: Voter ID (EPIC) card sign-in
+    voter_title: { te: 'ఓటర్ కార్డు', hi: 'वोटर कार्ड', en: 'Voter ID card', h: 'Voter ID card · hold your phone above it' },
+    voter_place: { te: 'ఓటర్ కార్డును ఫ్రేమ్‌లో ఉంచండి', hi: 'वोटर कार्ड को फ्रेम में रखें', en: 'Place Voter ID inside frame' },
+    voter_hold: { te: 'కదలకుండా పట్టుకోండి… కార్డు చదువుతున్నాం', hi: 'स्थिर रखें… कार्ड पढ़ रहे हैं', en: 'Hold steady… reading card' },
+    voter_ok: { te: '✓ ధృవీకరించాం: {name} · వార్డు {n}', hi: '✓ सत्यापित: {name} · वार्ड {n}', en: '✓ Verified: {name} · Ward {n}' },
+    voter_scan: { te: 'కార్డు స్కాన్ చేయండి', hi: 'वोटर कार्ड स्कैन करें', en: 'Scan Voter Card' },
+    voter_demo: { te: 'డెమో: నమూనా కార్డు', hi: 'डेमो: नमूना वोटर कार्ड रखें', en: 'Demo: Place Sample Voter Card' },
+    voter_photo: { te: 'కార్డు ఫోటో తీయండి', hi: 'कार्ड की फ़ोटो लें', en: 'Take a photo of the card' },
+    voter_type: { te: 'ఓటర్ ఐడీ నంబర్ టైప్ చేయండి', hi: 'वोटर आईडी नंबर लिखें', en: 'Type the Voter ID number' },
+    voter_phone: { te: 'ఫోన్ నంబర్‌తో లాగిన్ అవ్వండి', hi: 'फ़ोन नंबर से लॉगिन करें', en: 'Sign in with phone number instead' },
+    voter_nocam: { te: 'కెమెరా అందుబాటులో లేదు', hi: 'कैमरा उपलब्ध नहीं है', en: 'Camera not available' },
+    voter_tip: { te: 'ఫోన్‌ను కార్డు పైన సమానంగా పట్టుకోండి', hi: 'फ़ोन को कार्ड के ठीक ऊपर रखें', en: 'Hold the phone flat above the card' },
+    voter_notfound: { te: 'కార్డు జాబితాలో లేదు. మళ్ళీ ప్రయత్నించండి.', hi: 'कार्ड सूची में नहीं मिला। फिर कोशिश करें।', en: 'Card not on the roll. Try again.' },
+    // v2.21: localized OTP fallback
+    otp_title: { te: 'కోడ్ నొక్కండి', hi: 'कोड दबाइए', en: 'Enter the code', h: '6 digits' },
+    otp_note: { te: 'డెమో కోడ్ {code} — ఇప్పటికే నింపాము', hi: 'डेमो कोड {code} — पहले से भरा है', en: 'Demo code {code} — already filled in' },
+    otp_sms: { te: 'SMS ద్వారా కోడ్ పంపాము', hi: 'SMS से कोड भेजा है', en: 'We sent a code by SMS' },
+    privacy_note: { te: 'మీ నంబర్ పంచాయతీకి మాత్రమే కనిపిస్తుంది', hi: 'आपका नंबर सिर्फ़ पंचायत देखती है', en: 'Only the panchayat sees your number' },
+    // v2.21: plain screens
+    details: { te: 'సాంకేతిక వివరాలు', hi: 'तकनीकी जानकारी', en: 'Technical details' },
+    rec: { te: 'రికార్డ్', hi: 'रिकॉर्ड', en: 'REC' },
+    pct_votes: { te: '{p}% అవును · {n} ఓట్లు', hi: '{p}% हाँ · {n} वोट', en: '{p}% yes · {n} votes' },
+    guide_on: { te: 'గైడ్ ఆన్', hi: 'गाइड चालू', en: 'Guide ON' },
+    guide_off: { te: 'గైడ్ ఆఫ్', hi: 'गाइड बंद', en: 'Guide OFF' },
+    settings: { te: 'సెట్టింగ్‌లు', hi: 'सेटिंग्स', en: 'Settings', h: 'Your phone' },
+    s_lang_voice: { te: 'భాష, గొంతు', hi: 'भाषा और आवाज़', en: 'Language and voice' },
+    s_lang: { te: 'భాష', hi: 'भाषा', en: 'Language' },
+    s_look: { te: 'రూపం', hi: 'दिखावट', en: 'Appearance' },
+    s_system: { te: 'ఫోన్ లాగా', hi: 'फ़ोन जैसा', en: 'System' },
+    s_light: { te: 'వెలుగు', hi: 'हल्का', en: 'Light' },
+    s_dark: { te: 'చీకటి', hi: 'गहरा', en: 'Dark' },
+    s_text: { te: 'అక్షరాల పరిమాణం', hi: 'अक्षर का आकार', en: 'Text size' },
+    s_sm: { te: 'చిన్న', hi: 'छोटा', en: 'Small' },
+    s_md: { te: 'మధ్యస్థ', hi: 'मध्यम', en: 'Medium' },
+    s_lg: { te: 'పెద్ద', hi: 'बड़ा', en: 'Large' },
+    s_speed: { te: 'గొంతు వేగం', hi: 'आवाज़ की गति', en: 'Voice speed' },
+    s_replay: { te: 'ప్రతి స్క్రీన్‌లో గైడ్ వినిపించు', hi: 'हर स्क्रीन पर गाइड सुनाएँ', en: 'Speak the guide on each screen' },
+    s_spoken: { te: 'మాటల్లో సమాచారం వినండి', hi: 'बोलकर खबर सुनें', en: 'Hear spoken updates' },
+    s_ward: { te: 'నా వార్డు', hi: 'मेरा वार्ड', en: 'My ward' },
+    s_verif: { te: 'ధృవీకరణ', hi: 'सत्यापन', en: 'Verification' },
+    save: { te: 'సేవ్ చేయండి', hi: 'सेव करें', en: 'Save' },
+    signout: { te: 'లాగ్ అవుట్', hi: 'लॉग आउट', en: 'Sign out' },
   };
+
+  /* ---------------- Spoken guide lines (v2.21) ----------------
+     Every screen is voice-guided. Where a recorded MP3 matches (VP-xx) the app plays it;
+     these lines have no MP3 and are spoken by live TTS or the phone's own voice. */
+  const GUIDE = {
+    lang_tap: { te: 'తెలుగు, హిందీ లేదా ఇంగ్లీష్ నొక్కి, తర్వాత సరే నొక్కండి.', hi: 'तेलुगु, हिंदी या इंग्लिश दबाइए, फिर ठीक है दबाइए।', en: 'Tap Telugu, Hindi or English, then tap OK.' },
+    voter_intro: { te: 'మీ ఓటర్ కార్డును టేబుల్ లేదా నేలపై సమానంగా ఉంచండి. మీ ఫోన్‌ను కార్డు పైభాగంలో స్థిరంగా పట్టుకోండి. మేము కార్డు చదివి మిమ్మల్ని వెంటనే లాగిన్ చేస్తాము.', hi: 'अपना वोटर आईडी कार्ड मेज़ या ज़मीन पर सीधा रखें। अपना फ़ोन कार्ड के ठीक ऊपर सीधा पकड़ें। हम कार्ड पढ़कर आपको तुरंत लॉगिन कर देंगे।', en: 'Place your Voter ID card flat on a table or floor, and hold your phone steady right above it. We will read your card and sign you in automatically.' },
+    voter_hold: { te: 'కదలకుండా పట్టుకోండి, మీ కార్డు చదువుతున్నాం.', hi: 'फ़ोन स्थिर रखिए, आपका कार्ड पढ़ रहे हैं।', en: 'Hold steady, reading your card.' },
+    voter_welcome: { te: 'స్వాగతం, {name}! వార్డు {n} ధృవీకరించాం. మీ అవసరం చెప్పడానికి ఎప్పుడైనా మైక్ నొక్కండి.', hi: 'स्वागत है, {name}! वार्ड {n} सत्यापित हो गया। अपनी ज़रूरत बताने के लिए कभी भी माइक दबाइए।', en: 'Welcome, {name}! Ward {n} verified. Tap the mic anytime to share your need.' },
+    voter_nocam: { te: 'కెమెరా అందుబాటులో లేదు. నమూనా కార్డు బటన్ నొక్కండి, లేదా మీ కార్డు ఫోటో తీయండి.', hi: 'कैमरा उपलब्ध नहीं है। नमूना कार्ड वाला बटन दबाइए, या अपने कार्ड की फ़ोटो लीजिए।', en: 'The camera is not available. Tap the sample card button, or take a photo of your card.' },
+    voter_notfound: { te: 'ఈ ఓటర్ కార్డు పంచాయతీ జాబితాలో కనిపించలేదు. మళ్ళీ ప్రయత్నించండి, లేదా మీ ఫోన్ నంబర్‌తో లాగిన్ అవ్వండి.', hi: 'यह वोटर कार्ड पंचायत की सूची में नहीं मिला। फिर से कोशिश करें, या अपने फ़ोन नंबर से लॉगिन करें।', en: 'We could not find this Voter ID on the panchayat roll. Try again, or sign in with your phone number.' },
+    otp: { te: 'మేము పంపిన 6 అంకెల కోడ్ నొక్కి, ఆకుపచ్చ టిక్ నొక్కండి.', hi: 'हमने जो 6 अंकों का कोड भेजा है, उसे दबाइए, फिर हरे निशान को दबाइए।', en: 'Type the 6-digit code we sent you, then tap the green tick.' },
+    otp_demo: { te: 'కోడ్ ఇప్పటికే నింపాము. ఆకుపచ్చ టిక్ నొక్కండి చాలు.', hi: 'कोड पहले से भरा है। बस हरे निशान को दबाइए।', en: 'The code is already filled in. Just tap the green tick.' },
+    home_more: { te: 'లేదా కింద ఉన్న బొమ్మ బటన్లలో ఒకటి నొక్కండి. కింద ఊరి అవసరాలు, నా విన్నపాలు కూడా చూడవచ్చు.', hi: 'या नीचे दिए किसी तस्वीर वाले बटन को दबाइए। नीचे गाँव की ज़रूरतें और मेरी अर्ज़ियाँ भी देख सकते हैं।', en: 'Or tap one of the picture buttons below. You can also check Village Needs or My Requests at the bottom.' },
+    retry: { te: 'నాకు సరిగ్గా వినిపించలేదు, ఇంకోసారి ప్రయత్నిద్దాం. బీప్ తర్వాత మాట్లాడండి.', hi: 'मुझे साफ़ सुनाई नहीं दिया, एक बार फिर कोशिश करते हैं। बीप के बाद बोलिए।', en: "I didn't hear that clearly, let's try once more. Speak after the beep." },
+    confirm_next: { te: "పంపడానికి 'అవును' అనండి లేదా ఆకుపచ్చ బటన్ నొక్కండి. మళ్ళీ రికార్డ్ చేయడానికి 'మళ్ళీ' నొక్కండి.", hi: "भेजने के लिए 'हाँ' बोलिए या हरा बटन दबाइए। दोबारा रिकॉर्ड करने के लिए 'फिर से' दबाइए।", en: 'Say Yes or tap the green button to submit, or tap Again to re-record.' },
+    confirm_support: { te: "ఇదే అవసరం ఇప్పటికే ఉంది. మద్దతు ఇవ్వడానికి 'అవును' అనండి లేదా ఆకుపచ్చ బటన్ నొక్కండి. మళ్ళీ రికార్డ్ చేయడానికి 'మళ్ళీ' నొక్కండి.", hi: "यह ज़रूरत पहले से है। समर्थन के लिए 'हाँ' बोलिए या हरा बटन दबाइए। दोबारा रिकॉर्ड करने के लिए 'फिर से' दबाइए।", en: 'This need is already open. Say Yes or tap the green button to add your support, or tap Again to re-record.' },
+    sent_next: { te: 'మీ విన్నపం సేవ్ అయింది, మీ పొరుగువారి అవసరాలతో కలిపి ర్యాంక్ చేస్తాం.', hi: 'आपकी अर्ज़ी सेव हो गई है और पड़ोसियों की ज़रूरतों के साथ क्रम में रखी गई है।', en: "Your request is saved and ranked with your neighbours' needs." },
+    joined_next: { te: 'మీ మద్దతు కలిపాం. సమాచారం వచ్చినప్పుడు ఇక్కడే చెబుతాం.', hi: 'आपका समर्थन जुड़ गया। खबर आने पर हम यहीं बताएँगे।', en: 'Your support is added. We will tell you here when there is news.' },
+    needs_vote: { te: "మీకూ ఇది కావాలంటే 'అవును' అనండి లేదా ఆకుపచ్చ టిక్ నొక్కండి. లేదంటే 'కాదు' నొక్కి తర్వాతి దానికి వెళ్ళండి.", hi: "अगर आपको भी यह चाहिए तो 'हाँ' बोलिए या हरा निशान दबाइए। नहीं तो 'नहीं' दबाकर अगली पर जाइए।", en: 'Say Yes or tap the green tick if you also need this, or tap No to skip to the next one.' },
+    needs_done: { te: 'అన్ని అవసరాలకు ఓటు వేశారు. ధన్యవాదాలు.', hi: 'आपने सभी ज़रूरतों पर वोट दे दिया। धन्यवाद।', en: 'You have voted on every need. Thank you.' },
+    my_summary: { te: 'మీకు {n} విన్నపాలు ఉన్నాయి. మీ తాజా విన్నపం: {status} పూర్తి సమాచారం వినడానికి ఏదైనా కార్డు నొక్కండి.', hi: 'आपकी {n} अर्ज़ियाँ हैं। आपकी ताज़ा अर्ज़ी: {status} पूरी खबर सुनने के लिए किसी भी कार्ड को दबाइए।', en: 'You have {n} requests. Your latest request: {status} Tap any card to hear full updates.' },
+    my_empty: { te: 'మీరు ఇంకా ఏ విన్నపం పంపలేదు. మీ అవసరం చెప్పడానికి మైక్ బటన్ నొక్కండి.', hi: 'आपने अभी तक कोई अर्ज़ी नहीं भेजी है। अपनी ज़रूरत बताने के लिए माइक बटन दबाइए।', en: 'You have not sent any request yet. Tap the mic button to tell us your need.' },
+    lang_switched: { te: 'భాష తెలుగుకు మార్చాం.', hi: 'भाषा हिंदी में बदल दी गई है।', en: 'Language switched to English.' },
+    settings: { te: 'ఇక్కడ భాష, అక్షరాల పరిమాణం, గొంతు వేగం మార్చవచ్చు. పూర్తయ్యాక సేవ్ నొక్కండి.', hi: 'यहाँ आप भाषा, अक्षर का आकार और आवाज़ की गति बदल सकते हैं। हो जाने पर सेव दबाइए।', en: 'Here you can change your language, text size and voice speed. Tap Save when done.' },
+    verify: { te: 'మీరు వార్డు జాబితాలో ఉన్నారో లేదో ఇక్కడ కనిపిస్తుంది. లేకపోతే మీ వివరాలు పంపండి, కార్యదర్శి చూస్తారు.', hi: 'आप वार्ड सूची में हैं या नहीं, यह यहाँ दिखता है। अगर नहीं, तो अपनी जानकारी भेजिए, सचिव जाँच करेंगे।', en: 'This shows whether you are on the ward roll. If not, send your details and the secretary will check.' },
+    data: { te: 'ఇది మీ సమాచారం. ఇక్కడ భాష మార్చవచ్చు, లాగ్ అవుట్ అవ్వచ్చు, లేదా మీ సమాచారం తొలగించవచ్చు.', hi: 'यह आपका डेटा है। यहाँ आप भाषा बदल सकते हैं, लॉग आउट कर सकते हैं, या अपना डेटा मिटा सकते हैं।', en: 'This is your data. You can change your language, log out, or delete your data here.' },
+    guide_on: { te: 'వాయిస్ గైడ్ ఆన్ చేశాం.', hi: 'वॉइस गाइड चालू है।', en: 'Voice guide is on.' },
+  };
+  function guide(key, lang, vars) {
+    const e = GUIDE[key];
+    if (!e) return '';
+    let s = e[lang] || e.en;
+    if (vars) s = s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] != null ? vars[k] : ''));
+    return s;
+  }
   function t(key, lang, vars) {
     const e = UI[key];
     if (!e) return key;
@@ -383,6 +461,6 @@
   return {
     LANGS, LANG_INFO, SOON_LANGS, NUM_WORD, MAX_WARD_AUDIO, MAX_CROWD_AUDIO,
     TOPICS, OBJECTS, PICTURES, STATUS, STATUS_BY_KEY, DECISION_STATUS, WEEKDAYS,
-    VP, promptScripts, clips, ANSWERS, matchAnswer, UI, t, helper, URGENCY_WEIGHT,
+    VP, promptScripts, clips, ANSWERS, matchAnswer, UI, t, helper, URGENCY_WEIGHT, GUIDE, guide,
   };
 });

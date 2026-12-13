@@ -159,13 +159,9 @@ async function villager(page, screen) {
   await page.click('[data-act=yes]');
   await page.waitForTimeout(200);
   await page.click('[data-act=yes]');
-  await page.waitForFunction(() => document.body.dataset.screen === 'phone');
-  for (const d of '9876500012') await page.click(`[data-act=key][data-k="${d}"]`);
-  await page.click('[data-act=ok]');
-  await page.waitForSelector('[data-testid=demo-otp]');
-  const code = await page.getAttribute('[data-testid=demo-otp]', 'data-code');
-  for (const d of code) await page.click(`[data-act=key][data-k="${d}"]`);
-  await page.click('[data-testid=otp-ok]');
+  // v2.21: the Voter ID card scan is the primary sign-in; the sample card runs the real endpoint.
+  await page.waitForFunction(() => document.body.dataset.screen === 'voter');
+  await page.click('[data-testid=voter-demo]');
   await page.waitForFunction(() => document.body.dataset.screen === 'home' || document.body.dataset.screen === 'ward');
   const where = await page.evaluate(() => document.body.dataset.screen);
   if (where === 'ward') {

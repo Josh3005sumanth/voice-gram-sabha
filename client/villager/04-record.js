@@ -29,15 +29,15 @@
         '</div>' +
         '<div class="mic-zone"><div class="v-mic-wrap"><span class="halo halo--3"></span><span class="halo halo--2"></span><span class="halo halo--1"></span>' +
         '<button class="v-mic" data-act="mic" data-testid="tap-speak" aria-label="Tap to speak">' + I('mic', 64, 2.2) + '</button></div></div>' +
-        '<p class="tap-speak" style="font-family:' + fontOf(lang) + '">' + esc(t('tap_speak')) + '</p><p class="tap-speak__h">' + esc(h('tap_speak')) + '</p>' +
+        '<p class="tap-speak" style="font-family:' + fontOf(lang) + '">' + esc(t('tap_speak')) + '</p>' + (h('tap_speak') ? '<p class="tap-speak__h">' + esc(h('tap_speak')) + '</p>' : '') +
         '<button class="sahayak-pill" data-act="sahayak" data-testid="sahayak" type="button">' + I('message-circle', 18, 2.2) + '<span style="font-family:' + fontOf(lang) + '">' + esc(t('sahayak')) + '</span></button>' +
         '<section class="pulse" data-testid="voice-topics"><p class="pulse__k" style="font-family:' + fontOf(lang) + '">' + esc(kicker) + '</p><div class="pulse__row">' + topics + '</div><p class="pulse__live" style="font-family:' + fontOf(lang) + '">' + esc(pulse) + '</p></section>' +
         '<div class="tiles">' +
         '<button class="tile" data-act="my">' + ico('brand', 'ticket', 26, 2.2) + (unheard ? '<span class="badge badge--new"><i>' + I('play', 12, 3) + '</i>' + esc(t('new')) + '</span>' : '') +
-        '<b style="font-family:' + fontOf(lang) + '">' + esc(t('my_reqs')) + '</b><small>My requests' + (nReq ? ' · ' + nReq : '') + '</small>' +
+        '<b style="font-family:' + fontOf(lang) + '">' + esc(t('my_reqs')) + '</b><small>' + (showEn() ? 'My requests' : '') + (nReq ? (showEn() ? ' · ' : '') + nReq : '') + '</small>' +
         (latestTitle ? '<em class="preview">' + esc(latestTitle) + '</em>' : '') + '</button>' +
         '<button class="tile" data-act="needs">' + ico('sanit', 'users-round', 26, 2.2) + (toVote ? '<span class="badge badge--vote"><i>' + toVote + '</i>' + esc(t('vote')) + '</span>' : '') +
-        '<b style="font-family:' + fontOf(lang) + '">' + esc(t('village')) + '</b><small>Village needs' + (needs && needs.length ? ' · ' + needs.length : '') + '</small>' +
+        '<b style="font-family:' + fontOf(lang) + '">' + esc(t('village')) + '</b><small>' + (showEn() ? 'Village needs' : '') + (needs && needs.length ? (showEn() ? ' · ' : '') + needs.length : '') + '</small>' +
         (topNeed ? '<em class="preview">' + esc(topNeed) + '</em>' : '') + '</button></div>' +
         '<div style="height:16px"></div>' + homeInd();
     },
@@ -48,8 +48,9 @@
       }, 5000);
       return function () { clearInterval(iv); };
     },
-    prompt: function () { return ['VP-05']; },
+    prompt: function () { return ['VP-05', G('home_more')]; },
     act: {
+      setlang: function (el) { switchLang(el.getAttribute('data-lang')); },
       mic: function () { startRecording(); },
       my: function () { show('my'); },
       needs: function () { show('needs'); },
@@ -83,10 +84,32 @@
     });
   }
 
+  // Visible native language switch in the Home top area: no hunting for the gear icon.
+  function langChips() {
+    var short = { te: 'తె', hi: 'हिं', en: 'EN' };
+    return '<div class="v-langchips" role="radiogroup" aria-label="Language" data-testid="lang-chips">' + C.LANGS.map(function (l) {
+      var on = L() === l;
+      return '<button type="button" class="v-langchip' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-act="setlang" data-lang="' + l + '" aria-label="' + C.LANG_INFO[l].en + '" style="font-family:' + fontOf(l) + '">' + short[l] + '</button>';
+    }).join('') + '</div>';
+  }
+  function switchLang(l) {
+    if (!l || l === L() || C.LANGS.indexOf(l) < 0) return;
+    S.lang = l; S.pendingLang = l;
+    document.documentElement.lang = l;
+    save();
+    if (S.authed) api('/api/me/prefs', { body: Object.assign({}, (S.villager && S.villager.prefs) || {}, { lang: l }) }).then(function (r) { S.villager = r.villager; save(); }).catch(function () { /* local choice still applies */ });
+    A.setLang(l).then(function () {
+      rerender();
+      track('lang_switch', { lang: l, screen: cur.name });
+      A.play([{ text: C.guide('lang_switched', l), lang: l }], { key: cur.name });
+    });
+  }
+
   /* ---- recording ---- */
   var session = null;
   function verified() { return S.villager && S.villager.verification === 'verified'; }
-  function startRecording() {
+  function startRecording(opts) {
+    opts = opts && typeof opts.retry === 'number' ? opts : { retry: 0 };
     if (!verified()) return show('verify');
     var sup = R.support();
     if (!sup.secure) return show('mic', { insecure: true }, { noHash: true });
@@ -114,6 +137,11 @@
         A.sfx('beep-stop');
         track('recorded', { s: Math.round(res.durationMs / 1000), reason: res.reason, transcript: Boolean(res.transcript), web: useWeb });
         if (!res.heardSpeech || res.durationMs < 900) {
+          // One gentle automatic retry (capped at 1), then back to Home with the recorded hint.
+          if (opts.retry < 1) {
+            track('record_retry', { reason: res.reason, s: Math.round(res.durationMs / 100) / 10 });
+            return A.play([G('retry')], { key: 'listen' }).then(function () { if (cur.name === 'listen') startRecording({ retry: opts.retry + 1 }); });
+          }
           return speak(['VP-07']).then(function () { if (cur.name === 'listen') show('home', {}, { silent: true }); });
         }
         submitRecording(res);
@@ -148,7 +176,7 @@
   SCREENS.listen = {
     n: '04',
     render: function () {
-      return appbar() + '<div style="display:flex;justify-content:center;margin-top:12px"><span class="rec"><i></i>REC</span></div>' +
+      return appbar() + '<div style="display:flex;justify-content:center;margin-top:12px"><span class="rec"><i></i><span style="font-family:' + fontOf(L()) + '">' + esc(t('rec')) + '</span></span></div>' +
         title('listening', { size: 34, style: 'margin-top:14px' }) +
         '<div class="v-wave" style="margin:28px 20px 6px" aria-hidden="true">' + bars(null, 42, 6, 10) + '</div>' +
         '<div style="display:grid;place-items:center;margin-top:8px"><div class="v-mic-wrap" style="width:240px;height:240px">' +
@@ -156,7 +184,7 @@
         '<button class="v-mic v-mic--listening" data-act="stop" aria-label="Stop recording"><span class="stop-sq"></span></button></div></div>' +
         '<div class="timer num" style="margin-top:22px">0:00<small> / 1:00</small></div>' +
         '<p class="listen-cue" data-testid="listen-cue" style="font-family:' + fontOf(L()) + '">' + esc(t('listening')) + '</p><div style="flex:1"></div>' +
-        '<div class="tapstop" style="font-family:' + fontOf(L()) + '">' + I('square', 20, 2.6) + esc(t('tap_stop')) + '</div>' +
+        '<button type="button" class="tapstop" data-act="stop" role="button" data-testid="tap-stop" style="font-family:' + fontOf(L()) + '">' + I('square', 20, 2.6) + esc(t('tap_stop')) + '</button>' +
         '<div class="tapstop__h">' + esc(h('tap_stop')) + '</div>' + homeInd();
     },
     enter: function () {
@@ -226,8 +254,9 @@
       '<b style="font-family:' + fontOf(L()) + '">' + esc(t('understood')) + '</b>' +
       (u.spoken && u.spoken[L()] ? '<p class="understood__say" data-testid="spoken-readback">' + esc(u.spoken[L()]) + '</p>' : '') +
       (u.noisy ? '<p class="understood__noise">' + esc(t('recorded')) + '</p>' : '') +
+      '<details class="understood__more" data-testid="understood-details"><summary style="font-family:' + fontOf(L()) + '">' + esc(t('details')) + '</summary>' +
       '<dl>' + row('Heard', u.transcript || d.transcript) + row('Language', lang) + row('Category', cat) + row('Place', loc) +
-      row('Urgency lens', pri.formula) + row('Engine', eng) + '</dl></section>';
+      row('Urgency lens', pri.formula) + row('Engine', eng) + '</dl></details></section>';
   }
   function sendDraft(el, separate) {
     if (!draft) return;
@@ -267,8 +296,8 @@
       var low = draft.lowConfidence;
       var tone = C.TOPICS[draft.topic] ? C.TOPICS[draft.topic].tone : 'brand';
       var card = low
-        ? ico('brand', 'audio-lines', 56, 1.9) + '<h2 style="font-family:' + fontOf(L()) + '">' + esc(t('recorded')) + '</h2><div class="en">' + esc(h('recorded')) + '</div><div class="chips">' + wardChip(draft.ward) + '</div>'
-        : ico(tone, draft.icon, 56, 1.9) + '<h2 style="font-family:' + fontOf(L()) + '">' + esc(draft.need[L()]) + '</h2><div class="en">' + esc(draft.need.en) + '</div><div class="chips">' + wardChip(draft.ward) + topicChip(draft.topic) + '</div>';
+        ? ico('brand', 'audio-lines', 56, 1.9) + '<h2 style="font-family:' + fontOf(L()) + '">' + esc(t('recorded')) + '</h2>' + (DEMO && L() !== 'en' ? '<div class="en">' + esc(C.helper('recorded')) + '</div>' : '') + '<div class="chips">' + wardChip(draft.ward) + '</div>'
+        : ico(tone, draft.icon, 56, 1.9) + '<h2 style="font-family:' + fontOf(L()) + '">' + esc(draft.need[L()]) + '</h2>' + (DEMO && L() !== 'en' ? '<div class="en">' + esc(draft.need.en) + '</div>' : '') + '<div class="chips">' + wardChip(draft.ward) + topicChip(draft.topic) + '</div>';
       var rec = mine || (draft.audio ? { url: draft.audio.url, levels: null, durationS: draft.audio.duration } : null);
       if (rec) {
         card += '<hr><div class="mine"><button class="v-play v-play--sm" data-act="mine" aria-label="Play my recording">' + I('play', 22, 2.6) + '</button><span class="lbl" style="font-family:' + fontOf(L()) + '">' + esc(t('my_voice')) +
@@ -278,7 +307,7 @@
       var pics = (low ? '<div class="or">' + esc(t('pick_or')) + '</div><div class="pics pics--row">' + pictureButtons() + '</div>' : '') + words + '<div style="flex:1;min-height:12px"></div>';
       var understood = understandHtml(draft);
       var match = (draft.similar || [])[0];
-      var dup = match ? '<section class="v-card dup" data-testid="similar-need"><b style="font-family:' + fontOf(L()) + '">' + esc(t('same_need')) + '</b><p>' + esc((match.title && (match.title[L()] || match.title.en)) || '') + '</p><p class="dup__meta">Ward ' + esc(match.ward) + ' · ' + esc(match.people) + ' people · ' + Math.round((match.score || 0) * 100) + '%</p><p class="dup__why">' + esc((match.reasons || []).join(' · ')) + '</p>' +
+      var dup = match ? '<section class="v-card dup" data-testid="similar-need"><b style="font-family:' + fontOf(L()) + '">' + esc(t('same_need')) + '</b><p>' + esc((match.title && (match.title[L()] || match.title.en)) || '') + '</p><p class="dup__meta">' + esc(t('ward_n', { n: match.ward })) + ' · ' + esc(t('people', { n: match.people })) + (showEn() ? ' · ' + Math.round((match.score || 0) * 100) + '%' : '') + '</p>' + (L() === 'en' || DEMO ? '<p class="dup__why">' + esc((match.reasons || []).join(' · ')) + '</p>' : '') +
         '<button class="v-btn v-btn--ok" data-act="support" data-testid="support-existing" type="button">' + I('users-round', 20, 2.2) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('support_btn')) + '</span></button>' +
         '<button class="v-btn v-btn--outline" data-act="separate" data-testid="send-separate" type="button"><span style="font-family:' + fontOf(L()) + '">' + esc(t('separate_btn')) + '</span></button></section>' : '';
       var footer = match
@@ -288,7 +317,10 @@
         footer + homeInd();
     },
     prompt: function () { return draft ? draft.readback : ['GEN-01']; },
-    afterPrompt: function () { confirmListen(false); },
+    afterPrompt: function () {
+      var match = draft && draft.similar && draft.similar[0];
+      guideItems([G(match ? 'confirm_support' : 'confirm_next')], function () { confirmListen(false); });
+    },
     act: {
       mine: function () { var rec = mine || (draft && draft.audio); if (rec) A.playUrl(rec.url); },
       support: function (el) { supportExisting(el); },
@@ -345,6 +377,9 @@
         '<div class="v-footer">' + btn('my', 'v-btn--xl v-btn--outline', I('ticket', 24, 2.4), t('my_list'), ' data-testid="see-mine"') + btn('home', 'v-btn--xl v-btn--primary', I('house', 24, 2.4), t('home_btn')) + '</div>' + homeInd();
     },
     enter: function () { myReqs = myReqs || null; },
-    prompt: function () { return draft && draft.sent ? draft.sent : ['GEN-02']; },
+    prompt: function () {
+      if (draft && draft.supported) return [{ text: draft.say || t('joined'), lang: L() }, G('joined_next')];
+      return (draft && draft.sent ? draft.sent : ['GEN-02']).concat([G('sent_next')]);
+    },
     act: { num: function () { if (draft) A.play(C.clips.number(draft.number)); }, home: function () { show('home'); }, my: function () { show('my'); } },
   };

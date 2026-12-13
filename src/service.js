@@ -174,6 +174,50 @@ function createService(store) {
     return { token, villager: publicVillager(v) };
   }
 
+  /* ---------- Voter ID (EPIC) card sign-in ---------- */
+  const SAMPLE_EPIC = 'TSK1842901';
+  const normEpic = (x) => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
+  const maskEpic = (e) => (e ? e.slice(0, 3) + '•'.repeat(Math.max(1, e.length - 6)) + e.slice(-3) : '');
+  const VOTER_NOT_FOUND = {
+    te: 'ఈ ఓటర్ కార్డు పంచాయతీ జాబితాలో కనిపించలేదు. మళ్ళీ ప్రయత్నించండి, లేదా మీ ఫోన్ నంబర్‌తో లాగిన్ అవ్వండి.',
+    hi: 'यह वोटर कार्ड पंचायत की सूची में नहीं मिला। फिर से कोशिश करें, या अपने फ़ोन नंबर से लॉगिन करें।',
+    en: 'We could not find this Voter ID on the panchayat roll. Try again, or sign in with your phone number.',
+  };
+
+  /** Find the resident on the roll by EPIC number (or the sample card) and open the same session as OTP. */
+  function voterCardLogin(body) {
+    const b = body || {};
+    const epic = normEpic(b.voterId);
+    const roll = (D().residents || []).filter((r) => r.active !== false && r.phoneEnc);
+    let hit = epic ? roll.find((r) => normEpic(r.voterId) === epic) : null;
+    const sample = b.sample === true || b.sample === 'true';
+    if (!hit && sample) {
+      hit = roll.find((r) => normEpic(r.voterId) === SAMPLE_EPIC) || roll.find((r) => r.phoneHash === phoneHash('9876500012'));
+    }
+    const lg = LANGS.includes(b.lang) ? b.lang : 'en';
+    const digits = hit ? decPhone(hit.phoneEnc) : null;
+    if (!hit || !digits) {
+      return { ok: false, status: 404, error: { code: 'VOTER_NOT_FOUND', message: VOTER_NOT_FOUND[lg], message_key: 'voter_not_found' } };
+    }
+    const session = ensureVillager({ phone: digits, lang: b.lang, ward: hit.ward, channel: 'app' });
+    const v = villagerByToken(session.token);
+    const shown = normEpic(hit.voterId) || epic;
+    v.verification = 'verified';
+    v.verifiedAt = v.verifiedAt || nowIso();
+    v.verifiedBy = 'voter_card';
+    v.residentId = hit.id;
+    v.name = v.name || hit.name;
+    v.verifyReason = null;
+    v.voterIdMasked = maskEpic(shown);
+    const mode = ['camera', 'barcode', 'photo', 'sample', 'manual'].includes(b.scanMode) ? b.scanMode : (sample ? 'sample' : 'camera');
+    store.audit('villager:' + v.id, 'villager.voter_card_login', 'villager', v.id, { epicPrefix: shown.slice(0, 3), phone: v.phoneMasked, ward: v.ward, scanMode: mode, sample });
+    store.touch();
+    return {
+      ok: true, token: session.token,
+      villager: { ...publicVillager(v), id: v.id, name: v.name, ward: v.ward, lang: v.lang, voterIdMasked: v.voterIdMasked, verification: 'verified' },
+    };
+  }
+
   function registerVillager(body) {
     if (body.ward == null || body.ward === '') throw err(400, 'BAD_WARD', 'VP-04b');
     return ensureVillager(body);
@@ -1491,7 +1535,7 @@ function createService(store) {
   }
 
   return {
-    registerVillager, ensureVillager, setProfile, logoutVillager, villagerByToken, publicVillager, recordConsent, declined, hasConsent,
+    registerVillager, ensureVillager, voterCardLogin, setProfile, logoutVillager, villagerByToken, publicVillager, recordConsent, declined, hasConsent,
     viewSettings, updateSettings, changeStaffPassword, addStaffAccount, revokeSessions, setPrefs,
     addResident, importResidents, editResident, submitClaim, listUsers, decideUser, usersCsv, advanceNeed, sahayakTurn,
     createDraft, confirm, discard, setPicture, editDraft, requestView, myRequests, myUpdates, openNeeds, vote, deleteMe, markHeard,

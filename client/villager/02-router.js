@@ -16,7 +16,7 @@
     if (sc.enter) cur.leave = sc.enter(cur.params) || null;
     var prompt = sc.prompt ? sc.prompt(cur.params) : null;
     var replay = !(S.villager && S.villager.prefs && S.villager.prefs.replayIntro === false);
-    if (prompt && !opts.silent && replay) speak(prompt, sc.afterPrompt);
+    if (prompt && !opts.silent && replay && guideOn()) speak(prompt, sc.afterPrompt);
     var h1 = $screen.querySelector('h1');
     if (h1) { h1.setAttribute('tabindex', '-1'); try { h1.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
     window.scrollTo(0, 0);
@@ -37,7 +37,7 @@
     var name = m && SCREENS[m[1]] ? m[1] : null;
     if (!S.lang) return show('lang', {}, { replace: true });
     if (!S.consent) return show('consent', {}, { replace: true });
-    if (!S.authed) return show('phone', {}, { replace: true });
+    if (!S.authed) return show(name === 'phone' ? 'phone' : 'voter', {}, { replace: true });
     if (!S.ward) return show('ward', {}, { replace: true });
     var allowed = ['home', 'needs', 'my', 'req', 'offline', 'data', 'lang', 'verify', 'sahayak', 'settings', 'inbox'];
     if (name && allowed.indexOf(name) >= 0) return show(name, m[2] ? { id: m[2] } : {}, { noHash: fromPop });
@@ -47,8 +47,21 @@
   /* ---------------- global actions ---------------- */
   var ACT = {
     replay: function () { if (A.state().speaking) A.stop(); else A.replay(); },
+    guide: function () {
+      S.guideOff = !S.guideOff;
+      save();
+      var pill = $screen.querySelector('.v-guide');
+      if (pill) pill.outerHTML = guidePill();
+      track('guide', { on: !S.guideOff });
+      if (S.guideOff) return A.stop();
+      speakGuide(C.guide('guide_on', L())).then(function (f) {
+        var sc = SCREENS[cur.name];
+        var p = sc && sc.prompt ? sc.prompt(cur.params) : null;
+        if (f && p) speak(p, sc.afterPrompt);
+      });
+    },
     back: function () {
-      var parent = { needs: 'home', my: 'home', req: 'my', data: 'my', phone: 'consent', otp: 'phone', ward: 'phone', offline: 'home', mic: 'home', verify: 'home', sahayak: 'home', settings: 'home', inbox: 'home' }[cur.name] || 'home';
+      var parent = { needs: 'home', my: 'home', req: 'my', data: 'my', voter: 'consent', phone: 'voter', otp: 'phone', ward: 'phone', offline: 'home', mic: 'home', verify: 'home', sahayak: 'home', settings: 'home', inbox: 'home' }[cur.name] || 'home';
       if (cur.name === 'req' && myReqs && myReqs.length <= 1) parent = 'home';
       show(parent);
     },

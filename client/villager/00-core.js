@@ -23,12 +23,29 @@
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
   function save() {
     // The session itself is an httpOnly cookie. This only remembers the onboarding choices.
-    var keep = { lang: S.lang, villager: S.villager, consent: S.consent, shareVoice: S.shareVoice, phone: S.phone, ward: S.ward };
+    var keep = { lang: S.lang, villager: S.villager, consent: S.consent, shareVoice: S.shareVoice, phone: S.phone, ward: S.ward, guideOff: Boolean(S.guideOff) };
     try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch (e) { /* private mode */ }
   }
   function L() { return S.lang || S.pendingLang || 'te'; }
   function t(k, v) { return C.t(k, L(), v); }
-  function h(k, v) { return C.helper(k, v); }
+  // English helper subtitles: on /demo (or ?demo, or inside a frame) and in English. /app stays clean in Telugu/Hindi.
+  var DEMO = /^\/demo/.test(location.pathname) || /[?&]demo\b/.test(location.search) || (function () { try { return window.top !== window; } catch (e) { return true; } })();
+  function showEn() { return DEMO || L() === 'en'; }
+  function h(k, v) { return showEn() ? C.helper(k, v) : ''; }
+  // Spoken guide line with no MP3: live TTS, then the phone's own voice (audio.js fallback chain).
+  function G(k, v) { return { text: C.guide(k, L(), v), lang: L() }; }
+  function guideOn() { return !S.guideOff; }
+  /** speakGuide(text, lang): one voice at a time (A.play stops whatever was playing). Respects the Guide toggle. */
+  function speakGuide(text, lang, after) {
+    if (!guideOn() || !text) return Promise.resolve(false);
+    var name = cur && cur.name;
+    return A.play([{ text: text, lang: lang || L() }], { key: name }).then(function (f) { if (f && after && cur.name === name) after(); return f; });
+  }
+  function guideItems(items, after) {
+    if (!guideOn()) return Promise.resolve(false);
+    var name = cur && cur.name;
+    return A.play(items, { key: name }).then(function (f) { if (f && after && cur.name === name) after(); return f; });
+  }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fontOf(l) { return l === 'hi' ? "'Noto Sans Devanagari'" : l === 'en' ? 'var(--font-display)' : 'var(--font-te)'; }
   function mmss(s) { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }

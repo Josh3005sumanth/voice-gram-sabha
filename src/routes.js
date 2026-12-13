@@ -163,6 +163,12 @@ function register(router, { store, svc, reseed, startedAt }) {
     const out = svc.ensureVillager({ phone: digits, lang: body.lang, ward: body.ward, channel: body.channel || 'app' });
     send(res, 200, { villager: out.villager }, { 'Set-Cookie': villagerCookie(req, out.token) });
   });
+  /* ---------- villager sign-in (Voter ID card scan) ---------- */
+  router.post('/api/auth/voter-card', (req, res, { body }) => {
+    const out = svc.voterCardLogin(body || {});
+    if (!out.ok) return send(res, out.status || 404, { error: out.error });
+    send(res, 200, { ok: true, villager: out.villager }, { 'Set-Cookie': villagerCookie(req, out.token) });
+  });
   router.post('/api/auth/logout', (req, res) => {
     const token = villagerToken(req);
     const v = svc.villagerByToken(token);
