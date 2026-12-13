@@ -1,0 +1,247 @@
+/* ==========================================================================
+   Voice Gram Sabha — Flagship UX layer v2.20
+   Loaded last on every page. Tokens first, then fixes, then motion.
+   Every surface reads a token, so dark, system-dark and forced-dark never
+   inherit a light card. Motion uses transform/opacity only.
+   ========================================================================== */
+:root {
+  /* v2.20 civic palette: terracotta/saffron = voice + warmth, forest/indigo-slate = trust + authority */
+  --saffron-500: #E08A2E;
+  --forest-800: #173A2C; --forest-700: #1F4D3A; --forest-600: #2A6A4F;
+  --slate-800: #222C40; --slate-700: #2B3A55;
+  --surface-raised: #FFFBF5;
+  --surface-sunken: #F3EDE0;
+  --surface-featured: #FFF7EE;
+  --grad-canvas: radial-gradient(1100px 520px at 88% -12%, rgba(224,138,46,.10), transparent 62%), radial-gradient(900px 480px at -10% 110%, rgba(31,77,58,.07), transparent 60%);
+  --grad-hero: linear-gradient(180deg, #FFFFFF 0%, #FFF8EF 100%);
+  --grad-featured: linear-gradient(135deg, #FFF6EC 0%, #FDEBDD 100%);
+  --grad-brand: linear-gradient(135deg, #C9532C 0%, #B8431F 52%, #9C3617 100%);
+  --grad-brand-hover: linear-gradient(135deg, #B8431F 0%, #A33A1A 60%, #8A2F13 100%);
+  --grad-progress: linear-gradient(90deg, #D9783F 0%, #B8431F 100%);
+  --grad-trust: linear-gradient(135deg, #1F4D3A 0%, #2B3A55 100%);
+  --glow-mic: radial-gradient(closest-side, rgba(224,138,46,.30), rgba(184,67,31,.12) 55%, transparent 100%);
+  --ring-focus: 0 0 0 3px rgba(31,95,168,.35);
+  --e-card: 0 1px 2px rgba(60,36,16,.05), 0 6px 18px rgba(60,36,16,.06);
+  --e-card-hover: 0 2px 4px rgba(60,36,16,.06), 0 14px 32px rgba(60,36,16,.10);
+
+  --font-display: "Poppins", "Noto Sans Telugu", "Noto Sans Devanagari", "Nirmala UI", "Gautami", "Mangal", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-text: "Inter", "Noto Sans Telugu", "Noto Sans Devanagari", "Nirmala UI", "Gautami", "Mangal", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-te: "Noto Sans Telugu", "Nirmala UI", "Gautami", "Poppins", system-ui, sans-serif;
+  --font-num: "Poppins", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --surface-raised: #2E3A35;
+  --surface-sunken: #1F2925;
+  --surface-featured: #33302A;
+  --grad-canvas: radial-gradient(1100px 520px at 88% -12%, rgba(224,138,46,.10), transparent 62%), radial-gradient(900px 480px at -10% 110%, rgba(42,106,79,.14), transparent 60%);
+  --grad-hero: linear-gradient(180deg, #2A3531 0%, #232D29 100%);
+  --grad-featured: linear-gradient(135deg, #3A2A22 0%, #2E2620 100%);
+  --glow-mic: radial-gradient(closest-side, rgba(224,138,46,.26), rgba(184,67,31,.10) 55%, transparent 100%);
+  --ring-focus: 0 0 0 3px rgba(185,212,245,.45);
+  --e-card: 0 1px 2px rgba(0,0,0,.25), 0 8px 22px rgba(0,0,0,.22);
+  --e-card-hover: 0 2px 4px rgba(0,0,0,.3), 0 16px 36px rgba(0,0,0,.32);
+  /* topic tiles: dark tint behind a light tint, so chip text stays 4.5:1+ */
+  --t-water: #9CCBF2;   --t-water-bg: #17304A;
+  --t-power: #F2CD6E;   --t-power-bg: #3A2E10;
+  --t-sanit: #A9D394;   --t-sanit-bg: #1F3420;
+  --t-ration:#EDB878;   --t-ration-bg:#3A2814;
+  --t-health:#F4A3B1;   --t-health-bg:#3E1A22;
+  --t-road:  #C6CAD1;   --t-road-bg:  #2E3238;
+  --t-pension:#C7B2EE;  --t-pension-bg:#2C2342;
+  --t-edu:   #86D9CF;   --t-edu-bg:   #123632;
+  --t-work:  #DCC09A;   --t-work-bg:  #33291C;
+  --t-farm:  #9AD7A8;   --t-farm-bg:  #163522;
+} }
+html[data-theme="dark"] {
+  --surface-raised: #2E3A35;
+  --surface-sunken: #1F2925;
+  --surface-featured: #33302A;
+  --grad-canvas: radial-gradient(1100px 520px at 88% -12%, rgba(224,138,46,.10), transparent 62%), radial-gradient(900px 480px at -10% 110%, rgba(42,106,79,.14), transparent 60%);
+  --grad-hero: linear-gradient(180deg, #2A3531 0%, #232D29 100%);
+  --grad-featured: linear-gradient(135deg, #3A2A22 0%, #2E2620 100%);
+  --glow-mic: radial-gradient(closest-side, rgba(224,138,46,.26), rgba(184,67,31,.10) 55%, transparent 100%);
+  --ring-focus: 0 0 0 3px rgba(185,212,245,.45);
+  --e-card: 0 1px 2px rgba(0,0,0,.25), 0 8px 22px rgba(0,0,0,.22);
+  --e-card-hover: 0 2px 4px rgba(0,0,0,.3), 0 16px 36px rgba(0,0,0,.32);
+  /* topic tiles: dark tint behind a light tint, so chip text stays 4.5:1+ */
+  --t-water: #9CCBF2;   --t-water-bg: #17304A;
+  --t-power: #F2CD6E;   --t-power-bg: #3A2E10;
+  --t-sanit: #A9D394;   --t-sanit-bg: #1F3420;
+  --t-ration:#EDB878;   --t-ration-bg:#3A2814;
+  --t-health:#F4A3B1;   --t-health-bg:#3E1A22;
+  --t-road:  #C6CAD1;   --t-road-bg:  #2E3238;
+  --t-pension:#C7B2EE;  --t-pension-bg:#2C2342;
+  --t-edu:   #86D9CF;   --t-edu-bg:   #123632;
+  --t-work:  #DCC09A;   --t-work-bg:  #33291C;
+  --t-farm:  #9AD7A8;   --t-farm-bg:  #163522;
+}
+
+/* ---------- typography & numbers ---------- */
+body { font-variant-numeric: tabular-nums; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+.num, .rank, .d-kpi__v, .d-table td, .t td, .factors b, .d-chip, time { font-variant-numeric: tabular-nums; }
+body[data-app="admin"] h1 { letter-spacing: -.015em; }
+body[data-app="admin"] .d-pagehead h1 { font: 650 28px/1.15 var(--font-display); }
+body[data-app="admin"] .d-pagehead { flex-wrap: wrap; row-gap: 12px; }
+body[data-app="admin"] .d-pagehead > div:first-child { flex: 1 1 320px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+body[data-app="admin"] .d-pagehead p { max-width: 56ch; color: var(--ink-600); line-height: 1.5; }
+[lang="te"], .te, .clip__tx { line-height: 1.7; }
+
+/* ---------- surfaces & depth ---------- */
+body[data-app="admin"] .d-main { background: var(--grad-canvas), var(--paper); background-attachment: fixed; }
+body[data-app="admin"] .d-card { box-shadow: var(--e-card), inset 0 0 0 1px var(--line); }
+body[data-app="admin"] .d-kpi { background-color: var(--surface); background-image: var(--grad-hero); transition: transform var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out); }
+body[data-app="admin"] .d-kpi:hover { transform: translateY(-2px); box-shadow: var(--e-card-hover), inset 0 0 0 1px var(--line-strong); }
+body[data-app="admin"] .brief-card { background-color: var(--surface); background-image: var(--grad-hero); }
+
+/* Primary actions: one warm gradient, tactile press. */
+.d-btn--primary { background-color: var(--terracotta-600); background-image: var(--grad-brand); box-shadow: 0 1px 0 rgba(255,255,255,.18) inset, 0 6px 16px rgba(184,67,31,.24); }
+.d-btn--primary:hover { background-image: var(--grad-brand-hover); }
+.d-btn, .v-btn, .pulse__chip, .tile, .brief-ask, .m-tab a, .m-tab button { transition: transform 140ms var(--ease-out), box-shadow var(--dur) var(--ease-out), background-color var(--dur) ease; }
+.d-btn:active:not(:disabled), .v-btn:active:not(:disabled), .pulse__chip:active, .tile:active, .m-tab a:active, .m-tab button:active { transform: scale(.97); }
+:focus-visible { outline: 3px solid var(--info-600); outline-offset: 2px; }
+
+/* Progress & score bars: gradient fill that grows in from the left. */
+.d-bar i, .pbar i, .prog i { background-image: var(--grad-progress); transform-origin: left center; animation: vgs-grow 700ms var(--ease-out) both; }
+
+/* ---------- 1. Group detail: score breakdown, no orphan cell ---------- */
+body[data-app="admin"][data-s="14"] .factors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); margin: 16px 20px 20px; border-radius: 14px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+body[data-app="admin"][data-s="14"] .factors > div { padding: 12px 14px; border-right: 0; background: var(--surface); min-width: 0; }
+body[data-app="admin"][data-s="14"] .factors > .tot { background-color: var(--terracotta-50); background-image: var(--grad-featured); min-width: 0; }
+body[data-app="admin"][data-s="14"] .factors > .tot b { color: var(--terracotta-700); font-size: 24px; }
+body[data-app="admin"][data-s="14"] .factors .why-callout { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 14px 16px; background-color: var(--surface-raised); }
+body[data-app="admin"][data-s="14"] .factors .why-callout div { padding: 0; border: 0; background: transparent; min-width: 0; }
+body[data-app="admin"][data-s="14"] .why-callout__rank { flex: none; display: grid; place-items: center; min-width: 48px; height: 48px; padding: 0 10px; border-radius: 14px; background-color: var(--terracotta-600); background-image: var(--grad-brand); color: #fff; font: 700 20px/1 var(--font-num); box-shadow: 0 6px 14px rgba(184,67,31,.28); }
+body[data-app="admin"][data-s="14"] .why-callout__k { display: block; font: 600 12px/1.2 var(--font-text); letter-spacing: .04em; text-transform: uppercase; color: var(--ink-600); }
+body[data-app="admin"][data-s="14"] .why-callout p { margin: 4px 0 0; font: 500 14px/1.45 var(--font-text); color: var(--ink-900); }
+@media (max-width: 760px) {
+  body[data-app="admin"][data-s="14"] .factors { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 12px 16px 16px; }
+}
+
+/* ---------- 2. Voice samples: featured card reads tokens in every theme ---------- */
+body[data-app="admin"][data-s="14"] .clip { transition: background-color var(--dur) ease; }
+body[data-app="admin"][data-s="14"] .clip.on { background-color: var(--surface-featured); background-image: linear-gradient(90deg, rgba(184,67,31,.08), transparent 55%); box-shadow: inset 3px 0 0 var(--terracotta-600); }
+body[data-app="admin"][data-s="14"] .clip.on .clip__meta b, body[data-app="admin"][data-s="14"] .clip.on .clip__tx { color: var(--ink-900); }
+body[data-app="admin"][data-s="14"] .clip.on .clip__en, body[data-app="admin"][data-s="14"] .clip__meta { color: var(--ink-600); }
+body[data-app="admin"][data-s="14"] .clip:hover:not(.on) { background-color: var(--surface-raised); }
+
+/* Other featured / selected surfaces that used to be hardcoded light. */
+body[data-app="admin"][data-s="13"] .t tr.sel td { background: var(--surface-raised); }
+.d-chip--brand, .d-gp .d-chip--brand { background: var(--terracotta-50); color: var(--terracotta-700); box-shadow: inset 0 0 0 1px var(--terracotta-200); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .d-chip--brand { box-shadow: inset 0 0 0 1px var(--terracotta-100); } }
+html[data-theme="dark"] .d-chip--brand { box-shadow: inset 0 0 0 1px var(--terracotta-100); }
+body:not([data-s="15"]) .dictate--studio { background: var(--surface-raised); color: var(--ink-900); box-shadow: inset 0 0 0 1px var(--line-strong); }
+body:not([data-s="15"]) .dictate textarea { background: var(--field-bg); color: var(--ink-900); box-shadow: inset 0 0 0 1px var(--line-strong); }
+body:not([data-s="15"]) .dictate textarea:focus { box-shadow: inset 0 0 0 2px var(--terracotta-600); }
+body:not([data-s="15"]) .dictate--studio .dictate__cue, body:not([data-s="15"]) .dictate--studio .dictate__empty { color: var(--ink-600); }
+body:not([data-s="15"]) .dictate--studio .dictate__chip span { background: var(--cream-200); color: var(--ink-900); }
+body:not([data-s="15"]) .dictate--studio .dictate__chip i { color: var(--ink-600); }
+body:not([data-s="15"]) .dictate--studio .d-btn--secondary { color: var(--ink-900); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); }
+
+/* ---------- 3. Console chrome ---------- */
+/* తె toggle: readable even while the Telugu console copy is "coming soon". */
+.d-seg button.te, .d-seg button:disabled { color: var(--ink-600); opacity: 1; font-family: var(--font-te); font-weight: 600; }
+.d-seg button.te:disabled { cursor: not-allowed; }
+/* Ranked table: header labels never collide, the last column never clips. */
+body[data-app="admin"] .d-table th, body[data-app="admin"] .t th { white-space: nowrap; }
+@media (min-width: 761px) {
+  body[data-app="admin"][data-s="13"] .d-card:has(> table.t) { overflow-x: auto; }
+}
+/* Mobile bottom nav: active tab uses tokens; content clears the bar. */
+@media (max-width: 760px) {
+  body[data-app="admin"] .m-tab { box-shadow: 0 -1px 0 var(--line), 0 -10px 24px rgba(0,0,0,.08); }
+  body[data-app="admin"] .m-tab .on { color: var(--terracotta-700); background: var(--terracotta-50); border-radius: 12px; }
+  body[data-app="admin"] .d-content { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+  body[data-app="admin"] .d-pagehead h1 { font-size: 24px; }
+}
+
+/* Voice briefing empty state */
+.brief-empty { display: flex; gap: 18px; align-items: center; padding: 24px; margin-top: 16px; background-color: var(--surface); background-image: var(--grad-hero); }
+.brief-empty__orb { position: relative; flex: none; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; color: #fff; background-color: var(--terracotta-600); background-image: var(--grad-brand); box-shadow: 0 10px 24px rgba(184,67,31,.3); }
+.brief-empty__orb::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; border: 2px solid rgba(184,67,31,.28); animation: vgs-ripple 2.6s var(--ease-out) infinite; }
+.brief-empty h2 { margin: 0 0 6px; font: 600 18px/1.3 var(--font-display); color: var(--ink-900); }
+.brief-empty p { margin: 0; font: 500 14px/1.5 var(--font-text); color: var(--ink-600); max-width: 60ch; }
+.brief-empty ul { margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
+.brief-empty li { font: 500 13px/1 var(--font-text); color: var(--ink-700); padding: 8px 10px; border-radius: 999px; background: var(--surface-sunken); }
+.cmdbar { transition: box-shadow var(--dur) var(--ease-out); }
+.cmdbar:focus-within { box-shadow: inset 0 0 0 2px var(--terracotta-600), 0 8px 24px rgba(184,67,31,.14); }
+
+/* Steppers: the current step breathes softly. */
+.stepper li.is-now b, .pstep li.is-now b { background: var(--surface); position: relative; }
+.stepper li.is-now b::after, .pstep li.is-now b::after { content: ""; position: absolute; inset: -5px; border-radius: inherit; box-shadow: 0 0 0 2px var(--terracotta-600); opacity: 0; animation: vgs-ring 2.4s var(--ease-out) infinite; }
+[data-s="16"] .opt, [data-s="16"] .tabs button.on, [data-s="11"] .tog, [data-s="01"] .lang--on { background-color: var(--surface); }
+[data-s="16"] .field { background: var(--field-bg); }
+[data-s="17"] .cb, [data-s="17"] .qi input.cb { background: var(--field-bg); }
+[data-s="16"] .pubbar, [data-s="17"] .foot { background: var(--surface-raised); }
+[data-s="14"] .map { background: var(--surface-sunken); }
+[data-s="13"] .whybox .k, [data-s="13"] .add { background: var(--surface); }
+
+/* ---------- 4. Villager: voice studio ---------- */
+@media (min-width: 760px) {
+  body:has(.v-stage) { background: var(--grad-canvas), radial-gradient(90% 70% at 50% 18%, var(--cream-200) 0%, var(--cream-300) 100%); }
+}
+@media (min-width: 760px) and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body:has(.v-stage) { background: var(--grad-canvas), radial-gradient(90% 70% at 50% 18%, #26302C 0%, #141B18 100%); }
+}
+@media (min-width: 760px) { html[data-theme="dark"] body:has(.v-stage) { background: var(--grad-canvas), radial-gradient(90% 70% at 50% 18%, #26302C 0%, #141B18 100%); } }
+.mic-zone { position: relative; isolation: isolate; }
+.mic-zone::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 50%; width: 340px; height: 340px; margin: -170px 0 0 -170px; border-radius: 50%; background: var(--glow-mic); pointer-events: none; animation: vgs-glow 5s ease-in-out infinite; }
+.v-mic { background-color: var(--terracotta-600); will-change: transform; }
+.v-mic-wrap::before, .v-mic-wrap::after { content: ""; position: absolute; inset: 22%; border-radius: 50%; border: 2px solid rgba(184,67,31,.35); opacity: 0; pointer-events: none; animation: vgs-ripple 3.2s var(--ease-out) infinite; }
+.v-mic-wrap::after { animation-delay: 1.6s; }
+body.is-recording .v-mic-wrap::before, body.is-recording .v-mic-wrap::after, body.is-listening .v-mic-wrap::before, body.is-listening .v-mic-wrap::after { border-color: rgba(179,38,30,.5); animation-duration: 1.4s; }
+body.is-recording .v-mic-wrap::after, body.is-listening .v-mic-wrap::after { animation-delay: .7s; }
+.v-wave i { will-change: transform; }
+/* Quick topics: 2 x 2 on phones, never clipped; 4 across when there is room. */
+.pulse__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; overflow: visible; }
+.pulse__chip { min-width: 0; min-height: 44px; justify-content: center; }
+.pulse__chip span { max-width: none; min-width: 0; }
+@media (min-width: 520px) { .pulse__row { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.tile { transition: transform 160ms var(--ease-out), box-shadow var(--dur) var(--ease-out); }
+.tile:hover { transform: translateY(-2px); }
+
+/* ---------- 5. Motion: view enter + staggered reveal ---------- */
+.v-screen.v-enter > * { animation: vgs-rise 420ms var(--ease-out) both; }
+.v-screen.v-enter > *:nth-child(2) { animation-delay: 40ms; }
+.v-screen.v-enter > *:nth-child(3) { animation-delay: 80ms; }
+.v-screen.v-enter > *:nth-child(4) { animation-delay: 120ms; }
+.v-screen.v-enter > *:nth-child(5) { animation-delay: 160ms; }
+.v-screen.v-enter > *:nth-child(n+6) { animation-delay: 200ms; }
+#app.is-entering .d-content > * { animation: vgs-rise 420ms var(--ease-out) both; }
+#app.is-entering .d-content > *:nth-child(2) { animation-delay: 50ms; }
+#app.is-entering .d-content > *:nth-child(3) { animation-delay: 100ms; }
+#app.is-entering .d-content > *:nth-child(4) { animation-delay: 150ms; }
+#app.is-entering .d-content > *:nth-child(n+5) { animation-delay: 200ms; }
+#app.is-entering .d-kpi, #app.is-entering .promise-list > *, #app.is-entering .d-table tbody tr { animation: vgs-rise 420ms var(--ease-out) both; }
+#app.is-entering .d-kpi:nth-child(2), #app.is-entering .promise-list > *:nth-child(2), #app.is-entering .d-table tbody tr:nth-child(2) { animation-delay: 60ms; }
+#app.is-entering .d-kpi:nth-child(3), #app.is-entering .promise-list > *:nth-child(3), #app.is-entering .d-table tbody tr:nth-child(3) { animation-delay: 120ms; }
+#app.is-entering .d-kpi:nth-child(4), #app.is-entering .promise-list > *:nth-child(n+4), #app.is-entering .d-table tbody tr:nth-child(n+4) { animation-delay: 180ms; }
+
+@keyframes vgs-rise { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: none; } }
+@keyframes vgs-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes vgs-ripple { 0% { opacity: .9; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.75); } }
+@keyframes vgs-ring { 0% { opacity: .7; transform: scale(.85); } 100% { opacity: 0; transform: scale(1.25); } }
+@keyframes vgs-glow { 0%, 100% { opacity: .85; transform: scale(1); } 50% { opacity: 1; transform: scale(1.06); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .v-mic-wrap::before, .v-mic-wrap::after, .brief-empty__orb::after, .stepper li.is-now b::after, .pstep li.is-now b::after { display: none; }
+}
+
+/* Forced colours (Windows high contrast): keep borders, drop decoration. */
+@media (forced-colors: active) {
+  .mic-zone::before, .v-mic-wrap::before, .v-mic-wrap::after { display: none; }
+  body[data-app="admin"][data-s="14"] .clip.on { border-left: 3px solid CanvasText; }
+}
+/* Print stays plain. */
+@media print {
+  body[data-app="admin"] .d-main { background: #fff; }
+  #app.is-entering .d-content > * { animation: none; }
+}
+
+/* Breadcrumb links: info-700 is 4.5:1+ on paper in light and on obsidian in dark. */
+body[data-app="admin"] .d-crumb a { color: var(--info-700); font-weight: 600; text-underline-offset: 3px; }
+/* Short తె label on phones: a size where the vowel sign stays legible. */
+body[data-app="admin"] .d-seg .seg-short { font: 700 16px/1 var(--font-te); }

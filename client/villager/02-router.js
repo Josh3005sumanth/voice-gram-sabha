@@ -9,7 +9,7 @@
     var sc = SCREENS[name];
     document.body.dataset.s = sc.n;
     document.body.dataset.screen = name;
-    $screen.className = 'v-screen' + (sc.warm ? ' v-screen--warm' : '');
+    $screen.className = 'v-screen v-enter' + (sc.warm ? ' v-screen--warm' : '');
     $screen.innerHTML = sc.render(cur.params);
     var hash = '#/' + name + (cur.params.id ? '/' + cur.params.id : '');
     if (!opts.noHash && location.hash !== hash) history[opts.replace ? 'replaceState' : 'pushState'](null, '', hash);
