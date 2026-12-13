@@ -24,40 +24,48 @@
   SCREENS.lang = {
     n: '01',
     render: function () {
-      var sel = S.pendingLang || S.lang || 'te';
-      var tiles = C.LANGS.map(function (l) {
+      var sug = suggestLang();
+      var sel = S.lang || S.pendingLang || sug;
+      var order = [sug].concat(C.LANGS.filter(function (l) { return l !== sug; }));
+      var tiles = order.map(function (l) {
         var li = C.LANG_INFO[l], on = l === sel;
-        return '<button class="lang' + (on ? ' lang--on' : '') + '" data-act="pick" data-lang="' + l + '" aria-pressed="' + on + '">' + (on ? '<span class="check">' + I('check', 18, 3) + '</span>' : '') +
+        return '<button class="lang' + (on ? ' lang--on' : '') + '" data-act="pick" data-lang="' + l + '" data-testid="lang-' + l + '" aria-pressed="' + on + '">' + (on ? '<span class="check">' + I('check', 18, 3) + '</span>' : '') +
+          (l === sug ? '<span class="soon lang__sug">' + I('map-pin', 12, 2.6) + '</span>' : '') +
           '<span class="lang__glyph" style="font-family:' + fontOf(l) + '">' + li.glyph + '</span><span class="lang__spk">' + I('volume-2', 22, 2.2) + '</span>' +
-          '<span><span class="lang__name" style="font-family:' + fontOf(l) + '">' + li.name + '</span><div class="lang__en">' + li.en + '</div></span></button>';
-      }).join('') + C.SOON_LANGS.map(function (s) {
-        var f = "font-family:'" + s.font + "'";
-        return '<button class="lang lang--soon" disabled aria-disabled="true"><span class="lang__glyph" style="' + f + '">' + s.glyph + '</span><span class="soon">Soon</span>' +
-          '<span><span class="lang__name" style="' + f + ';font-size:24px">' + s.name + '</span><div class="lang__en">' + s.en + '</div></span></button>';
+          '<span><span class="lang__name" style="font-family:' + fontOf(l) + '">' + li.name + '</span><div class="lang__en">' + li.en + (l === sug ? ' · ' + esc(C.t('suggested', 'en')) : '') + '</div></span></button>';
       }).join('');
-      return appbar() + trail(0) + title('lang', { style: 'margin:22px 0 22px' }) + '<div class="lang-grid">' + tiles + '</div><div style="flex:1"></div>' + okFooter() + homeInd();
+      return appbar() + trail(1) + title('lang_q', { style: 'margin:18px 0 10px' }) + talkOrb() + '<div class="lang-grid" style="margin-top:14px">' + tiles + '</div><div style="flex:1"></div>' + homeInd();
     },
-    enter: function () { S.pendingLang = S.lang || S.pendingLang || guessLang(); },
-    prompt: function () { return ['VP-02', G('lang_tap')]; },
+    enter: function () { S.pendingLang = S.lang || suggestLang(); },
+    prompt: function () {
+      var sug = suggestLang();
+      return [{ text: C.guide('lang_ask', sug), lang: sug }].concat(C.LANGS.filter(function (l) { return l !== sug; }).map(function (l) { return { text: C.t('lang_q', l), lang: l }; }));
+    },
+    afterPrompt: function () { SCREENS.lang.listen(false); },
+    listen: function (force) {
+      converse(['te', 'hi', 'en'], function (intent) { if (intent) { chooseLang(intent); return true; } return false; }, { force: force, lang: S.pendingLang || suggestLang() });
+    },
     act: {
-      pick: function (el) {
-        var l = el.getAttribute('data-lang');
-        S.pendingLang = l;
-        document.documentElement.lang = l;
-        A.setLang(l).then(function () { rerender(); speak(['VP-01', 'VP-02']); });
-      },
-      ok: function () {
-        S.lang = S.pendingLang || 'te';
-        save();
-        A.setLang(S.lang);
-        if (S.authed) {
-          api('/api/me', { body: { lang: S.lang, ward: S.ward } }).catch(function () { /* keep going */ });
-          return show(S.ward ? 'home' : 'ward');
-        }
-        show('consent');
-      },
+      pick: function (el) { chooseLang(el.getAttribute('data-lang')); },
+      ok: function () { chooseLang(S.pendingLang || suggestLang()); },
     },
   };
+  // Choosing a language switches every label and the voice at once, then moves on (Step 2 -> Step 3).
+  function chooseLang(l) {
+    if (C.LANGS.indexOf(l) < 0) return;
+    stopListening(); A.stop();
+    S.lang = l; S.pendingLang = l;
+    document.documentElement.lang = l;
+    save();
+    track('lang_pick', { lang: l });
+    A.setLang(l).then(function () {
+      if (S.authed) {
+        api('/api/me', { body: { lang: l } }).catch(function () { /* keep going */ });
+        return show(!S.ward ? 'ward' : S.detailsOk ? 'home' : 'details');
+      }
+      show('voter');
+    });
+  }
   function guessLang() { return 'te'; }
 
   SCREENS.consent = {
@@ -76,6 +84,7 @@
     },
     prompt: function (p) { return [p.step === 'share' ? 'VP-03a' : 'VP-03']; },
     afterPrompt: function () { consentListen(false); },
+    listen: function () { consentListen(true); },
     act: {
       yes: function (el, e, method) {
         if (cur.params.step === 'share') { S.shareVoice = true; S.consentMethod2 = method || 'tap'; save(); return afterConsent(); }
@@ -204,7 +213,7 @@
           S.otpErr = '';
           if (r.villager.ward) S.ward = r.villager.ward;
           save();
-          if (S.ward) return postConsents().then(function () { show('home'); });
+          if (S.ward) return postConsents().then(function () { show(S.detailsOk ? 'home' : 'details'); });
           show('ward');
         }).catch(function (e) {
           if (el) el.disabled = false;
@@ -244,7 +253,7 @@
       ok: function (el) {
         if (!S.ward) return;
         el.disabled = true;
-        finishProfile().then(function () { show('home'); }).catch(function (e) { el.disabled = false; failed(e); });
+        finishProfile().then(function () { show(S.detailsOk ? 'home' : 'details'); }).catch(function (e) { el.disabled = false; failed(e); });
       },
     },
   };

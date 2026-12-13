@@ -223,7 +223,14 @@ function createService(store) {
     return ensureVillager(body);
   }
 
-  function setProfile(v, { ward, lang }) {
+  function setProfile(v, { ward, lang, name, area, contactPhone } = {}) {
+    // v2.23 voice details step: the villager may correct the name read from the card and say where they live.
+    if (typeof name === 'string' && name.trim()) v.name = name.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (typeof area === 'string' && area.trim()) v.area = area.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (typeof contactPhone === 'string') {
+      const d = contactPhone.replace(/\D/g, '').slice(-10);
+      if (d.length === 10) v.contactPhoneMasked = 'XXXXXX' + d.slice(-4);
+    }
     if (ward != null && ward !== '') {
       const w = Number(ward);
       if (!D().gp.wards.some((x) => x.n === w)) throw err(400, 'BAD_WARD', 'VP-04b');
@@ -270,7 +277,7 @@ function createService(store) {
     return { ok: true };
   }
   const publicVillager = (v) => ({
-    id: v.id, lang: v.lang, ward: v.ward, phone: v.phoneMasked, name: v.name || null,
+    id: v.id, lang: v.lang, ward: v.ward, phone: v.phoneMasked || v.contactPhoneMasked || null, name: v.name || null, area: v.area || null,
     prefs: v.prefs || null,
     verification: v.verification || 'none', verifyReason: v.verifyReason || null,
     consent: hasConsent(v, 'intake'), shareVoice: hasConsent(v, 'voice_share'),

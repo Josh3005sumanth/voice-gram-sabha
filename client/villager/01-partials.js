@@ -23,8 +23,8 @@
   // Native bottom navigation (Material 3 navigation bar / iOS tab bar) on the three main screens.
   var TABS = [
     ['home', 'house', { te: 'హోమ్', hi: 'होम', en: 'Home' }],
-    ['needs', 'users-round', { te: 'అవసరాలు', hi: 'ज़रूरतें', en: 'Needs' }],
-    ['my', 'ticket', { te: 'విన్నపాలు', hi: 'अर्ज़ियाँ', en: 'Requests' }],
+    ['needs', 'users-round', { te: 'సమస్యలు', hi: 'समस्याएँ', en: 'Problems' }],
+    ['my', 'bell', { te: 'అప్‌డేట్స్', hi: 'अपडेट', en: 'My Updates' }],
   ];
   function tabbar(active) {
     var toVote = (typeof needs !== 'undefined' && needs ? needs.filter(function (x) { return !x.myVote; }).length : 0);
@@ -48,7 +48,7 @@
     return '<button class="v-iconbtn v-replay' + (A.state().speaking ? ' v-replay--speaking' : '') + '" data-act="replay" aria-label="Hear again">' + SPEAKER + '</button><div class="v-speakbar" aria-hidden="true"><i></i></div>';
   }
   function trail(step) {
-    var icons = ['globe', 'hand', 'map-pin', 'mic'];
+    var icons = ['map-pin', 'languages', 'shield-check', 'user'];
     return '<div class="v-trail" aria-label="Step ' + (step + 1) + ' of 4">' + icons.map(function (ic, i) {
       var cls = i < step ? ' v-trail__step--done' : i === step ? ' v-trail__step--now' : '';
       var s = '<span class="v-trail__step' + cls + '">' + (i < step ? I('check', 18, 3) : I(ic, 20, 2.2)) + '</span>';

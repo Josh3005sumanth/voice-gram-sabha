@@ -200,6 +200,47 @@
     }).catch(function () { return null; });
   }
 
+  // v2.23 conversational turn: resolve the full spoken text (Web Speech, else server STT), or null.
+  function listenText(opts) {
+    opts = opts || {};
+    var ms = opts.ms || 6000;
+    if (SR && !opts.serverStt) {
+      return new Promise(function (resolve) {
+        var r, settled = false, best = '';
+        function done(v) { if (settled) return; settled = true; try { r.stop(); } catch (e) { /* ignore */ } resolve(v || null); }
+        try {
+          r = new SR(); r.lang = opts.lang || 'te-IN'; r.interimResults = true; r.maxAlternatives = 3; r.continuous = false;
+          r.onresult = function (e) {
+            var alts = [], fin = false;
+            for (var i = 0; i < e.results.length; i++) {
+              for (var k = 0; k < e.results[i].length; k++) alts.push(e.results[i][k].transcript);
+              if (e.results[i].isFinal) fin = true;
+            }
+            best = alts.join(' | ');
+            if (opts.accept && opts.accept(best)) return done(best);
+            if (fin) done(best);
+          };
+          r.onerror = function () { done(best); };
+          r.onend = function () { done(best); };
+          r.start();
+          setTimeout(function () { done(best); }, ms);
+          if (opts.onStart) opts.onStart();
+        } catch (e) { done(null); }
+      });
+    }
+    if (!opts.serverStt) return Promise.resolve(null);
+    return start({ maxMs: ms, silenceMs: 1300, noSpeechMs: 4000 }).then(function (s) {
+      if (opts.onStart) opts.onStart();
+      return s.done;
+    }).then(function (res) {
+      if (!res.heardSpeech) return null;
+      return blobToDataUrl(res.blob).then(function (d) {
+        return fetch('/api/stt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audio: d, lang: opts.code || 'te' }) })
+          .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return (j && j.transcript) || null; });
+      });
+    }).catch(function () { return null; });
+  }
+
   function blobToDataUrl(blob) {
     return new Promise(function (resolve, reject) {
       var fr = new FileReader();
@@ -209,5 +250,5 @@
     });
   }
 
-  root.VGSRecorder = { start: start, support: support, permission: permission, listenAnswer: listenAnswer, blobToDataUrl: blobToDataUrl, release: release, hasWebSpeech: Boolean(SR), isAndroid: isAndroid };
+  root.VGSRecorder = { start: start, support: support, permission: permission, listenAnswer: listenAnswer, listenText: listenText, blobToDataUrl: blobToDataUrl, release: release, hasWebSpeech: Boolean(SR), isAndroid: isAndroid };
 })(typeof self !== 'undefined' ? self : this);

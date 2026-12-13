@@ -41,7 +41,7 @@
         '<video class="vc__video" playsinline muted autoplay aria-label="Camera"></video>' + sampleCard() +
         '<span class="vc__c vc__c--tl"></span><span class="vc__c vc__c--tr"></span><span class="vc__c vc__c--bl"></span><span class="vc__c vc__c--br"></span><span class="vc__scan"></span>' +
         '<p class="vc__pill" data-testid="voter-status" role="status" aria-live="polite" data-state="' + esc(vc.state) + '">' + SVG_CARD + '<span style="' + f + '">' + esc(t(vc.noCam ? 'voter_nocam' : 'voter_place')) + '</span></p></div></div>' +
-        '<p class="vc__hint">' + I('smartphone', 18, 2.2) + '<span style="' + f + '">' + esc(t('voter_tip')) + '</span></p></div>' +
+        '<p class="vc__hint">' + SVG_CARD + '<span style="' + f + '">' + esc(t('voter_tip')) + '</span></p>' + talkOrb() + '</div>' +
         '<div class="v-footer vc__actions">' +
         '<button class="v-btn v-btn--xl v-btn--primary vc__cta" data-act="scan" data-testid="voter-scan"><span class="v-btn__ic">' + SVG_CAMERA + '</span><span style="' + f + '">' + esc(t('voter_scan')) + '</span></button>' +
         '<div class="vc__grid">' +
@@ -60,8 +60,20 @@
       vcCamera();
       return function () { vcStop(); };
     },
-    prompt: function () { return [G('voter_intro')]; },
-    afterPrompt: function () { if (vc.noCam && !vc.busy) speakGuide(C.guide('voter_nocam', L())); },
+    prompt: function () { return [G('proof_ask')]; },
+    afterPrompt: function () {
+      if (vc.noCam && !vc.busy) return speakGuide(C.guide('voter_nocam', L()), L(), function () { SCREENS.voter.listen(false); });
+      SCREENS.voter.listen(false);
+    },
+    listen: function (force) {
+      if (vc.busy) return;
+      converse(['scan', 'yes', 'sample', 'phone'], function (intent) {
+        if (intent === 'scan' || intent === 'yes') { vcCapture(true); return true; }
+        if (intent === 'sample') { vcDemo(); return true; }
+        if (intent === 'phone') { vcStop(); show('phone'); return true; }
+        return false;
+      }, { force: force });
+    },
     act: {
       scan: function () { vcCapture(true); },
       demo: function () { vcDemo(); },
@@ -180,10 +192,10 @@
       track('voter_card_login', { mode: body.scanMode });
       A.sfx('chime');
       postConsents().catch(function () { /* consent rows retry on the next screen */ });
-      var welcome = C.guide('voter_welcome', L(), { name: name, n: r.villager.ward });
-      if (guideOn()) A.play([{ text: welcome, lang: L() }], { key: 'home' });
-      else { var lv = document.getElementById('live'); if (lv) lv.textContent = welcome; }
-      setTimeout(function () { if (cur.name === 'voter') show('home', {}, { silent: true }); }, 1500);
+      // v2.23: verified -> Step 4, the voice details check (it speaks the card details back).
+      S.detailsOk = false; S.dName = null; save();
+      stopListening();
+      setTimeout(function () { if (cur.name === 'voter') show('details'); }, 1200);
     }).catch(function (e) {
       vc.busy = false;
       var f = $screen.querySelector('.vc__frame');

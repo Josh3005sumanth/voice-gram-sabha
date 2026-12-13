@@ -31,7 +31,7 @@
       else if (!needs.length) cards = '<div class="v-card" style="text-align:center;padding:28px"><b style="font:700 20px/1.3 ' + fontOf(L()) + '">' + esc(t('no_needs')) + '</b></div>';
       else cards = needs.map(needCard).join('');
       return back(t('village_h'), h('village_h')) + '<div class="list">' + cards + '</div>' +
-        '<div class="dock"><button class="v-mic" data-act="dock" aria-label="Vote by speaking">' + I('mic', 32, 2.4) + '</button><div><b style="font-family:' + fontOf(L()) + '">' + esc(t('dock')) + '</b><small>' + esc(h('dock')) + '</small></div></div>' + tabbar('needs') + homeInd();
+        '<div class="dock"><button class="v-mic" data-act="dock" aria-label="Vote by speaking">' + I('mic', 32, 2.4) + '</button><div><b style="font-family:' + fontOf(L()) + '">' + esc(t('dock')) + '</b><small>' + esc(h('dock')) + '</small></div><button type="button" class="v-btn v-btn--outline dock__skip" data-act="skip" data-testid="need-skip"><span style="font-family:' + fontOf(L()) + '">' + esc(t('skip')) + '</span></button></div>' + tabbar('needs') + homeInd();
     },
     enter: function () {
       active = null;
@@ -46,6 +46,7 @@
     },
     prompt: function () { return ['VP-12i']; },
     afterPrompt: function () { SCREENS.needs._introDone = true; if (needs) readNextNeed(); },
+    listen: function () { var g = findNeed(active); if (g && !g.myVote) listenVote(g, true); },
     act: {
       hear: function (el) {
         var g = findNeed(el.getAttribute('data-id'));
@@ -56,6 +57,7 @@
         speak(g.myVote ? g.needClip : g.question).then(function (f) { if (f && !g.myVote) listenVote(g, false); });
       },
       vote: function (el) { castVote(el.getAttribute('data-id'), el.getAttribute('data-v'), 'tap'); },
+      skip: function () { if (active) skipNeed(active); },
       dock: function () {
         var g = findNeed(active) || (needs || []).filter(function (x) { return !x.myVote; })[0];
         if (!g) return;
@@ -69,16 +71,23 @@
   function readNextNeed() {
     if (cur.name !== 'needs' || !guideOn()) return;
     var g = findNeed(active);
-    if (!g || g.myVote) g = (needs || []).filter(function (x) { return !x.myVote && x.canVote !== false; })[0];
+    if (!g || g.myVote || skipped[g.id]) g = (needs || []).filter(function (x) { return !x.myVote && x.canVote !== false && !skipped[x.id]; })[0];
     if (!g) { if ((needs || []).length) speakGuide(C.guide('needs_done', L())); return; }
     active = g.id;
     rerender();
     var card = $screen.querySelector('[data-gid="' + g.id + '"]');
     if (card && card.scrollIntoView) { try { card.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* ignore */ } }
-    guideItems((g.question || []).concat([G('needs_vote')]), function () { listenVote(g, false); });
+    guideItems((g.question || []).concat([G('needs_vote2')]), function () { listenVote(g, false); });
   }
   function findNeed(id) { return (needs || []).filter(function (x) { return x.id === id; })[0]; }
-  function listenVote(g, force) { listenYesNo(function () { castVote(g.id, 'yes', 'voice'); }, function () { castVote(g.id, 'no', 'voice'); }, { force: force }); }
+  function listenVote(g, force) { listenYesNo(function () { castVote(g.id, 'yes', 'voice'); }, function () { castVote(g.id, 'no', 'voice'); }, { force: force, keys: ['yes', 'no', 'skip'], on: { skip: function () { skipNeed(g.id); } } }); }
+  var skipped = {};
+  function skipNeed(id) {
+    skipped[id] = true; stopListening(); A.stop();
+    var nxt = (needs || []).filter(function (x) { return !x.myVote && !skipped[x.id] && x.canVote !== false; })[0];
+    active = nxt ? nxt.id : null;
+    if (cur.name === 'needs') { rerender(); readNextNeed(); }
+  }
   function castVote(id, value, method) {
     if (!S.villager || S.villager.verification !== 'verified') return show('verify');
     stopListening();
@@ -97,6 +106,7 @@
   function pillTone(st) { return { 'ST-06': 'ok', 'ST-03': 'ok', 'ST-05': 'info', 'ST-02': 'info', 'ST-04': 'info', 'ST-07': 'warn', 'ST-08': 'no' }[st] || 'brand'; }
   function mySummary() {
     if (!myReqs || !myReqs.length) return [G('my_empty')];
+    return [{ text: ticketUpdateLine(myReqs[0]), lang: L() }];
     var st = statusOf(myReqs[0]).st;
     var said = (C.STATUS[st] && (C.STATUS[st][L()] || C.STATUS[st].en)) || '';
     return [G('my_summary', { n: myReqs.length, status: said })];
@@ -106,7 +116,7 @@
   SCREENS.my = {
     n: '09',
     render: function () {
-      var head = back(t('my_reqs_h'), h('my_reqs_h'));
+      var head = back(t('view_updates'), 'My updates');
       if (!myReqs) return head + '<div class="list"><div class="v-card need skel"></div></div>' + homeInd();
       if (!myReqs.length) {
         return head + '<div class="v-card empty">' + ico('brand', 'ticket', 34, 2) + '<h2 style="font-family:' + fontOf(L()) + '">' + esc(t('no_reqs')) + '</h2><p>' + esc(h('no_reqs')) + '</p></div><div style="flex:1"></div>' +
@@ -126,7 +136,8 @@
           '<span class="myreq__meta">' + I('ticket', 14, 2.4) + esc(r.joined ? t('joined') : t('no_n', { n: r.number })) + '</span></span>' +
           (u && u.new ? '<span class="upd__new">' + esc(t('new')) + '</span>' : '<span class="chev">' + I('chevron-right', 22, 2.4) + '</span>') + '</button>' +
           '<div class="myreq__foot"><span class="st-pill st-pill--' + pillTone(st.st) + '" data-testid="status-pill" data-st="' + esc(st.st || '') + '">' + I(info.icon, 16, 2.6) + '<span style="font-family:' + fontOf(L()) + '">' + esc(info.label[L()] || info.label.en) + '</span></span>' +
-          dots + '<button type="button" class="v-play myreq__play" data-act="hear" data-id="' + r.id + '" aria-label="Hear status">' + I('volume-2', 20, 2.4) + '</button></div></article>';
+          dots + '<span class="myreq__votes" style="font-family:' + fontOf(L()) + '">' + I('users-round', 14, 2.4) + esc(t('n_voted', { n: r.people || 0 })) + '</span>' +
+          '<button type="button" class="myreq__hear" data-act="hear" data-id="' + r.id + '" data-testid="hear-update" aria-label="Hear update">' + I('volume-2', 20, 2.4) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('hear_update')) + '</span></button></div></article>';
       }).join('');
       return head + '<div class="list list--my">' + cards + '</div><div style="flex:1"></div>' + dataLink() + '<div class="v-tabpad"></div>' + tabbar('my') + homeInd();
     },
@@ -143,7 +154,7 @@
         var st = statusOf(r), said = (C.STATUS[st.st] && (C.STATUS[st.st][L()] || C.STATUS[st.st].en)) || '';
         var title = (r.groupTitle && r.groupTitle[L()]) || (r.title && (r.title[L()] || r.title.en)) || '';
         var u = r.updates && r.updates[0];
-        speak([{ text: title + '. ' + said, lang: L() }].concat(u ? updateItems(u) : []));
+        speak([{ text: ticketUpdateLine(r), lang: L() }].concat(u && u.note ? updateItems(u) : []));
       },
     },
   };
@@ -206,7 +217,7 @@
       }).join('');
       return head + '<div class="v-card head">' + ico(r.tone, r.icon, 34, 2) + '<div style="flex:1"><b style="font-family:' + fontOf(L()) + '">' + esc((r.groupTitle && r.groupTitle[L()]) || r.title[L()]) + '</b>' +
         '<div class="chips"><span class="v-chip v-chip--sm" style="background:var(--terracotta-100);color:var(--terracotta-800)">' + I('ticket', 15, 2.4) + esc(r.joined ? t('joined') : t('no_n', { n: r.number })) + '</span>' + wardChip(r.ward, true) + '</div></div></div>' +
-        upd + '<div class="tlwrap"><ol class="v-tl">' + tl + '</ol></div><div style="flex:1"></div>' + footer1('all', I('list-music', 24, 2.4), t('hear_all')) + homeInd();
+        '<button type="button" class="hear-upd" data-act="tupd" data-testid="hear-update-detail">' + I('volume-2', 22, 2.4) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('hear_update')) + '</span></button>' + upd + '<div class="tlwrap"><ol class="v-tl">' + tl + '</ol></div><div style="flex:1"></div>' + footer1('all', I('list-music', 24, 2.4), t('hear_all')) + homeInd();
     },
     enter: function () {
       var go = function () {
@@ -237,6 +248,7 @@
     },
     act: {
       upd: function () { var r = curReq(); if (r && r.updates[0]) playUpdate(r.updates[0]); },
+      tupd: function () { hearTicket(curReq()); },
       step: function (el) {
         var r = curReq();
         var s = r.timeline[Number(el.getAttribute('data-i'))];

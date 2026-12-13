@@ -195,7 +195,8 @@
     }).catch(function () { S.authed = false; });
     Promise.all([metaP, A.setLang(lang), meP]).then(function () {
       clearTimeout(slow);
-      show('start', {}, { noHash: true });
+      // v2.23: first open asks for location (the tap also unlocks audio); returning villagers tap once to start.
+      show(S.area ? 'start' : 'location', {}, { noHash: true });
       if (A.warm) A.warm();
     });
     if ('serviceWorker' in navigator && window.isSecureContext) {
@@ -203,6 +204,6 @@
     }
   }
   // Test hooks for the end-to-end suite (read-only views of state).
-  window.__vgs = { state: function () { return S; }, audio: A, screen: function () { return cur.name; }, flush: flushOutbox, draft: function () { return draft; }, go: show, showDraft: function (d) { draft = d; show('confirm', {}, { noHash: true }); } };
+  window.__vgs = { state: function () { return S; }, audio: A, screen: function () { return cur.name; }, flush: flushOutbox, draft: function () { return draft; }, go: show, showDraft: function (d) { draft = d; show('confirm', {}, { noHash: true }); }, showSent: function (d) { draft = d; myReqs = null; show('sent', {}, { noHash: true }); }, talk: function (st, heard) { talkState(st, heard); } };
   boot();
 })();
