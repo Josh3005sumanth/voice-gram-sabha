@@ -34,7 +34,9 @@
           var cur = p.theme || 'system';
           return '<label><input type="radio" name="theme" value="' + o[0] + '"' + (cur === o[0] ? ' checked' : '') + '>' + lw(o[1]) + '</label>';
         }).join('') + '</div>' +
-        '<label class="set-field">' + lw('s_text') + '<select name="textSize">' + [['sm', 's_sm'], ['md', 's_md'], ['lg', 's_lg']].map(function (o) { return '<option value="' + o[0] + '"' + ((p.textSize || 'md') === o[0] ? ' selected' : '') + '>' + esc(t(o[1])) + '</option>'; }).join('') + '</select></label>' +
+        '<span class="set-label">' + lw('s_text') + '</span><div class="theme-seg text-seg" role="radiogroup" aria-label="Text size">' + [['sm', 's_sm'], ['md', 's_md'], ['lg', 's_lg']].map(function (o) {
+          return '<label><input type="radio" name="textSize" value="' + o[0] + '"' + ((p.textSize || 'md') === o[0] ? ' checked' : '') + '>' + lw(o[1]) + '</label>';
+        }).join('') + '</div>' +
         '<label class="set-field">' + lw('s_speed') + '<input name="speed" type="range" min="0.8" max="1.4" step="0.1" value="' + speed + '"></label>' +
         '<label class="set-check"><input name="replayIntro" type="checkbox"' + (p.replayIntro !== false ? ' checked' : '') + '>' + lw('s_replay') + '</label>' +
         '<label class="set-check"><input name="notifySpoken" type="checkbox"' + (p.notifySpoken !== false ? ' checked' : '') + '>' + lw('s_spoken') + '</label></section>' +
@@ -59,7 +61,7 @@
       'save-prefs': function () {
         var f = document.getElementById('v-settings');
         var body = {
-          lang: f.lang.value, textSize: f.textSize.value, speed: Number(f.speed.value),
+          lang: f.lang.value, textSize: (f.querySelector('[name=textSize]:checked') || {}).value || 'md', speed: Number(f.speed.value),
           replayIntro: f.replayIntro.checked, notifySpoken: f.notifySpoken.checked,
           theme: (f.querySelector('[name=theme]:checked') || {}).value || 'system',
         };

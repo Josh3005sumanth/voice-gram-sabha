@@ -31,25 +31,27 @@
     n: 'VC',
     render: function () {
       var lang = L();
-      var hint = '<div class="vc__hint">' +
-        '<svg class="vc__hint-art" width="64" height="48" viewBox="0 0 64 48" aria-hidden="true"><rect x="6" y="30" width="52" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="18" cy="37" r="3" fill="currentColor"/><path d="M26 35h20M26 40h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>' +
-        '<rect x="20" y="2" width="24" height="20" rx="4" fill="none" stroke="var(--terracotta-600)" stroke-width="2.6"/><path d="M32 23v4" stroke="var(--terracotta-600)" stroke-width="2.2" stroke-dasharray="2 2"/></svg>' +
-        '<span style="font-family:' + fontOf(lang) + '">' + esc(t('voter_tip')) + '</span></div>';
+      var f = 'font-family:' + fontOf(lang);
+      var tileBtn = function (act, icon, label, testid) {
+        return '<button type="button" class="vc__tile" data-act="' + act + '" data-testid="' + testid + '"><span class="vc__tile-ic">' + icon + '</span><span style="' + f + '">' + esc(label) + '</span></button>';
+      };
       return back(t('voter_title'), h('voter_title')) + trail(2) +
         '<div class="vc" data-testid="voter-card">' +
-        '<div class="vc__frame" data-state="' + esc(vc.state) + '">' +
+        '<div class="vc__stage"><div class="vc__frame" data-state="' + esc(vc.state) + '">' +
         '<video class="vc__video" playsinline muted autoplay aria-label="Camera"></video>' + sampleCard() +
-        '<span class="vc__c vc__c--tl"></span><span class="vc__c vc__c--tr"></span><span class="vc__c vc__c--bl"></span><span class="vc__c vc__c--br"></span><span class="vc__scan"></span></div>' +
-        '<p class="vc__pill" data-testid="voter-status" role="status" aria-live="polite" data-state="' + esc(vc.state) + '">' + SVG_CARD + '<span style="font-family:' + fontOf(lang) + '">' + esc(t(vc.noCam ? 'voter_nocam' : 'voter_place')) + '</span></p>' +
-        hint + '</div>' +
+        '<span class="vc__c vc__c--tl"></span><span class="vc__c vc__c--tr"></span><span class="vc__c vc__c--bl"></span><span class="vc__c vc__c--br"></span><span class="vc__scan"></span>' +
+        '<p class="vc__pill" data-testid="voter-status" role="status" aria-live="polite" data-state="' + esc(vc.state) + '">' + SVG_CARD + '<span style="' + f + '">' + esc(t(vc.noCam ? 'voter_nocam' : 'voter_place')) + '</span></p></div></div>' +
+        '<p class="vc__hint">' + I('smartphone', 18, 2.2) + '<span style="' + f + '">' + esc(t('voter_tip')) + '</span></p></div>' +
         '<div class="v-footer vc__actions">' +
-        '<button class="v-btn v-btn--xl v-btn--primary" data-act="scan" data-testid="voter-scan"><span class="v-btn__ic">' + SVG_CAMERA + '</span><span style="font-family:' + fontOf(lang) + '">' + esc(t('voter_scan')) + '</span></button>' +
-        btn('demo', 'v-btn--outline vc__demo', SVG_CARD, t('voter_demo'), ' data-testid="voter-demo" type="button"') +
-        '<label class="vc__photo v-btn v-btn--outline"><input type="file" accept="image/*" capture="environment" data-testid="voter-photo" hidden><span class="v-btn__ic">' + SVG_CAMERA + '</span><span style="font-family:' + fontOf(lang) + '">' + esc(t('voter_photo')) + '</span></label>' +
-        '<details class="vc__manual"><summary style="font-family:' + fontOf(lang) + '">' + I('keyboard', 18, 2.2) + ' ' + esc(t('voter_type')) + '</summary>' +
-        '<div class="vc__manual-row"><input class="auth num" id="vc-epic" data-testid="voter-epic" autocapitalize="characters" maxlength="12" placeholder="ABC1234567" aria-label="Voter ID number">' +
-        '<button class="v-btn v-btn--ok" type="button" data-act="epic" data-testid="voter-epic-ok">' + I('check', 22, 3) + '</button></div></details>' +
-        '<button class="vc__link" type="button" data-act="usephone" data-testid="voter-use-phone">' + I('phone', 16, 2.4) + '<span style="font-family:' + fontOf(lang) + '">' + esc(t('voter_phone')) + '</span></button>' +
+        '<button class="v-btn v-btn--xl v-btn--primary vc__cta" data-act="scan" data-testid="voter-scan"><span class="v-btn__ic">' + SVG_CAMERA + '</span><span style="' + f + '">' + esc(t('voter_scan')) + '</span></button>' +
+        '<div class="vc__grid">' +
+        tileBtn('demo', SVG_CARD, t('voter_demo'), 'voter-demo') +
+        '<label class="vc__tile vc__photo"><input type="file" accept="image/*" capture="environment" data-testid="voter-photo" hidden><span class="vc__tile-ic">' + SVG_CAMERA + '</span><span style="' + f + '">' + esc(t('voter_photo')) + '</span></label>' +
+        tileBtn('typeid', I('keyboard', 22, 2.2), t('voter_type'), 'voter-type') +
+        tileBtn('usephone', I('phone', 22, 2.2), t('voter_phone'), 'voter-use-phone') +
+        '</div>' +
+        '<div class="vc__manual" hidden><div class="vc__manual-row"><input class="auth num" id="vc-epic" data-testid="voter-epic" autocapitalize="characters" maxlength="12" placeholder="ABC1234567" aria-label="Voter ID number">' +
+        '<button class="v-btn v-btn--ok" type="button" data-act="epic" data-testid="voter-epic-ok" aria-label="OK">' + I('check', 22, 3) + '</button></div></div>' +
         '</div>' + homeInd();
     },
     enter: function () {
@@ -64,6 +66,14 @@
       scan: function () { vcCapture(true); },
       demo: function () { vcDemo(); },
       usephone: function () { vcStop(); show('phone'); },
+      typeid: function (el) {
+        var m = $screen.querySelector('.vc__manual');
+        if (!m) return;
+        m.hidden = !m.hidden;
+        el.setAttribute('aria-expanded', String(!m.hidden));
+        el.classList.toggle('vc__tile--on', !m.hidden);
+        if (!m.hidden) { var inp = document.getElementById('vc-epic'); if (inp) inp.focus(); }
+      },
       epic: function () {
         var v = epicFrom((document.getElementById('vc-epic') || {}).value) || String((document.getElementById('vc-epic') || {}).value || '').trim();
         if (!v) return;

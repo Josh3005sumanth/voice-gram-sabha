@@ -31,7 +31,7 @@
       else if (!needs.length) cards = '<div class="v-card" style="text-align:center;padding:28px"><b style="font:700 20px/1.3 ' + fontOf(L()) + '">' + esc(t('no_needs')) + '</b></div>';
       else cards = needs.map(needCard).join('');
       return back(t('village_h'), h('village_h')) + '<div class="list">' + cards + '</div>' +
-        '<div class="dock"><button class="v-mic" data-act="dock" aria-label="Vote by speaking">' + I('mic', 32, 2.4) + '</button><div><b style="font-family:' + fontOf(L()) + '">' + esc(t('dock')) + '</b><small>' + esc(h('dock')) + '</small></div></div>' + homeInd();
+        '<div class="dock"><button class="v-mic" data-act="dock" aria-label="Vote by speaking">' + I('mic', 32, 2.4) + '</button><div><b style="font-family:' + fontOf(L()) + '">' + esc(t('dock')) + '</b><small>' + esc(h('dock')) + '</small></div></div>' + tabbar('needs') + homeInd();
     },
     enter: function () {
       active = null;
@@ -110,25 +110,42 @@
       if (!myReqs) return head + '<div class="list"><div class="v-card need skel"></div></div>' + homeInd();
       if (!myReqs.length) {
         return head + '<div class="v-card empty">' + ico('brand', 'ticket', 34, 2) + '<h2 style="font-family:' + fontOf(L()) + '">' + esc(t('no_reqs')) + '</h2><p>' + esc(h('no_reqs')) + '</p></div><div style="flex:1"></div>' +
-          footer1('mic', I('mic', 24, 2.4), t('home')) + dataLink() + homeInd();
+          footer1('mic', I('mic', 24, 2.4), t('home')) + dataLink() + '<div class="v-tabpad"></div>' + tabbar('my') + homeInd();
       }
       var cards = myReqs.map(function (r) {
         var u = r.updates[0];
         var st = statusOf(r);
         var info = C.STATUS[st.st] || { label: { en: '' }, icon: 'inbox' };
-        return '<button class="v-card need myreq" data-act="open" data-id="' + r.id + '" data-testid="my-request" data-number="' + esc(r.number || '') + '"><div class="need__top">' + ico(r.tone, r.icon, 32, 2) + '<div class="need__t"><b style="font-family:' + fontOf(L()) + '">' + esc((r.groupTitle && r.groupTitle[L()]) || (r.title && (r.title[L()] || r.title.en)) || '') + '</b>' +
-          '<div class="need__meta"><span>' + I('ticket', 15, 2.4) + esc(r.joined ? t('joined') : t('no_n', { n: r.number })) + '</span></div>' +
-          '<span class="st-pill st-pill--' + pillTone(st.st) + '" data-testid="status-pill" data-st="' + esc(st.st || '') + '">' + I(info.icon, 16, 2.6) + '<span style="font-family:' + fontOf(L()) + '">' + esc(info.label[L()] || info.label.en) + '</span></span></div>' +
-          (u && u.new ? '<span class="upd__new">' + esc(t('new')) + '</span>' : '<span class="chev">' + I('chevron-right', 24, 2.4) + '</span>') + '</div></button>';
+        var steps = r.timeline || [];
+        var nowAt = steps.indexOf(st);
+        var dots = '<ol class="myreq__steps" aria-label="Step ' + (nowAt + 1) + ' of ' + steps.length + '">' + steps.map(function (x) {
+          return '<li class="myreq__dot myreq__dot--' + esc(x.state) + '"></li>';
+        }).join('') + '</ol>';
+        return '<article class="myreq-card"><button class="myreq__main" data-act="open" data-id="' + r.id + '" data-testid="my-request" data-number="' + esc(r.number || '') + '">' + ico(r.tone, r.icon, 26, 2) +
+          '<span class="myreq__t"><b style="font-family:' + fontOf(L()) + '">' + esc((r.groupTitle && r.groupTitle[L()]) || (r.title && (r.title[L()] || r.title.en)) || '') + '</b>' +
+          '<span class="myreq__meta">' + I('ticket', 14, 2.4) + esc(r.joined ? t('joined') : t('no_n', { n: r.number })) + '</span></span>' +
+          (u && u.new ? '<span class="upd__new">' + esc(t('new')) + '</span>' : '<span class="chev">' + I('chevron-right', 22, 2.4) + '</span>') + '</button>' +
+          '<div class="myreq__foot"><span class="st-pill st-pill--' + pillTone(st.st) + '" data-testid="status-pill" data-st="' + esc(st.st || '') + '">' + I(info.icon, 16, 2.6) + '<span style="font-family:' + fontOf(L()) + '">' + esc(info.label[L()] || info.label.en) + '</span></span>' +
+          dots + '<button type="button" class="v-play myreq__play" data-act="hear" data-id="' + r.id + '" aria-label="Hear status">' + I('volume-2', 20, 2.4) + '</button></div></article>';
       }).join('');
-      return head + '<div class="list">' + cards + '</div><div style="flex:1"></div>' + dataLink() + homeInd();
+      return head + '<div class="list list--my">' + cards + '</div><div style="flex:1"></div>' + dataLink() + '<div class="v-tabpad"></div>' + tabbar('my') + homeInd();
     },
     enter: function () {
       var had = Boolean(myReqs);
       refreshMine().then(function () { if (cur.name !== 'my') return; rerender(); if (!had && guideOn()) speak(mySummary()); });
     },
     prompt: function () { return myReqs ? mySummary() : null; },
-    act: { open: function (el) { show('req', { id: el.getAttribute('data-id') }); }, mic: function () { show('home'); }, data: function () { show('data'); } },
+    act: {
+      open: function (el) { show('req', { id: el.getAttribute('data-id') }); }, mic: function () { show('home'); }, data: function () { show('data'); },
+      hear: function (el) {
+        var r = (myReqs || []).filter(function (x) { return String(x.id) === el.getAttribute('data-id'); })[0];
+        if (!r) return;
+        var st = statusOf(r), said = (C.STATUS[st.st] && (C.STATUS[st.st][L()] || C.STATUS[st.st].en)) || '';
+        var title = (r.groupTitle && r.groupTitle[L()]) || (r.title && (r.title[L()] || r.title.en)) || '';
+        var u = r.updates && r.updates[0];
+        speak([{ text: title + '. ' + said, lang: L() }].concat(u ? updateItems(u) : []));
+      },
+    },
   };
 
   SCREENS.inbox = {

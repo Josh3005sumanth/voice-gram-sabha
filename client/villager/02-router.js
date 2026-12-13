@@ -9,6 +9,7 @@
     var sc = SCREENS[name];
     document.body.dataset.s = sc.n;
     document.body.dataset.screen = name;
+    document.body.classList.toggle('has-tabbar', ['home', 'needs', 'my'].indexOf(name) >= 0);
     $screen.className = 'v-screen v-enter' + (sc.warm ? ' v-screen--warm' : '');
     $screen.innerHTML = sc.render(cur.params);
     var hash = '#/' + name + (cur.params.id ? '/' + cur.params.id : '');
@@ -47,6 +48,8 @@
   /* ---------------- global actions ---------------- */
   var ACT = {
     replay: function () { if (A.state().speaking) A.stop(); else A.replay(); },
+    tab: function (el) { var tb = el.getAttribute('data-tab'); if (tb && tb !== cur.name) show(tb); },
+    cyclelang: function () { switchLang(C.LANGS[(C.LANGS.indexOf(L()) + 1) % C.LANGS.length]); },
     guide: function () {
       S.guideOff = !S.guideOff;
       save();

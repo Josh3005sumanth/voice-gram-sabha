@@ -22,7 +22,7 @@
       }).join('');
       return appbar() +
         '<div class="home-stack">' +
-        '<div class="hello">' + I('sun', 20, 2.2) + '<span style="font-family:' + fontOf(lang) + '">' + esc(t('hello') + ((S.villager && S.villager.name) ? ', ' + S.villager.name : '')) + '</span></div>' +
+        '<div class="home-hello"><div class="hello">' + I('sun', 20, 2.2) + '<span style="font-family:' + fontOf(lang) + '">' + esc(t('hello') + ((S.villager && S.villager.name) ? ', ' + S.villager.name : '')) + '</span></div>' + langChips() + '</div>' +
         '<button class="trust-pill" data-act="verify" data-testid="verify-state" data-state="' + esc(ver) + '">' + I(ver === 'verified' ? 'shield-check' : 'shield', 16, 2.2) + '<span style="font-family:' + fontOf(lang) + '">' + esc(chip) + '</span></button>' +
         (unheard ? '<button class="trust-pill" data-act="inbox" data-testid="inbox-badge">' + I('bell', 16, 2.2) + '<span style="font-family:' + fontOf(lang) + '">' + esc(t('inbox')) + ' · ' + unheard + '</span></button>' : '') +
         title('home', { size: 28 }) +
@@ -39,7 +39,7 @@
         '<button class="tile" data-act="needs">' + ico('sanit', 'users-round', 26, 2.2) + (toVote ? '<span class="badge badge--vote"><i>' + toVote + '</i>' + esc(t('vote')) + '</span>' : '') +
         '<b style="font-family:' + fontOf(lang) + '">' + esc(t('village')) + '</b><small>' + (showEn() ? 'Village needs' : '') + (needs && needs.length ? (showEn() ? ' · ' : '') + needs.length : '') + '</small>' +
         (topNeed ? '<em class="preview">' + esc(topNeed) + '</em>' : '') + '</button></div>' +
-        '<div style="height:16px"></div>' + homeInd();
+        '<div class="v-tabpad"></div>' + tabbar('home') + homeInd();
     },
     enter: function () {
       refreshMine().then(function () { if (cur.name === 'home') rerender(); });

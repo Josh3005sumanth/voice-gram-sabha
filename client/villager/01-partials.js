@@ -3,15 +3,37 @@
   var SPEAKER = I('volume-2', 28, 2.2);
   function appbar() {
     var gp = S.meta && S.meta.gp ? S.meta.gp : { name: { en: 'Kondapur' } };
-    return '<header class="v-appbar"><div class="v-appbar__brand"><img src="/img/icon.svg" alt="" width="44" height="44">' +
+    return '<header class="v-appbar v-appbar--main"><div class="v-appbar__brand"><img src="/img/icon.svg" alt="" width="32" height="32">' +
       '<div class="v-appbar__gp"><b style="font-family:' + fontOf(L()) + '">' + esc(t('gp')) + '</b><span>' + esc(gp.name.en) + ' Gram Panchayat</span></div></div>' +
-      '<button class="v-iconbtn" data-act="settings" aria-label="Settings">' + I('settings', 26, 2.2) + '</button>' +
-      replayBtn() + '</header>' +
-      '<div class="v-guidebar">' + (cur.name === 'home' ? langChips() : '<span></span>') + guidePill() + '</div>';
+      '<div class="v-appbar__actions">' + langPill() + guidePill() + replayBtn() +
+      '<button class="v-iconbtn v-iconbtn--ghost" data-act="settings" aria-label="Settings">' + I('settings', 22, 2.2) + '</button></div></header>';
   }
   function back(title, helper) {
-    return '<header class="v-appbar"><button class="v-iconbtn v-iconbtn--back" data-act="back" aria-label="Back">' + I('arrow-left', 30, 2.4) + '</button>' +
-      '<div class="v-appbar__gp" style="flex:1"><b style="font-size:22px;font-weight:700;font-family:' + fontOf(L()) + '">' + esc(title) + '</b>' + (helper ? '<span>' + esc(helper) + '</span>' : '') + '</div>' + guidePill() + replayBtn() + '</header>';
+    return '<header class="v-appbar v-appbar--sub"><button class="v-iconbtn v-iconbtn--back" data-act="back" aria-label="Back">' + I('arrow-left', 24, 2.4) + '</button>' +
+      '<div class="v-appbar__gp"><b style="font-family:' + fontOf(L()) + '">' + esc(title) + '</b>' + (helper ? '<span>' + esc(helper) + '</span>' : '') + '</div>' +
+      '<div class="v-appbar__actions">' + guidePill() + replayBtn() + '</div></header>';
+  }
+  // Compact language pill in the app bar: one tap moves to the next language (తె → हिं → EN).
+  var LANG_SHORT = { te: 'తె', hi: 'हिं', en: 'EN' };
+  function langPill() {
+    var l = L(), next = C.LANGS[(C.LANGS.indexOf(l) + 1) % C.LANGS.length];
+    return '<button type="button" class="v-langpill" data-act="cyclelang" data-testid="lang-pill" aria-label="Language: ' + esc(C.LANG_INFO[l].en) + '. Tap for ' + esc(C.LANG_INFO[next].en) + '">' +
+      I('languages', 16, 2.2) + '<span style="font-family:' + fontOf(l) + '">' + LANG_SHORT[l] + '</span></button>';
+  }
+  // Native bottom navigation (Material 3 navigation bar / iOS tab bar) on the three main screens.
+  var TABS = [
+    ['home', 'house', { te: 'హోమ్', hi: 'होम', en: 'Home' }],
+    ['needs', 'users-round', { te: 'అవసరాలు', hi: 'ज़रूरतें', en: 'Needs' }],
+    ['my', 'ticket', { te: 'విన్నపాలు', hi: 'अर्ज़ियाँ', en: 'Requests' }],
+  ];
+  function tabbar(active) {
+    var toVote = (typeof needs !== 'undefined' && needs ? needs.filter(function (x) { return !x.myVote; }).length : 0);
+    return '<nav class="v-tabbar" aria-label="Main" data-testid="tabbar">' + TABS.map(function (tb) {
+      var on = tb[0] === active;
+      var badge = tb[0] === 'needs' && toVote ? '<em class="v-tab__badge">' + toVote + '</em>' : '';
+      return '<button type="button" class="v-tab' + (on ? ' v-tab--on' : '') + '" data-act="tab" data-tab="' + tb[0] + '"' + (on ? ' aria-current="page"' : '') + '>' +
+        '<span class="v-tab__ind">' + I(tb[1], 22, on ? 2.5 : 2.1) + badge + '</span><span class="v-tab__l" style="font-family:' + fontOf(L()) + '">' + esc(tb[2][L()] || tb[2].en) + '</span></button>';
+    }).join('') + '</nav>';
   }
   // Always-visible "Guide ON / Replay" pill: the whole app speaks; tap to mute or unmute the guide.
   function guidePill() {

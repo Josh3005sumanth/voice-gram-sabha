@@ -78,15 +78,37 @@
   var SPEAKER = I('volume-2', 28, 2.2);
   function appbar() {
     var gp = S.meta && S.meta.gp ? S.meta.gp : { name: { en: 'Kondapur' } };
-    return '<header class="v-appbar"><div class="v-appbar__brand"><img src="/img/icon.svg" alt="" width="44" height="44">' +
+    return '<header class="v-appbar v-appbar--main"><div class="v-appbar__brand"><img src="/img/icon.svg" alt="" width="32" height="32">' +
       '<div class="v-appbar__gp"><b style="font-family:' + fontOf(L()) + '">' + esc(t('gp')) + '</b><span>' + esc(gp.name.en) + ' Gram Panchayat</span></div></div>' +
-      '<button class="v-iconbtn" data-act="settings" aria-label="Settings">' + I('settings', 26, 2.2) + '</button>' +
-      replayBtn() + '</header>' +
-      '<div class="v-guidebar">' + (cur.name === 'home' ? langChips() : '<span></span>') + guidePill() + '</div>';
+      '<div class="v-appbar__actions">' + langPill() + guidePill() + replayBtn() +
+      '<button class="v-iconbtn v-iconbtn--ghost" data-act="settings" aria-label="Settings">' + I('settings', 22, 2.2) + '</button></div></header>';
   }
   function back(title, helper) {
-    return '<header class="v-appbar"><button class="v-iconbtn v-iconbtn--back" data-act="back" aria-label="Back">' + I('arrow-left', 30, 2.4) + '</button>' +
-      '<div class="v-appbar__gp" style="flex:1"><b style="font-size:22px;font-weight:700;font-family:' + fontOf(L()) + '">' + esc(title) + '</b>' + (helper ? '<span>' + esc(helper) + '</span>' : '') + '</div>' + guidePill() + replayBtn() + '</header>';
+    return '<header class="v-appbar v-appbar--sub"><button class="v-iconbtn v-iconbtn--back" data-act="back" aria-label="Back">' + I('arrow-left', 24, 2.4) + '</button>' +
+      '<div class="v-appbar__gp"><b style="font-family:' + fontOf(L()) + '">' + esc(title) + '</b>' + (helper ? '<span>' + esc(helper) + '</span>' : '') + '</div>' +
+      '<div class="v-appbar__actions">' + guidePill() + replayBtn() + '</div></header>';
+  }
+  // Compact language pill in the app bar: one tap moves to the next language (తె → हिं → EN).
+  var LANG_SHORT = { te: 'తె', hi: 'हिं', en: 'EN' };
+  function langPill() {
+    var l = L(), next = C.LANGS[(C.LANGS.indexOf(l) + 1) % C.LANGS.length];
+    return '<button type="button" class="v-langpill" data-act="cyclelang" data-testid="lang-pill" aria-label="Language: ' + esc(C.LANG_INFO[l].en) + '. Tap for ' + esc(C.LANG_INFO[next].en) + '">' +
+      I('languages', 16, 2.2) + '<span style="font-family:' + fontOf(l) + '">' + LANG_SHORT[l] + '</span></button>';
+  }
+  // Native bottom navigation (Material 3 navigation bar / iOS tab bar) on the three main screens.
+  var TABS = [
+    ['home', 'house', { te: 'హోమ్', hi: 'होम', en: 'Home' }],
+    ['needs', 'users-round', { te: 'అవసరాలు', hi: 'ज़रूरतें', en: 'Needs' }],
+    ['my', 'ticket', { te: 'విన్నపాలు', hi: 'अर्ज़ियाँ', en: 'Requests' }],
+  ];
+  function tabbar(active) {
+    var toVote = (typeof needs !== 'undefined' && needs ? needs.filter(function (x) { return !x.myVote; }).length : 0);
+    return '<nav class="v-tabbar" aria-label="Main" data-testid="tabbar">' + TABS.map(function (tb) {
+      var on = tb[0] === active;
+      var badge = tb[0] === 'needs' && toVote ? '<em class="v-tab__badge">' + toVote + '</em>' : '';
+      return '<button type="button" class="v-tab' + (on ? ' v-tab--on' : '') + '" data-act="tab" data-tab="' + tb[0] + '"' + (on ? ' aria-current="page"' : '') + '>' +
+        '<span class="v-tab__ind">' + I(tb[1], 22, on ? 2.5 : 2.1) + badge + '</span><span class="v-tab__l" style="font-family:' + fontOf(L()) + '">' + esc(tb[2][L()] || tb[2].en) + '</span></button>';
+    }).join('') + '</nav>';
   }
   // Always-visible "Guide ON / Replay" pill: the whole app speaks; tap to mute or unmute the guide.
   function guidePill() {
@@ -169,6 +191,7 @@
     var sc = SCREENS[name];
     document.body.dataset.s = sc.n;
     document.body.dataset.screen = name;
+    document.body.classList.toggle('has-tabbar', ['home', 'needs', 'my'].indexOf(name) >= 0);
     $screen.className = 'v-screen v-enter' + (sc.warm ? ' v-screen--warm' : '');
     $screen.innerHTML = sc.render(cur.params);
     var hash = '#/' + name + (cur.params.id ? '/' + cur.params.id : '');
@@ -207,6 +230,8 @@
   /* ---------------- global actions ---------------- */
   var ACT = {
     replay: function () { if (A.state().speaking) A.stop(); else A.replay(); },
+    tab: function (el) { var tb = el.getAttribute('data-tab'); if (tb && tb !== cur.name) show(tb); },
+    cyclelang: function () { switchLang(C.LANGS[(C.LANGS.indexOf(L()) + 1) % C.LANGS.length]); },
     guide: function () {
       S.guideOff = !S.guideOff;
       save();
@@ -644,25 +669,27 @@
     n: 'VC',
     render: function () {
       var lang = L();
-      var hint = '<div class="vc__hint">' +
-        '<svg class="vc__hint-art" width="64" height="48" viewBox="0 0 64 48" aria-hidden="true"><rect x="6" y="30" width="52" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="18" cy="37" r="3" fill="currentColor"/><path d="M26 35h20M26 40h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>' +
-        '<rect x="20" y="2" width="24" height="20" rx="4" fill="none" stroke="var(--terracotta-600)" stroke-width="2.6"/><path d="M32 23v4" stroke="var(--terracotta-600)" stroke-width="2.2" stroke-dasharray="2 2"/></svg>' +
-        '<span style="font-family:' + fontOf(lang) + '">' + esc(t('voter_tip')) + '</span></div>';
+      var f = 'font-family:' + fontOf(lang);
+      var tileBtn = function (act, icon, label, testid) {
+        return '<button type="button" class="vc__tile" data-act="' + act + '" data-testid="' + testid + '"><span class="vc__tile-ic">' + icon + '</span><span style="' + f + '">' + esc(label) + '</span></button>';
+      };
       return back(t('voter_title'), h('voter_title')) + trail(2) +
         '<div class="vc" data-testid="voter-card">' +
-        '<div class="vc__frame" data-state="' + esc(vc.state) + '">' +
+        '<div class="vc__stage"><div class="vc__frame" data-state="' + esc(vc.state) + '">' +
         '<video class="vc__video" playsinline muted autoplay aria-label="Camera"></video>' + sampleCard() +
-        '<span class="vc__c vc__c--tl"></span><span class="vc__c vc__c--tr"></span><span class="vc__c vc__c--bl"></span><span class="vc__c vc__c--br"></span><span class="vc__scan"></span></div>' +
-        '<p class="vc__pill" data-testid="voter-status" role="status" aria-live="polite" data-state="' + esc(vc.state) + '">' + SVG_CARD + '<span style="font-family:' + fontOf(lang) + '">' + esc(t(vc.noCam ? 'voter_nocam' : 'voter_place')) + '</span></p>' +
-        hint + '</div>' +
+        '<span class="vc__c vc__c--tl"></span><span class="vc__c vc__c--tr"></span><span class="vc__c vc__c--bl"></span><span class="vc__c vc__c--br"></span><span class="vc__scan"></span>' +
+        '<p class="vc__pill" data-testid="voter-status" role="status" aria-live="polite" data-state="' + esc(vc.state) + '">' + SVG_CARD + '<span style="' + f + '">' + esc(t(vc.noCam ? 'voter_nocam' : 'voter_place')) + '</span></p></div></div>' +
+        '<p class="vc__hint">' + I('smartphone', 18, 2.2) + '<span style="' + f + '">' + esc(t('voter_tip')) + '</span></p></div>' +
         '<div class="v-footer vc__actions">' +
-        '<button class="v-btn v-btn--xl v-btn--primary" data-act="scan" data-testid="voter-scan"><span class="v-btn__ic">' + SVG_CAMERA + '</span><span style="font-family:' + fontOf(lang) + '">' + esc(t('voter_scan')) + '</span></button>' +
-        btn('demo', 'v-btn--outline vc__demo', SVG_CARD, t('voter_demo'), ' data-testid="voter-demo" type="button"') +
-        '<label class="vc__photo v-btn v-btn--outline"><input type="file" accept="image/*" capture="environment" data-testid="voter-photo" hidden><span class="v-btn__ic">' + SVG_CAMERA + '</span><span style="font-family:' + fontOf(lang) + '">' + esc(t('voter_photo')) + '</span></label>' +
-        '<details class="vc__manual"><summary style="font-family:' + fontOf(lang) + '">' + I('keyboard', 18, 2.2) + ' ' + esc(t('voter_type')) + '</summary>' +
-        '<div class="vc__manual-row"><input class="auth num" id="vc-epic" data-testid="voter-epic" autocapitalize="characters" maxlength="12" placeholder="ABC1234567" aria-label="Voter ID number">' +
-        '<button class="v-btn v-btn--ok" type="button" data-act="epic" data-testid="voter-epic-ok">' + I('check', 22, 3) + '</button></div></details>' +
-        '<button class="vc__link" type="button" data-act="usephone" data-testid="voter-use-phone">' + I('phone', 16, 2.4) + '<span style="font-family:' + fontOf(lang) + '">' + esc(t('voter_phone')) + '</span></button>' +
+        '<button class="v-btn v-btn--xl v-btn--primary vc__cta" data-act="scan" data-testid="voter-scan"><span class="v-btn__ic">' + SVG_CAMERA + '</span><span style="' + f + '">' + esc(t('voter_scan')) + '</span></button>' +
+        '<div class="vc__grid">' +
+        tileBtn('demo', SVG_CARD, t('voter_demo'), 'voter-demo') +
+        '<label class="vc__tile vc__photo"><input type="file" accept="image/*" capture="environment" data-testid="voter-photo" hidden><span class="vc__tile-ic">' + SVG_CAMERA + '</span><span style="' + f + '">' + esc(t('voter_photo')) + '</span></label>' +
+        tileBtn('typeid', I('keyboard', 22, 2.2), t('voter_type'), 'voter-type') +
+        tileBtn('usephone', I('phone', 22, 2.2), t('voter_phone'), 'voter-use-phone') +
+        '</div>' +
+        '<div class="vc__manual" hidden><div class="vc__manual-row"><input class="auth num" id="vc-epic" data-testid="voter-epic" autocapitalize="characters" maxlength="12" placeholder="ABC1234567" aria-label="Voter ID number">' +
+        '<button class="v-btn v-btn--ok" type="button" data-act="epic" data-testid="voter-epic-ok" aria-label="OK">' + I('check', 22, 3) + '</button></div></div>' +
         '</div>' + homeInd();
     },
     enter: function () {
@@ -677,6 +704,14 @@
       scan: function () { vcCapture(true); },
       demo: function () { vcDemo(); },
       usephone: function () { vcStop(); show('phone'); },
+      typeid: function (el) {
+        var m = $screen.querySelector('.vc__manual');
+        if (!m) return;
+        m.hidden = !m.hidden;
+        el.setAttribute('aria-expanded', String(!m.hidden));
+        el.classList.toggle('vc__tile--on', !m.hidden);
+        if (!m.hidden) { var inp = document.getElementById('vc-epic'); if (inp) inp.focus(); }
+      },
       epic: function () {
         var v = epicFrom((document.getElementById('vc-epic') || {}).value) || String((document.getElementById('vc-epic') || {}).value || '').trim();
         if (!v) return;
@@ -824,7 +859,7 @@
       }).join('');
       return appbar() +
         '<div class="home-stack">' +
-        '<div class="hello">' + I('sun', 20, 2.2) + '<span style="font-family:' + fontOf(lang) + '">' + esc(t('hello') + ((S.villager && S.villager.name) ? ', ' + S.villager.name : '')) + '</span></div>' +
+        '<div class="home-hello"><div class="hello">' + I('sun', 20, 2.2) + '<span style="font-family:' + fontOf(lang) + '">' + esc(t('hello') + ((S.villager && S.villager.name) ? ', ' + S.villager.name : '')) + '</span></div>' + langChips() + '</div>' +
         '<button class="trust-pill" data-act="verify" data-testid="verify-state" data-state="' + esc(ver) + '">' + I(ver === 'verified' ? 'shield-check' : 'shield', 16, 2.2) + '<span style="font-family:' + fontOf(lang) + '">' + esc(chip) + '</span></button>' +
         (unheard ? '<button class="trust-pill" data-act="inbox" data-testid="inbox-badge">' + I('bell', 16, 2.2) + '<span style="font-family:' + fontOf(lang) + '">' + esc(t('inbox')) + ' · ' + unheard + '</span></button>' : '') +
         title('home', { size: 28 }) +
@@ -841,7 +876,7 @@
         '<button class="tile" data-act="needs">' + ico('sanit', 'users-round', 26, 2.2) + (toVote ? '<span class="badge badge--vote"><i>' + toVote + '</i>' + esc(t('vote')) + '</span>' : '') +
         '<b style="font-family:' + fontOf(lang) + '">' + esc(t('village')) + '</b><small>' + (showEn() ? 'Village needs' : '') + (needs && needs.length ? (showEn() ? ' · ' : '') + needs.length : '') + '</small>' +
         (topNeed ? '<em class="preview">' + esc(topNeed) + '</em>' : '') + '</button></div>' +
-        '<div style="height:16px"></div>' + homeInd();
+        '<div class="v-tabpad"></div>' + tabbar('home') + homeInd();
     },
     enter: function () {
       refreshMine().then(function () { if (cur.name === 'home') rerender(); });
@@ -1218,7 +1253,7 @@
       else if (!needs.length) cards = '<div class="v-card" style="text-align:center;padding:28px"><b style="font:700 20px/1.3 ' + fontOf(L()) + '">' + esc(t('no_needs')) + '</b></div>';
       else cards = needs.map(needCard).join('');
       return back(t('village_h'), h('village_h')) + '<div class="list">' + cards + '</div>' +
-        '<div class="dock"><button class="v-mic" data-act="dock" aria-label="Vote by speaking">' + I('mic', 32, 2.4) + '</button><div><b style="font-family:' + fontOf(L()) + '">' + esc(t('dock')) + '</b><small>' + esc(h('dock')) + '</small></div></div>' + homeInd();
+        '<div class="dock"><button class="v-mic" data-act="dock" aria-label="Vote by speaking">' + I('mic', 32, 2.4) + '</button><div><b style="font-family:' + fontOf(L()) + '">' + esc(t('dock')) + '</b><small>' + esc(h('dock')) + '</small></div></div>' + tabbar('needs') + homeInd();
     },
     enter: function () {
       active = null;
@@ -1297,25 +1332,42 @@
       if (!myReqs) return head + '<div class="list"><div class="v-card need skel"></div></div>' + homeInd();
       if (!myReqs.length) {
         return head + '<div class="v-card empty">' + ico('brand', 'ticket', 34, 2) + '<h2 style="font-family:' + fontOf(L()) + '">' + esc(t('no_reqs')) + '</h2><p>' + esc(h('no_reqs')) + '</p></div><div style="flex:1"></div>' +
-          footer1('mic', I('mic', 24, 2.4), t('home')) + dataLink() + homeInd();
+          footer1('mic', I('mic', 24, 2.4), t('home')) + dataLink() + '<div class="v-tabpad"></div>' + tabbar('my') + homeInd();
       }
       var cards = myReqs.map(function (r) {
         var u = r.updates[0];
         var st = statusOf(r);
         var info = C.STATUS[st.st] || { label: { en: '' }, icon: 'inbox' };
-        return '<button class="v-card need myreq" data-act="open" data-id="' + r.id + '" data-testid="my-request" data-number="' + esc(r.number || '') + '"><div class="need__top">' + ico(r.tone, r.icon, 32, 2) + '<div class="need__t"><b style="font-family:' + fontOf(L()) + '">' + esc((r.groupTitle && r.groupTitle[L()]) || (r.title && (r.title[L()] || r.title.en)) || '') + '</b>' +
-          '<div class="need__meta"><span>' + I('ticket', 15, 2.4) + esc(r.joined ? t('joined') : t('no_n', { n: r.number })) + '</span></div>' +
-          '<span class="st-pill st-pill--' + pillTone(st.st) + '" data-testid="status-pill" data-st="' + esc(st.st || '') + '">' + I(info.icon, 16, 2.6) + '<span style="font-family:' + fontOf(L()) + '">' + esc(info.label[L()] || info.label.en) + '</span></span></div>' +
-          (u && u.new ? '<span class="upd__new">' + esc(t('new')) + '</span>' : '<span class="chev">' + I('chevron-right', 24, 2.4) + '</span>') + '</div></button>';
+        var steps = r.timeline || [];
+        var nowAt = steps.indexOf(st);
+        var dots = '<ol class="myreq__steps" aria-label="Step ' + (nowAt + 1) + ' of ' + steps.length + '">' + steps.map(function (x) {
+          return '<li class="myreq__dot myreq__dot--' + esc(x.state) + '"></li>';
+        }).join('') + '</ol>';
+        return '<article class="myreq-card"><button class="myreq__main" data-act="open" data-id="' + r.id + '" data-testid="my-request" data-number="' + esc(r.number || '') + '">' + ico(r.tone, r.icon, 26, 2) +
+          '<span class="myreq__t"><b style="font-family:' + fontOf(L()) + '">' + esc((r.groupTitle && r.groupTitle[L()]) || (r.title && (r.title[L()] || r.title.en)) || '') + '</b>' +
+          '<span class="myreq__meta">' + I('ticket', 14, 2.4) + esc(r.joined ? t('joined') : t('no_n', { n: r.number })) + '</span></span>' +
+          (u && u.new ? '<span class="upd__new">' + esc(t('new')) + '</span>' : '<span class="chev">' + I('chevron-right', 22, 2.4) + '</span>') + '</button>' +
+          '<div class="myreq__foot"><span class="st-pill st-pill--' + pillTone(st.st) + '" data-testid="status-pill" data-st="' + esc(st.st || '') + '">' + I(info.icon, 16, 2.6) + '<span style="font-family:' + fontOf(L()) + '">' + esc(info.label[L()] || info.label.en) + '</span></span>' +
+          dots + '<button type="button" class="v-play myreq__play" data-act="hear" data-id="' + r.id + '" aria-label="Hear status">' + I('volume-2', 20, 2.4) + '</button></div></article>';
       }).join('');
-      return head + '<div class="list">' + cards + '</div><div style="flex:1"></div>' + dataLink() + homeInd();
+      return head + '<div class="list list--my">' + cards + '</div><div style="flex:1"></div>' + dataLink() + '<div class="v-tabpad"></div>' + tabbar('my') + homeInd();
     },
     enter: function () {
       var had = Boolean(myReqs);
       refreshMine().then(function () { if (cur.name !== 'my') return; rerender(); if (!had && guideOn()) speak(mySummary()); });
     },
     prompt: function () { return myReqs ? mySummary() : null; },
-    act: { open: function (el) { show('req', { id: el.getAttribute('data-id') }); }, mic: function () { show('home'); }, data: function () { show('data'); } },
+    act: {
+      open: function (el) { show('req', { id: el.getAttribute('data-id') }); }, mic: function () { show('home'); }, data: function () { show('data'); },
+      hear: function (el) {
+        var r = (myReqs || []).filter(function (x) { return String(x.id) === el.getAttribute('data-id'); })[0];
+        if (!r) return;
+        var st = statusOf(r), said = (C.STATUS[st.st] && (C.STATUS[st.st][L()] || C.STATUS[st.st].en)) || '';
+        var title = (r.groupTitle && r.groupTitle[L()]) || (r.title && (r.title[L()] || r.title.en)) || '';
+        var u = r.updates && r.updates[0];
+        speak([{ text: title + '. ' + said, lang: L() }].concat(u ? updateItems(u) : []));
+      },
+    },
   };
 
   SCREENS.inbox = {
@@ -1573,7 +1625,9 @@
           var cur = p.theme || 'system';
           return '<label><input type="radio" name="theme" value="' + o[0] + '"' + (cur === o[0] ? ' checked' : '') + '>' + lw(o[1]) + '</label>';
         }).join('') + '</div>' +
-        '<label class="set-field">' + lw('s_text') + '<select name="textSize">' + [['sm', 's_sm'], ['md', 's_md'], ['lg', 's_lg']].map(function (o) { return '<option value="' + o[0] + '"' + ((p.textSize || 'md') === o[0] ? ' selected' : '') + '>' + esc(t(o[1])) + '</option>'; }).join('') + '</select></label>' +
+        '<span class="set-label">' + lw('s_text') + '</span><div class="theme-seg text-seg" role="radiogroup" aria-label="Text size">' + [['sm', 's_sm'], ['md', 's_md'], ['lg', 's_lg']].map(function (o) {
+          return '<label><input type="radio" name="textSize" value="' + o[0] + '"' + ((p.textSize || 'md') === o[0] ? ' checked' : '') + '>' + lw(o[1]) + '</label>';
+        }).join('') + '</div>' +
         '<label class="set-field">' + lw('s_speed') + '<input name="speed" type="range" min="0.8" max="1.4" step="0.1" value="' + speed + '"></label>' +
         '<label class="set-check"><input name="replayIntro" type="checkbox"' + (p.replayIntro !== false ? ' checked' : '') + '>' + lw('s_replay') + '</label>' +
         '<label class="set-check"><input name="notifySpoken" type="checkbox"' + (p.notifySpoken !== false ? ' checked' : '') + '>' + lw('s_spoken') + '</label></section>' +
@@ -1598,7 +1652,7 @@
       'save-prefs': function () {
         var f = document.getElementById('v-settings');
         var body = {
-          lang: f.lang.value, textSize: f.textSize.value, speed: Number(f.speed.value),
+          lang: f.lang.value, textSize: (f.querySelector('[name=textSize]:checked') || {}).value || 'md', speed: Number(f.speed.value),
           replayIntro: f.replayIntro.checked, notifySpoken: f.notifySpoken.checked,
           theme: (f.querySelector('[name=theme]:checked') || {}).value || 'system',
         };
