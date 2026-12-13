@@ -44,13 +44,14 @@
         '<p class="vc__hint">' + SVG_CARD + '<span style="' + f + '">' + esc(t('voter_tip')) + '</span></p>' + talkOrb() + '</div>' +
         '<div class="v-footer vc__actions">' +
         '<button class="v-btn v-btn--xl v-btn--primary vc__cta" data-act="scan" data-testid="voter-scan"><span class="v-btn__ic">' + SVG_CAMERA + '</span><span style="' + f + '">' + esc(t('voter_scan')) + '</span></button>' +
+        '<button type="button" class="v-btn v-btn--xl fill-lakshmi" data-act="demo" data-testid="fill-lakshmi"><span class="v-btn__ic">' + I('zap', 24, 2.4) + '</span><span style="' + f + '">' + esc(t('fill_lakshmi')) + '<small class="fill-lakshmi__s num">TSK1842901 · ' + esc(t('ward_n', { n: 3 })) + '</small></span></button>' +
         '<div class="vc__grid">' +
         tileBtn('demo', SVG_CARD, t('voter_demo'), 'voter-demo') +
         '<label class="vc__tile vc__photo"><input type="file" accept="image/*" capture="environment" data-testid="voter-photo" hidden><span class="vc__tile-ic">' + SVG_CAMERA + '</span><span style="' + f + '">' + esc(t('voter_photo')) + '</span></label>' +
         tileBtn('typeid', I('keyboard', 22, 2.2), t('voter_type'), 'voter-type') +
         tileBtn('usephone', I('phone', 22, 2.2), t('voter_phone'), 'voter-use-phone') +
         '</div>' +
-        '<div class="vc__manual" hidden><div class="vc__manual-row"><input class="auth num" id="vc-epic" data-testid="voter-epic" autocapitalize="characters" maxlength="12" placeholder="ABC1234567" aria-label="Voter ID number">' +
+        '<div class="vc__manual" hidden><div class="vc__manual-row"><input class="auth num" id="vc-epic" data-testid="voter-epic" autocapitalize="characters" maxlength="12" placeholder="TSK1842901" value="TSK1842901" aria-label="Voter ID number"><button class="vc__fill" type="button" data-act="fillid" data-testid="epic-fill-lakshmi"><span style="' + f + '">' + esc(t('fill_lakshmi_s')) + '</span></button>' +
         '<button class="v-btn v-btn--ok" type="button" data-act="epic" data-testid="voter-epic-ok" aria-label="OK">' + I('check', 22, 3) + '</button></div></div>' +
         '</div>' + homeInd();
     },
@@ -67,9 +68,9 @@
     },
     listen: function (force) {
       if (vc.busy) return;
-      converse(['scan', 'yes', 'sample', 'phone'], function (intent) {
+      converse(['scan', 'yes', 'sample', 'lakshmi', 'phone'], function (intent) {
         if (intent === 'scan' || intent === 'yes') { vcCapture(true); return true; }
-        if (intent === 'sample') { vcDemo(); return true; }
+        if (intent === 'sample' || intent === 'lakshmi') { vcDemo(); return true; }
         if (intent === 'phone') { vcStop(); show('phone'); return true; }
         return false;
       }, { force: force });
@@ -78,6 +79,7 @@
       scan: function () { vcCapture(true); },
       demo: function () { vcDemo(); },
       usephone: function () { vcStop(); show('phone'); },
+      fillid: function () { var inp = document.getElementById('vc-epic'); if (inp) { inp.value = SAMPLE_EPIC; inp.focus(); } },
       typeid: function (el) {
         var m = $screen.querySelector('.vc__manual');
         if (!m) return;

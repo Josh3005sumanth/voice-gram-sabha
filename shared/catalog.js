@@ -265,6 +265,7 @@
     create: ['create', 'ticket', 'new', 'report', 'problem', 'complaint', 'raise', 'టికెట్', 'కొత్త', 'ఫిర్యాదు', 'टिकट', 'नई', 'नया', 'शिकायत', 'बनाओ', 'बनाना'],
     scan: ['scan', 'ready', 'capture', 'స్కాన్', 'రెడీ', 'సిద్ధం', 'स्कैन', 'तैयार', 'रेडी'],
     sample: ['sample', 'demo', 'example', 'నమూనా', 'డెమో', 'नमूना', 'डेमो'],
+    lakshmi: ['lakshmi', 'laxmi', 'lakshmi devi', 'లక్ష్మి', 'లక్ష్మీ', 'लक्ष्मी'],
     phone: ['phone', 'mobile', 'otp', 'ఫోన్', 'मोबाइल', 'फ़ोन', 'फोन'],
     share: ['share', 'invite', 'షేర్', 'ఆహ్వానం', 'ఆహ్వానించు', 'शेयर', 'बुलाओ', 'बुलाइए'],
     updates: ['update', 'updates', 'status', 'అప్‌డేట్', 'అప్డేట్', 'స్థితి', 'अपडेट', 'स्थिति'],
@@ -440,6 +441,8 @@
     save: { te: 'సేవ్ చేయండి', hi: 'सेव करें', en: 'Save' },
     signout: { te: 'లాగ్ అవుట్', hi: 'लॉग आउट', en: 'Sign out' },
     /* v2.23 voice-first flow: location, language, proof card, voice details, choice hub, ask-to-vote */
+    fill_lakshmi: { te: 'లక్ష్మిగా నింపండి (వార్డు 3)', hi: 'लक्ष्मी के रूप में भरें (वार्ड 3)', en: 'Fill Lakshmi (Ward 3)' },
+    fill_lakshmi_s: { te: 'లక్ష్మి నింపండి', hi: 'लक्ष्मी भरें', en: 'Fill Lakshmi' },
     loc_title: { te: 'మీ ఊరు, వార్డు', hi: 'आपका गाँव और वार्ड', en: 'Your village & ward', h: 'Your village & ward' },
     loc_body: { te: 'మీ ఊరు, వార్డు తెలుసుకోడానికి లొకేషన్ అనుమతి ఇవ్వండి.', hi: 'आपका गाँव और वार्ड जानने के लिए लोकेशन की अनुमति दीजिए।', en: 'Allow location so we can find your village and ward.' },
     loc_allow: { te: 'లొకేషన్ అనుమతించి మొదలుపెట్టండి', hi: 'लोकेशन दें और शुरू करें', en: 'Allow Location & Start' },

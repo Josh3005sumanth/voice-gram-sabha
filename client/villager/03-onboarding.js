@@ -128,7 +128,9 @@
       return back(t('phone'), h('phone')) + trail(2) +
         '<div class="phone-ico">' + I('phone', 34, 2.2) + '</div>' +
         '<div class="pdigits num" aria-live="polite" aria-label="' + esc(d.join(' ')) + '">' + boxes + '</div>' +
-        '<p class="pnote">' + I('lock', 14, 2.4) + ' <span style="font-family:' + fontOf(L()) + '">' + esc(t('privacy_note')) + '</span></p><div style="flex:1"></div>' +
+        '<p class="pnote">' + I('lock', 14, 2.4) + ' <span style="font-family:' + fontOf(L()) + '">' + esc(t('privacy_note')) + '</span></p>' +
+        '<button type="button" class="fill-lakshmi fill-lakshmi--pill" data-act="filllakshmi" data-testid="phone-fill-lakshmi">' + I('zap', 18, 2.4) + '<span style="font-family:' + fontOf(L()) + '">' + esc(t('fill_lakshmi')) + '</span><small class="num">98765 00012</small></button>' +
+        '<div style="flex:1"></div>' +
         '<div class="keypad">' + keys + '</div>' + homeInd();
     },
     enter: function () {
@@ -136,6 +138,13 @@
     },
     prompt: function () { return ['VP-04']; },
     act: {
+      // Demo: fill Lakshmi's roll number (Ward 3) and send the code; the OTP screen is pre-filled, so OK is one tap.
+      filllakshmi: function () {
+        S.typing = '9876500012';
+        rerender();
+        track('fill_lakshmi', { via: 'phone' });
+        setTimeout(function () { if (cur.name === 'phone') SCREENS.phone.act.ok(document.querySelector('.key--ok')); }, 450);
+      },
       key: function (el) {
         var k = el.getAttribute('data-k');
         if ((S.typing || '').length >= 10) return;
