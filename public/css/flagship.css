@@ -630,3 +630,73 @@ body[data-s="VC"] .vc__manual-row .auth { flex: 1 1 100%; width: auto; } body[da
 .vd-badge { background: var(--terracotta-100); color: var(--terracotta-800); }
 .loc__found { box-shadow: inset 0 0 0 2px var(--terracotta-600); }
 .loc__found > svg { color: var(--terracotta-600); }
+
+/* v2.23.4 spacing pass: Sarpanch login + console. One scale: 4 / 8 / 12 / 16 / 24 / 32. */
+body[data-app="admin"][data-s="12"] .gp { width: 100%; box-sizing: border-box; padding: 12px 16px 12px 12px; }
+body[data-app="admin"][data-s="12"] .box h2 { margin: 32px 0 12px; }
+body[data-app="admin"][data-s="12"] .box > p { margin: 0 0 32px; }
+body[data-app="admin"][data-s="12"] .lbl { margin: 0 0 8px; }
+body[data-app="admin"][data-s="12"] input.auth { margin: 0 0 20px; }
+body[data-app="admin"][data-s="12"] .hint { margin: 4px 0 16px; padding: 12px 14px; gap: 10px; align-items: flex-start; line-height: 1.5; }
+body[data-app="admin"][data-s="12"] .hint svg { flex: none; margin-top: 2px; }
+body[data-app="admin"][data-s="12"] .fill-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 24px; }
+body[data-app="admin"][data-s="12"] .fill-row .d-btn { width: 100%; justify-content: center; min-height: 44px; }
+body[data-app="admin"][data-s="12"] .form { padding: 32px 24px 80px; box-sizing: border-box; }
+body[data-app="admin"][data-s="12"] .foot { flex-wrap: wrap; gap: 8px 24px; padding: 0 24px; }
+body[data-app="admin"][data-s="12"] .brand__logo { margin-bottom: 8px; }
+body[data-app="admin"][data-s="12"] .brand h1 { margin-top: auto; padding-top: 32px; }
+
+/* Console: buttons never touch; wrapped rows get a vertical gap */
+body[data-app="admin"] .d-table td .d-btn + .d-btn, body[data-app="admin"] .d-table td .d-btn + button { margin-left: 8px; }
+body[data-app="admin"] .d-table td:has(> .d-btn) { white-space: nowrap; }
+body[data-app="admin"] .d-table td .rank { margin-right: 4px; }
+body[data-app="admin"] .d-pagehead { gap: 16px 12px; margin-bottom: 24px; }
+body[data-app="admin"] .d-pagehead h1 { margin-bottom: 8px; }
+body[data-app="admin"] .filters { gap: 12px; padding: 16px; }
+body[data-app="admin"] .wards, body[data-app="admin"] .status-tabs { gap: 4px; }
+body[data-app="admin"] .status-tabs { padding: 12px 16px; gap: 8px; flex-wrap: wrap; }
+body[data-app="admin"] .d-kpis { gap: 16px; margin-bottom: 24px; }
+body[data-app="admin"] .d-kpi { padding: 20px; }
+body[data-app="admin"] .d-card { box-sizing: border-box; }
+
+@media (max-width: 767px) {
+  body[data-app="admin"] .d-top { padding: 4px 16px 12px; gap: 0 12px; }
+  body[data-app="admin"] .d-search { margin: 4px 0 0; }
+  body[data-app="admin"] .d-content { padding: 24px 16px 112px; }
+  body[data-app="admin"] .d-pagehead { margin-bottom: 20px; }
+  body[data-app="admin"] .d-pagehead h1 { margin-bottom: 8px; }
+  body[data-app="admin"] .d-pagehead > div:first-child { margin-bottom: 0; }
+  body[data-app="admin"] .d-pagehead .d-btn, body[data-app="admin"] .d-pagehead .d-chip { padding-left: 16px; padding-right: 16px; }
+  body[data-app="admin"] .d-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+  body[data-app="admin"] .d-kpi { padding: 14px; }
+  body[data-app="admin"] .d-kpi__v { margin: 10px 0 6px; font-size: 26px; flex-wrap: wrap; row-gap: 2px; }
+  body[data-app="admin"] .d-kpi__l { line-height: 1.3; }
+  body[data-app="admin"][data-s="13"] .filters, body[data-app="admin"][data-s="19"] .filters { padding: 12px; gap: 12px 8px; }
+  body[data-app="admin"][data-s="13"] .wards, body[data-app="admin"][data-s="19"] .wards { gap: 4px; padding: 4px; }
+  body[data-app="admin"] .status-tabs { padding: 4px 12px 16px; gap: 8px; }
+  body[data-app="admin"] .d-table td .d-btn + .d-btn, body[data-app="admin"] .d-table td .d-btn + button { margin-left: 0; }
+  body[data-app="admin"] table.d-table td { padding: 6px 0; }
+  body[data-app="admin"] table.d-table td:has(> .d-btn) { display: flex; flex-wrap: wrap; gap: 8px 12px; padding-top: 12px; }
+  body[data-app="admin"] table.d-table tr { margin: 12px; padding: 16px; }
+  body[data-app="admin"] .d-card { padding-left: 0; padding-right: 0; }
+}
+
+@media (max-width: 767px) {
+  body[data-app="admin"][data-s="13"] .wards, body[data-app="admin"][data-s="19"] .wards { display: grid; grid-template-columns: 1.7fr repeat(4, 1fr); width: 100%; box-sizing: border-box; }
+  body[data-app="admin"][data-s="13"] .wards button, body[data-app="admin"][data-s="19"] .wards button { padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+}
+@media (max-width: 380px) {
+  body[data-app="admin"] .d-kpi__v { font-size: 24px; }
+  body[data-app="admin"] .d-content { padding-left: 12px; padding-right: 12px; }
+}
+
+/* v2.23.4 villager spacing */
+.home-stack { gap: 12px; }
+.home-stack .hello { margin: 8px 20px 0; }
+.hub { gap: 16px; padding: 16px 20px 0; }
+.v-talk { margin: 20px auto 8px; }
+.pulse { margin: 16px 20px 20px; }
+.pulse__k { margin: 0 0 12px; }
+.myreq__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 12px; }
+.myreq__foot .st-pill { margin-bottom: 0; }
+
