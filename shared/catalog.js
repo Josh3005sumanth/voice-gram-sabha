@@ -529,7 +529,7 @@
     talk_tap: { te: 'మాట్లాడటానికి నొక్కండి', hi: 'बोलने के लिए दबाइए', en: 'Tap to speak' },
     talk_speaking: { te: 'మాట్లాడుతున్నాను…', hi: 'बोल रहे हैं…', en: 'Speaking…' },
     talk_heard: { te: 'విన్నాను: “{x}”', hi: 'सुना: “{x}”', en: 'Heard: “{x}”' },
-    hub_q: { te: 'పాత సమస్యలు వింటారా, కొత్త టికెట్ చేస్తారా?', hi: 'पुरानी समस्याएँ सुनें या नया टिकट बनाएँ?', en: 'Listen to problems, or create a ticket?', h: 'Listen to problems, or create a ticket?' },
+    hub_q: { te: 'పాత సమస్యలు వింటారా, కొత్త టికెట్ చేస్తారా?', hi: 'पुरानी समस्याएँ सुनें या नया टिकट बनाएँ?', en: 'Listen to problems, or create a ticket?' },
     hub_listen: { te: 'పాత సమస్యలు వినండి', hi: 'पुरानी समस्याएँ सुनें', en: 'Listen to Previous Problems' },
     hub_listen_s: { te: '{n} ఊరి సమస్యలు విని ఓటు వేయండి', hi: '{n} समस्याएँ सुनें और वोट दें', en: 'Listen & vote on {n} village issues' },
     hub_create: { te: 'టికెట్ సృష్టించండి', hi: 'टिकट बनाएँ', en: 'Create a Ticket' },

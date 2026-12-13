@@ -17,7 +17,7 @@
       var nNeeds = needs ? needs.length : 0;
       return appbar() +
         '<div class="home-stack">' +
-        '<div class="home-hello"><div class="hello">' + I('sun', 20, 2.2) + '<span style="' + f + '">' + esc(t('hello') + ((S.villager && S.villager.name) ? ', ' + personName(S.villager.name) : '')) + '</span></div>' + langChips() + '</div>' +
+        '<div class="home-hello"><div class="hello">' + I('sun', 20, 2.2) + '<span style="' + f + '">' + esc(t('hello') + ((S.villager && S.villager.name) ? ', ' + personName(S.villager.name) : '')) + '</span></div></div>' +
         '<button class="trust-pill" data-act="verify" data-testid="verify-state" data-state="' + esc(ver) + '">' + I(ver === 'verified' ? 'shield-check' : 'shield', 16, 2.2) + '<span style="' + f + '">' + esc(chip) + (S.ward ? ' · ' + esc(t('ward_n', { n: S.ward })) : '') + '</span></button>' +
         (unheard ? '<button class="trust-pill" data-act="inbox" data-testid="inbox-badge">' + I('bell', 16, 2.2) + '<span style="' + f + '">' + esc(t('inbox')) + ' · ' + unheard + '</span></button>' : '') +
         title('hub_q', { size: 26, style: 'margin:6px 0 0' }) +
@@ -85,14 +85,6 @@
     });
   }
 
-  // Visible native language switch in the Home top area: no hunting for the gear icon.
-  function langChips() {
-    var short = { te: 'తె', hi: 'हिं', en: 'EN' };
-    return '<div class="v-langchips" role="radiogroup" aria-label="' + esc(t('a_language')) + '" data-testid="lang-chips">' + C.LANGS.map(function (l) {
-      var on = L() === l;
-      return '<button type="button" class="v-langchip' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-act="setlang" data-lang="' + l + '" aria-label="' + esc(langName(l)) + '" style="font-family:' + fontOf(l) + '">' + short[l] + '</button>';
-    }).join('') + '</div>';
-  }
   function switchLang(l) {
     if (!l || l === L() || C.LANGS.indexOf(l) < 0) return;
     S.lang = l; S.pendingLang = l;

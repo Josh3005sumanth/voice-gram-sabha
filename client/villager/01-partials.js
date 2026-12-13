@@ -11,7 +11,7 @@
   function back(title, helper) {
     return '<header class="v-appbar v-appbar--sub"><button class="v-iconbtn v-iconbtn--back" data-act="back" aria-label="' + esc(t('a_back')) + '">' + I('arrow-left', 24, 2.4) + '</button>' +
       '<div class="v-appbar__gp"><b style="font-family:' + fontOf(L()) + '">' + esc(title) + '</b>' + (helper ? '<span>' + esc(helper) + '</span>' : '') + '</div>' +
-      '<div class="v-appbar__actions">' + guidePill() + replayBtn() + '</div></header>';
+      '<div class="v-appbar__actions">' + (document.body.dataset.screen === 'settings' ? '' : langPill()) + guidePill() + replayBtn() + '</div></header>';
   }
   // Compact language pill in the app bar: one tap moves to the next language (తె → हिं → EN).
   var LANG_SHORT = { te: 'తె', hi: 'हिं', en: 'EN' };
@@ -59,7 +59,7 @@
   function title(k, opts) {
     opts = opts || {};
     return '<div class="v-title" style="' + (opts.style || '') + '"><h1 style="font-family:' + fontOf(L()) + (opts.size ? ';font-size:' + opts.size + 'px' : '') + '">' +
-      esc(opts.text || t(k)) + '</h1><p>' + esc(opts.helper || h(k)) + '</p></div>';
+      esc(opts.text || t(k)) + '</h1>' + ((opts.helper || h(k)) ? '<p>' + esc(opts.helper || h(k)) + '</p>' : '') + '</div>';
   }
   function btn(act, cls, icon, label, extra) {
     return '<button class="v-btn ' + cls + '" data-act="' + act + '"' + (extra || '') + '>' + (icon ? '<span class="v-btn__ic">' + icon + '</span>' : '') +

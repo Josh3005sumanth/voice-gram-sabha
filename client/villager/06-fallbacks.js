@@ -194,13 +194,40 @@
     }).catch(function () { S.authed = false; });
     Promise.all([metaP, A.setLang(lang), meP]).then(function () {
       clearTimeout(slow);
-      // v2.23: first open asks for location (the tap also unlocks audio); returning villagers tap once to start.
-      show(S.area ? 'start' : 'location', {}, { noHash: true });
+      // v2.23.3: no blocking "Tap to start" gate. Reload goes straight to the real screen
+      // (location if not set yet, otherwise wherever the flow / Home is). Audio unlocks on the first tap anywhere.
+      route();
+      armAudioUnlock();
       if (A.warm) A.warm();
     });
     if ('serviceWorker' in navigator && window.isSecureContext) {
       navigator.serviceWorker.register('/sw.js').catch(function () { /* ignore */ });
     }
+  }
+  // Silent one-time unlock: the first normal tap/touch anywhere unlocks Web Audio + speech.
+  // If the screen's voice prompt could not play before that tap (autoplay rules) and the Guide is ON, speak it now.
+  var unlockArmed = false, promptPending = false;
+  function armAudioUnlock() {
+    if (unlockArmed) return;
+    unlockArmed = true;
+    var evs = ['pointerdown', 'touchstart', 'click', 'keydown'];
+    var onFirst = function () {
+      evs.forEach(function (ev) { document.removeEventListener(ev, onFirst, true); });
+      var wasUnlocked = A.isUnlocked();
+      A.unlock().then(function () {
+        flushOutbox();
+        setTimeout(function () {
+          if (wasUnlocked || !promptPending || !guideOn() || A.state().speaking) return;
+          if (cur.name === 'record') return;
+          var sc = SCREENS[cur.name];
+          if (!sc) return;
+          promptPending = false;
+          var p = sc.prompt ? sc.prompt(cur.params) : null;
+          if (p) speak(p, sc.afterPrompt);
+        }, 450);
+      });
+    };
+    evs.forEach(function (ev) { document.addEventListener(ev, onFirst, true); });
   }
   // Test hooks for the end-to-end suite (read-only views of state).
   window.__vgs = { state: function () { return S; }, audio: A, screen: function () { return cur.name; }, flush: flushOutbox, draft: function () { return draft; }, go: show, showDraft: function (d) { draft = d; show('confirm', {}, { noHash: true }); }, showSent: function (d) { draft = d; myReqs = null; show('sent', {}, { noHash: true }); }, talk: function (st, heard) { talkState(st, heard); } };

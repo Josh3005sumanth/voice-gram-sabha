@@ -19,7 +19,10 @@
     if (sc.enter) cur.leave = sc.enter(cur.params) || null;
     var prompt = sc.prompt ? sc.prompt(cur.params) : null;
     var replay = !(S.villager && S.villager.prefs && S.villager.prefs.replayIntro === false);
-    if (prompt && !opts.silent && replay && guideOn()) speak(prompt, sc.afterPrompt);
+    if (prompt && !opts.silent && replay && guideOn()) {
+      if (!A.isUnlocked()) promptPending = true;
+      speak(prompt, sc.afterPrompt).then(function (f) { if (f) promptPending = false; });
+    }
     var h1 = $screen.querySelector('h1');
     if (h1) { h1.setAttribute('tabindex', '-1'); try { h1.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
     window.scrollTo(0, 0);

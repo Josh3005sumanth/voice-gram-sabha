@@ -90,7 +90,7 @@
   function back(title, helper) {
     return '<header class="v-appbar v-appbar--sub"><button class="v-iconbtn v-iconbtn--back" data-act="back" aria-label="' + esc(t('a_back')) + '">' + I('arrow-left', 24, 2.4) + '</button>' +
       '<div class="v-appbar__gp"><b style="font-family:' + fontOf(L()) + '">' + esc(title) + '</b>' + (helper ? '<span>' + esc(helper) + '</span>' : '') + '</div>' +
-      '<div class="v-appbar__actions">' + guidePill() + replayBtn() + '</div></header>';
+      '<div class="v-appbar__actions">' + (document.body.dataset.screen === 'settings' ? '' : langPill()) + guidePill() + replayBtn() + '</div></header>';
   }
   // Compact language pill in the app bar: one tap moves to the next language (తె → हिं → EN).
   var LANG_SHORT = { te: 'తె', hi: 'हिं', en: 'EN' };
@@ -138,7 +138,7 @@
   function title(k, opts) {
     opts = opts || {};
     return '<div class="v-title" style="' + (opts.style || '') + '"><h1 style="font-family:' + fontOf(L()) + (opts.size ? ';font-size:' + opts.size + 'px' : '') + '">' +
-      esc(opts.text || t(k)) + '</h1><p>' + esc(opts.helper || h(k)) + '</p></div>';
+      esc(opts.text || t(k)) + '</h1>' + ((opts.helper || h(k)) ? '<p>' + esc(opts.helper || h(k)) + '</p>' : '') + '</div>';
   }
   function btn(act, cls, icon, label, extra) {
     return '<button class="v-btn ' + cls + '" data-act="' + act + '"' + (extra || '') + '>' + (icon ? '<span class="v-btn__ic">' + icon + '</span>' : '') +
@@ -205,7 +205,10 @@
     if (sc.enter) cur.leave = sc.enter(cur.params) || null;
     var prompt = sc.prompt ? sc.prompt(cur.params) : null;
     var replay = !(S.villager && S.villager.prefs && S.villager.prefs.replayIntro === false);
-    if (prompt && !opts.silent && replay && guideOn()) speak(prompt, sc.afterPrompt);
+    if (prompt && !opts.silent && replay && guideOn()) {
+      if (!A.isUnlocked()) promptPending = true;
+      speak(prompt, sc.afterPrompt).then(function (f) { if (f) promptPending = false; });
+    }
     var h1 = $screen.querySelector('h1');
     if (h1) { h1.setAttribute('tabindex', '-1'); try { h1.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
     window.scrollTo(0, 0);
@@ -1184,7 +1187,7 @@
       var nNeeds = needs ? needs.length : 0;
       return appbar() +
         '<div class="home-stack">' +
-        '<div class="home-hello"><div class="hello">' + I('sun', 20, 2.2) + '<span style="' + f + '">' + esc(t('hello') + ((S.villager && S.villager.name) ? ', ' + personName(S.villager.name) : '')) + '</span></div>' + langChips() + '</div>' +
+        '<div class="home-hello"><div class="hello">' + I('sun', 20, 2.2) + '<span style="' + f + '">' + esc(t('hello') + ((S.villager && S.villager.name) ? ', ' + personName(S.villager.name) : '')) + '</span></div></div>' +
         '<button class="trust-pill" data-act="verify" data-testid="verify-state" data-state="' + esc(ver) + '">' + I(ver === 'verified' ? 'shield-check' : 'shield', 16, 2.2) + '<span style="' + f + '">' + esc(chip) + (S.ward ? ' · ' + esc(t('ward_n', { n: S.ward })) : '') + '</span></button>' +
         (unheard ? '<button class="trust-pill" data-act="inbox" data-testid="inbox-badge">' + I('bell', 16, 2.2) + '<span style="' + f + '">' + esc(t('inbox')) + ' · ' + unheard + '</span></button>' : '') +
         title('hub_q', { size: 26, style: 'margin:6px 0 0' }) +
@@ -1252,14 +1255,6 @@
     });
   }
 
-  // Visible native language switch in the Home top area: no hunting for the gear icon.
-  function langChips() {
-    var short = { te: 'తె', hi: 'हिं', en: 'EN' };
-    return '<div class="v-langchips" role="radiogroup" aria-label="' + esc(t('a_language')) + '" data-testid="lang-chips">' + C.LANGS.map(function (l) {
-      var on = L() === l;
-      return '<button type="button" class="v-langchip' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-act="setlang" data-lang="' + l + '" aria-label="' + esc(langName(l)) + '" style="font-family:' + fontOf(l) + '">' + short[l] + '</button>';
-    }).join('') + '</div>';
-  }
   function switchLang(l) {
     if (!l || l === L() || C.LANGS.indexOf(l) < 0) return;
     S.lang = l; S.pendingLang = l;
@@ -2237,13 +2232,40 @@
     }).catch(function () { S.authed = false; });
     Promise.all([metaP, A.setLang(lang), meP]).then(function () {
       clearTimeout(slow);
-      // v2.23: first open asks for location (the tap also unlocks audio); returning villagers tap once to start.
-      show(S.area ? 'start' : 'location', {}, { noHash: true });
+      // v2.23.3: no blocking "Tap to start" gate. Reload goes straight to the real screen
+      // (location if not set yet, otherwise wherever the flow / Home is). Audio unlocks on the first tap anywhere.
+      route();
+      armAudioUnlock();
       if (A.warm) A.warm();
     });
     if ('serviceWorker' in navigator && window.isSecureContext) {
       navigator.serviceWorker.register('/sw.js').catch(function () { /* ignore */ });
     }
+  }
+  // Silent one-time unlock: the first normal tap/touch anywhere unlocks Web Audio + speech.
+  // If the screen's voice prompt could not play before that tap (autoplay rules) and the Guide is ON, speak it now.
+  var unlockArmed = false, promptPending = false;
+  function armAudioUnlock() {
+    if (unlockArmed) return;
+    unlockArmed = true;
+    var evs = ['pointerdown', 'touchstart', 'click', 'keydown'];
+    var onFirst = function () {
+      evs.forEach(function (ev) { document.removeEventListener(ev, onFirst, true); });
+      var wasUnlocked = A.isUnlocked();
+      A.unlock().then(function () {
+        flushOutbox();
+        setTimeout(function () {
+          if (wasUnlocked || !promptPending || !guideOn() || A.state().speaking) return;
+          if (cur.name === 'record') return;
+          var sc = SCREENS[cur.name];
+          if (!sc) return;
+          promptPending = false;
+          var p = sc.prompt ? sc.prompt(cur.params) : null;
+          if (p) speak(p, sc.afterPrompt);
+        }, 450);
+      });
+    };
+    evs.forEach(function (ev) { document.addEventListener(ev, onFirst, true); });
   }
   // Test hooks for the end-to-end suite (read-only views of state).
   window.__vgs = { state: function () { return S; }, audio: A, screen: function () { return cur.name; }, flush: flushOutbox, draft: function () { return draft; }, go: show, showDraft: function (d) { draft = d; show('confirm', {}, { noHash: true }); }, showSent: function (d) { draft = d; myReqs = null; show('sent', {}, { noHash: true }); }, talk: function (st, heard) { talkState(st, heard); } };
