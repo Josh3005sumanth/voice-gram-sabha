@@ -23,18 +23,39 @@
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
   function save() {
     // The session itself is an httpOnly cookie. This only remembers the onboarding choices.
-    var keep = { lang: S.lang, villager: S.villager, consent: S.consent, shareVoice: S.shareVoice, phone: S.phone, ward: S.ward };
+    var keep = { lang: S.lang, villager: S.villager, consent: S.consent, shareVoice: S.shareVoice, phone: S.phone, ward: S.ward, guideOff: Boolean(S.guideOff), area: S.area, coords: S.coords, areaWard: S.areaWard, areaSource: S.areaSource, detailsOk: Boolean(S.detailsOk) };
     try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch (e) { /* private mode */ }
   }
   function L() { return S.lang || S.pendingLang || 'te'; }
   function t(k, v) { return C.t(k, L(), v); }
-  function h(k, v) { return C.helper(k, v); }
+  // English helper subtitles: on /demo (or ?demo, or inside a frame) and in English. /app stays clean in Telugu/Hindi.
+  var DEMO = /^\/demo/.test(location.pathname) || /[?&]demo\b/.test(location.search) || (function () { try { return window.top !== window; } catch (e) { return true; } })();
+  function showEn() { return DEMO || L() === 'en'; }
+  function h(k, v) { return showEn() ? C.helper(k, v) : ''; }
+  // Spoken guide line with no MP3: live TTS, then the phone's own voice (audio.js fallback chain).
+  function G(k, v) { return { text: C.guide(k, L(), v), lang: L() }; }
+  function guideOn() { return !S.guideOff; }
+  /** speakGuide(text, lang): one voice at a time (A.play stops whatever was playing). Respects the Guide toggle. */
+  function speakGuide(text, lang, after) {
+    if (!guideOn() || !text) return Promise.resolve(false);
+    var name = cur && cur.name;
+    return A.play([{ text: text, lang: lang || L() }], { key: name }).then(function (f) { if (f && after && cur.name === name) after(); return f; });
+  }
+  function guideItems(items, after) {
+    if (!guideOn()) return Promise.resolve(false);
+    var name = cur && cur.name;
+    return A.play(items, { key: name }).then(function (f) { if (f && after && cur.name === name) after(); return f; });
+  }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fontOf(l) { return l === 'hi' ? "'Noto Sans Devanagari'" : l === 'en' ? 'var(--font-display)' : 'var(--font-te)'; }
   function mmss(s) { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
   function uid() { return 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
-  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  function dateShort(iso) { if (!iso) return ''; var d = new Date(iso); return d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+  var MONTHS = { en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], te: ['జన', 'ఫిబ్ర', 'మార్చి', 'ఏప్రి', 'మే', 'జూన్', 'జులై', 'ఆగ', 'సెప్టెం', 'అక్టో', 'నవం', 'డిసెం'], hi: ['जन', 'फ़र', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुल', 'अग', 'सित', 'अक्टू', 'नव', 'दिस'] };
+  function dateShort(iso) { if (!iso) return ''; var d = new Date(iso); return d.getDate() + ' ' + (MONTHS[L()] || MONTHS.en)[d.getMonth()]; }
+  // Names of languages / places in the current UI language.
+  function langName(l) { var m = { te: { te: 'తెలుగు', hi: 'తెలుగు', en: 'Telugu' }, hi: { te: 'హిందీ', hi: 'हिंदी', en: 'Hindi' }, en: { te: 'ఇంగ్లీష్', hi: 'अंग्रेज़ी', en: 'English' } }; return (m[l] && m[l][L()]) || C.LANG_INFO[l].en; }
+  function personName(n) { n = String(n || ''); if (L() === 'en' || !n) return n; var map = { Lakshmi: { te: 'లక్ష్మి', hi: 'लक्ष्मी' }, Padma: { te: 'పద్మ', hi: 'पद्मा' }, 'Lakshmi Devi': { te: 'లక్ష్మి దేవి', hi: 'लक्ष्मी देवी' } }; if (map[n]) return map[n][L()]; return n; }
+  function authorName(a) { return String(a || '').replace(/^(Sarpanch|Secretary|System|Panchayat)\b/, function (r) { return t('role_' + r.toLowerCase()); }).replace(/\b(Padma|Lakshmi)\b/g, function (n) { return personName(n); }); }
   function seqDur(items) { return (items || []).reduce(function (n, id) { return n + (typeof id === 'string' ? A.clipDur(id) : (id.d || 0)); }, 0); }
   function track(type, props) {
     try { if (navigator.sendBeacon) navigator.sendBeacon('/api/events', new Blob([JSON.stringify({ type: type, props: props || {} })], { type: 'application/json' })); } catch (e) { /* ignore */ }

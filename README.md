@@ -32,6 +32,20 @@ Built for the Scaler × Wispr Flow hackathon, theme *India Runs on Voice*, and m
 
 ![Landing](docs/screenshots/18-landing.png)
 
+### Villager App v2.23 — voice-first conversation (talk to it like a person)
+
+Every step speaks first, then listens for the villager's spoken reply (Web Speech / Sarvam STT); big buttons are only mirrors.
+
+| 1 · Location & area | 2 · Language (say it) | 3 · Voter ID / address proof | 4 · Details by voice |
+|---|---|---|---|
+| ![](docs/screenshots/v223/390-01-location.png) | ![](docs/screenshots/v223/390-03-language.png) | ![](docs/screenshots/v223/390-04-proof-card.png) | ![](docs/screenshots/v223/390-05-voice-details.png) |
+
+| 5 · Listen or create a ticket | Previous problems (vote by voice) | 6 · Ticket + ask neighbours to vote | Voice updates |
+|---|---|---|---|
+| ![](docs/screenshots/v223/390-06-hub-listen-or-create.png) | ![](docs/screenshots/v223/390-07-previous-problems.png) | ![](docs/screenshots/v223/390-08-ticket-ask-neighbors-vote.png) | ![](docs/screenshots/v223/390-09-my-updates-voice.png) |
+
+Earlier recording screens:
+
 | Home | Listening | Read-back | Sent |
 |---|---|---|---|
 | ![](docs/screenshots/390-03-home.png) | ![](docs/screenshots/390-04-listening.png) | ![](docs/screenshots/390-06-confirm.png) | ![](docs/screenshots/390-07-sent.png) |

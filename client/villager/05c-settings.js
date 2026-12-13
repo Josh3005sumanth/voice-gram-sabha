@@ -13,7 +13,7 @@
     document.documentElement.dataset.ai = aiOn ? 'on' : 'off';
   }
   var ACT_SETTINGS = {
-    settings: function () { if (!S.authed) return show('phone'); show('settings'); },
+    settings: function () { if (!S.authed) return show('voter'); show('settings'); },
   };
   var _oldClick = null;
   SCREENS.settings = {
@@ -22,27 +22,32 @@
       var p = (S.villager && S.villager.prefs) || {};
       var v = S.villager || {};
       var speed = p.speed || 1;
-      return back('Settings', 'Your phone') +
+      var lw = function (k) { return '<span style="font-family:' + fontOf(L()) + '">' + esc(t(k)) + '</span>'; };
+      return back(t('settings'), h('settings')) +
         '<form id="v-settings" class="v-settings" data-testid="app-settings">' +
-        '<section class="v-card setcard"><h2 style="font-family:' + fontOf(L()) + '">Language and voice</h2>' +
-        '<span class="set-label">Language</span><div class="lang-seg" role="radiogroup" aria-label="Language">' + ['te', 'hi', 'en'].map(function (l) {
+        '<section class="v-card setcard"><h2 style="font-family:' + fontOf(L()) + '">' + esc(t('s_lang_voice')) + '</h2>' +
+        '<span class="set-label">' + lw('s_lang') + '</span><div class="lang-seg" role="radiogroup" aria-label="' + esc(t('a_language')) + '">' + ['te', 'hi', 'en'].map(function (l) {
           return '<button type="button" class="lang-seg__b' + (L() === l ? ' on' : '') + '" data-act="pick-lang" data-lang="' + l + '" role="radio" aria-checked="' + (L() === l) + '">' + esc(C.LANG_INFO[l].name) + '</button>';
         }).join('') + '</div><input type="hidden" name="lang" value="' + esc(L()) + '">' +
-        '<span class="set-label">Appearance</span><div class="theme-seg" role="radiogroup" aria-label="Theme">' +
-        [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(function (t) {
+        '<span class="set-label">' + lw('s_look') + '</span><div class="theme-seg" role="radiogroup" aria-label="' + esc(t('a_theme')) + '">' +
+        [['system', 's_system'], ['light', 's_light'], ['dark', 's_dark']].map(function (o) {
           var cur = p.theme || 'system';
-          return '<label><input type="radio" name="theme" value="' + t[0] + '"' + (cur === t[0] ? ' checked' : '') + '>' + t[1] + '</label>';
+          return '<label><input type="radio" name="theme" value="' + o[0] + '"' + (cur === o[0] ? ' checked' : '') + '>' + lw(o[1]) + '</label>';
         }).join('') + '</div>' +
-        '<label class="set-field"><span>Text size</span><select name="textSize">' + [['sm', 'Small'], ['md', 'Medium'], ['lg', 'Large']].map(function (o) { return '<option value="' + o[0] + '"' + ((p.textSize || 'md') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
-        '<label class="set-field"><span>Voice speed</span><input name="speed" type="range" min="0.8" max="1.4" step="0.1" value="' + speed + '"></label>' +
-        '<label class="set-check"><input name="replayIntro" type="checkbox"' + (p.replayIntro !== false ? ' checked' : '') + '><span>Replay the intro on each screen</span></label>' +
-        '<label class="set-check"><input name="notifySpoken" type="checkbox"' + (p.notifySpoken !== false ? ' checked' : '') + '><span>Hear spoken updates</span></label></section>' +
-        '<section class="v-card setcard"><h2>My ward</h2><p>Ward ' + esc(S.ward || '–') + ' · ' + esc(v.phone || '') + '</p><p>Verification: <b data-testid="v-verify">' + esc(v.verification || 'none') + '</b></p></section>' +
-        '<div class="v-footer"><button class="v-btn v-btn--yes" type="button" data-act="save-prefs" data-testid="save-prefs">Save</button>' +
-        '<button class="v-btn v-btn--outline" type="button" data-act="signout">Sign out</button></div></form>' + homeInd();
+        '<span class="set-label">' + lw('s_text') + '</span><div class="theme-seg text-seg" role="radiogroup" aria-label="' + esc(t('a_textsize')) + '">' + [['sm', 's_sm'], ['md', 's_md'], ['lg', 's_lg']].map(function (o) {
+          return '<label><input type="radio" name="textSize" value="' + o[0] + '"' + ((p.textSize || 'md') === o[0] ? ' checked' : '') + '>' + lw(o[1]) + '</label>';
+        }).join('') + '</div>' +
+        '<label class="set-field">' + lw('s_speed') + '<input name="speed" type="range" min="0.8" max="1.4" step="0.1" value="' + speed + '"></label>' +
+        '<label class="set-check"><input name="replayIntro" type="checkbox"' + (p.replayIntro !== false ? ' checked' : '') + '>' + lw('s_replay') + '</label>' +
+        '<label class="set-check"><input name="notifySpoken" type="checkbox"' + (p.notifySpoken !== false ? ' checked' : '') + '>' + lw('s_spoken') + '</label></section>' +
+        '<section class="v-card setcard"><h2 style="font-family:' + fontOf(L()) + '">' + esc(t('s_ward')) + '</h2><p>' + esc(t('ward_n', { n: S.ward || '–' })) + ' · ' + esc(v.phone || '') + (v.voterIdMasked ? ' · ' + esc(v.voterIdMasked) : '') + '</p><p>' + lw('s_verif') + ': <b data-testid="v-verify">' + esc(t('v_' + (v.verification || 'none'))) + '</b></p>' +
+        '<button class="datalink" type="button" data-act="mydata">' + I('shield-check', 16, 2.4) + lw('my_data') + '</button></section>' +
+        '<div class="v-footer"><button class="v-btn v-btn--yes" type="button" data-act="save-prefs" data-testid="save-prefs">' + lw('save') + '</button>' +
+        '<button class="v-btn v-btn--outline" type="button" data-act="signout">' + lw('signout') + '</button></div></form>' + homeInd();
     },
-    prompt: function () { return ['GEN-01']; },
+    prompt: function () { return [G('settings')]; },
     act: {
+      mydata: function () { show('data'); },
       'pick-lang': function (el) {
         var lang = el.getAttribute('data-lang');
         var f = document.getElementById('v-settings');
@@ -56,20 +61,25 @@
       'save-prefs': function () {
         var f = document.getElementById('v-settings');
         var body = {
-          lang: f.lang.value, textSize: f.textSize.value, speed: Number(f.speed.value),
+          lang: f.lang.value, textSize: (f.querySelector('[name=textSize]:checked') || {}).value || 'md', speed: Number(f.speed.value),
           replayIntro: f.replayIntro.checked, notifySpoken: f.notifySpoken.checked,
           theme: (f.querySelector('[name=theme]:checked') || {}).value || 'system',
         };
+        var before = L();
         api('/api/me/prefs', { body: body }).then(function (r) {
           S.villager = r.villager; S.lang = r.villager.lang; document.documentElement.lang = S.lang; save();
           applyPersonal(r.villager.prefs, S.meta && S.meta.settings);
-          A.setLang(S.lang);
-          show('home');
+          var changed = S.lang !== before;
+          A.setLang(S.lang).then(function () {
+            if (!changed) return show('home');
+            show('home', {}, { silent: true });
+            A.play([{ text: C.guide('lang_switched', S.lang), lang: S.lang }, 'VP-05'], { key: 'home' });
+          });
         }).catch(failed);
       },
       signout: function () {
         api('/api/auth/logout', { body: {} }).catch(function () {}).then(function () {
-          S.authed = false; S.villager = null; save(); show('phone');
+          S.authed = false; S.villager = null; save(); show('voter');
         });
       },
     },

@@ -6,9 +6,12 @@
     if (cur.leave) { try { cur.leave(); } catch (e) { /* ignore */ } }
     stopListening();
     cur = { name: name, params: params || {}, leave: null };
+    talkSt.state = 'tap'; talkSt.heard = '';
+    if (S.authed) liveStream();
     var sc = SCREENS[name];
     document.body.dataset.s = sc.n;
     document.body.dataset.screen = name;
+    document.body.classList.toggle('has-tabbar', ['home', 'needs', 'my'].indexOf(name) >= 0);
     $screen.className = 'v-screen v-enter' + (sc.warm ? ' v-screen--warm' : '');
     $screen.innerHTML = sc.render(cur.params);
     var hash = '#/' + name + (cur.params.id ? '/' + cur.params.id : '');
@@ -16,7 +19,7 @@
     if (sc.enter) cur.leave = sc.enter(cur.params) || null;
     var prompt = sc.prompt ? sc.prompt(cur.params) : null;
     var replay = !(S.villager && S.villager.prefs && S.villager.prefs.replayIntro === false);
-    if (prompt && !opts.silent && replay) speak(prompt, sc.afterPrompt);
+    if (prompt && !opts.silent && replay && guideOn()) speak(prompt, sc.afterPrompt);
     var h1 = $screen.querySelector('h1');
     if (h1) { h1.setAttribute('tabindex', '-1'); try { h1.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
     window.scrollTo(0, 0);
@@ -35,11 +38,13 @@
   function route(fromPop) {
     var m = /^#\/([\w-]+)(?:\/([\w-]+))?/.exec(location.hash || '');
     var name = m && SCREENS[m[1]] ? m[1] : null;
+    // v2.23 voice-first order: location -> language -> voter/address card -> details -> listen-or-create hub.
+    if (!S.area) return show('location', {}, { replace: true });
     if (!S.lang) return show('lang', {}, { replace: true });
-    if (!S.consent) return show('consent', {}, { replace: true });
-    if (!S.authed) return show('phone', {}, { replace: true });
+    if (!S.authed) return show(name === 'phone' ? 'phone' : 'voter', {}, { replace: true });
     if (!S.ward) return show('ward', {}, { replace: true });
-    var allowed = ['home', 'needs', 'my', 'req', 'offline', 'data', 'lang', 'verify', 'sahayak', 'settings', 'inbox'];
+    if (!S.detailsOk) return show('details', {}, { replace: true });
+    var allowed = ['home', 'needs', 'my', 'req', 'offline', 'data', 'lang', 'verify', 'sahayak', 'settings', 'inbox', 'details'];
     if (name && allowed.indexOf(name) >= 0) return show(name, m[2] ? { id: m[2] } : {}, { noHash: fromPop });
     show('home', {}, { replace: true });
   }
@@ -47,8 +52,23 @@
   /* ---------------- global actions ---------------- */
   var ACT = {
     replay: function () { if (A.state().speaking) A.stop(); else A.replay(); },
+    tab: function (el) { var tb = el.getAttribute('data-tab'); if (tb && tb !== cur.name) show(tb); },
+    cyclelang: function () { switchLang(C.LANGS[(C.LANGS.indexOf(L()) + 1) % C.LANGS.length]); },
+    guide: function () {
+      S.guideOff = !S.guideOff;
+      save();
+      var pill = $screen.querySelector('.v-guide');
+      if (pill) pill.outerHTML = guidePill();
+      track('guide', { on: !S.guideOff });
+      if (S.guideOff) return A.stop();
+      speakGuide(C.guide('guide_on', L())).then(function (f) {
+        var sc = SCREENS[cur.name];
+        var p = sc && sc.prompt ? sc.prompt(cur.params) : null;
+        if (f && p) speak(p, sc.afterPrompt);
+      });
+    },
     back: function () {
-      var parent = { needs: 'home', my: 'home', req: 'my', data: 'my', phone: 'consent', otp: 'phone', ward: 'phone', offline: 'home', mic: 'home', verify: 'home', sahayak: 'home', settings: 'home', inbox: 'home' }[cur.name] || 'home';
+      var parent = { needs: 'home', my: 'home', req: 'my', data: 'my', voter: 'lang', lang: 'location', details: 'home', phone: 'voter', otp: 'phone', ward: 'phone', offline: 'home', mic: 'home', verify: 'home', sahayak: 'home', settings: 'home', inbox: 'home' }[cur.name] || 'home';
       if (cur.name === 'req' && myReqs && myReqs.length <= 1) parent = 'home';
       show(parent);
     },
@@ -96,7 +116,17 @@
     if (listening) { listening.cancelled = true; listening = null; }
     document.body.classList.remove('is-listening');
   }
+  // v2.23: every yes/no question is a conversational turn (auto-listen after the prompt, no mic gate).
   function listenYesNo(onYes, onNo, opts) {
+    opts = opts || {};
+    return converse(opts.keys || ['yes', 'no'], function (intent) {
+      if (intent === 'yes') { onYes(); return true; }
+      if (intent === 'no') { onNo(); return true; }
+      if (intent && opts.on && opts.on[intent]) { opts.on[intent](); return true; }
+      return false;
+    }, { force: opts.force });
+  }
+  function listenYesNoOld(onYes, onNo, opts) {
     opts = opts || {};
     if (!micGranted && !opts.force) return;
     var serverStt = S.meta && S.meta.stt === 'server';

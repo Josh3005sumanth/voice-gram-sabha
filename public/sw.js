@@ -2,7 +2,7 @@
    CSS and JS are network-first. A cache-first stylesheet kept the console
    on a pre-Settings site.css after deploy, because this worker's scope is
    the whole origin. VERSION changes every release so activate drops old caches. */
-const VERSION = 'vgs-2026-12-13.1';
+const VERSION = 'vgs-2026-12-13.6';
 const SHELL = [
   '/app', '/manifest.webmanifest', '/favicon.ico',
   '/css/tokens.css?v=2026-12-13.1', '/css/components.css?v=2026-12-13.1', '/css/screens.css?v=2026-12-13.1', '/css/app.css?v=2026-12-13.1', '/css/flagship.css?v=2026-12-13.1',

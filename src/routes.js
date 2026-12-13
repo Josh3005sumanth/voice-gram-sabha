@@ -163,6 +163,12 @@ function register(router, { store, svc, reseed, startedAt }) {
     const out = svc.ensureVillager({ phone: digits, lang: body.lang, ward: body.ward, channel: body.channel || 'app' });
     send(res, 200, { villager: out.villager }, { 'Set-Cookie': villagerCookie(req, out.token) });
   });
+  /* ---------- villager sign-in (Voter ID card scan) ---------- */
+  router.post('/api/auth/voter-card', (req, res, { body }) => {
+    const out = svc.voterCardLogin(body || {});
+    if (!out.ok) return send(res, out.status || 404, { error: out.error });
+    send(res, 200, { ok: true, villager: out.villager }, { 'Set-Cookie': villagerCookie(req, out.token) });
+  });
   router.post('/api/auth/logout', (req, res) => {
     const token = villagerToken(req);
     const v = svc.villagerByToken(token);
@@ -187,6 +193,16 @@ function register(router, { store, svc, reseed, startedAt }) {
   router.post('/api/requests/:id/text', (req, res, { params, body }) => send(res, 200, svc.editDraft(villagerOf(req), params.id, body.transcript)));
   router.post('/api/requests/:id/discard', (req, res, { params }) => send(res, 200, svc.discard(villagerOf(req), params.id)));
   router.get('/api/me/requests', (req, res) => send(res, 200, { requests: svc.myRequests(villagerOf(req)) }));
+  // v2.23: live status stream for the villager's own tickets (same rev signal as the staff stream).
+  router.get('/api/me/stream', (req, res) => {
+    villagerOf(req);
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+    const write = (rev) => { try { res.write('data: ' + JSON.stringify({ rev }) + '\n\n'); } catch { /* closed */ } };
+    write(store.data.rev);
+    const unsub = store.subscribe(write);
+    const beat = setInterval(() => write(store.data.rev), 25000);
+    req.on('close', () => { clearInterval(beat); unsub(); });
+  });
   router.get('/api/me/updates', (req, res) => send(res, 200, { updates: svc.myUpdates(villagerOf(req)) }));
   router.post('/api/me/updates/:id/heard', (req, res, { params }) => send(res, 200, svc.markHeard(villagerOf(req), params.id)));
   router.get('/api/votes/open', (req, res) => send(res, 200, { needs: svc.openNeeds(villagerOf(req)) }));

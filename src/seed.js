@@ -156,6 +156,9 @@ function seed(store, opts = {}) {
     ward: v.ward, voterId: `TS${String(100000 + i)}`, houseNo: `${v.ward}-${(i % 80) + 1}`,
     aadhaarLast4: String(1000 + (i % 9000)).slice(-4), active: true, createdAt: v.createdAt, updatedAt: v.createdAt,
   }));
+  // Lakshmi's Voter ID (EPIC) card: the sample card the villager app scans on stage.
+  const lakshmiRow = d.residents.find((r) => r.phoneHash === lakshmi.phoneHash);
+  if (lakshmiRow) lakshmiRow.voterId = 'TSK1842901';
   // The /ivr keypad calls from this number. It is on the Ward 3 roll so the demo can file a need.
   const ivrPhone = '9811100123';
   d.residents.push({

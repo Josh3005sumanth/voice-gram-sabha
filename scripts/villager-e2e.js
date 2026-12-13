@@ -386,7 +386,7 @@ async function main() {
     // Settings persist.
     await v.evaluate(() => window.__vgs.go('settings'));
     await v.waitForSelector('[data-testid=app-settings]');
-    await v.selectOption('[name=textSize]', 'lg');
+    await v.check('[name=textSize][value=lg]', { force: true });
     await v.click('.lang-seg__b[data-lang=te]');
     await v.locator('[name=speed]').fill('1.3');
     await v.uncheck('[name=replayIntro]');

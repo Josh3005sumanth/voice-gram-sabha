@@ -144,34 +144,24 @@ async function staff(page, view) {
 }
 
 async function villager(page, screen) {
-  await page.goto(`http://127.0.0.1:${PORT}/app`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('[data-act=go]', { timeout: 20000 });
-  if (screen === 'start') return;
-  await page.click('.v-footer [data-act=go]');
-  const moved = await page.waitForFunction(() => document.body.dataset.screen === 'lang', null, { timeout: 8000 }).then(() => true).catch(() => false);
-  if (!moved) {
-    console.log('start tap stayed on', await page.evaluate(() => document.body.dataset.screen));
-    await page.evaluate(() => window.__vgs.go('lang'));
-    await page.waitForFunction(() => document.body.dataset.screen === 'lang');
-  }
-  await page.click('[data-act=pick][data-lang=en]');
-  await page.click('[data-act=ok]');
-  await page.click('[data-act=yes]');
-  await page.waitForTimeout(200);
-  await page.click('[data-act=yes]');
-  await page.waitForFunction(() => document.body.dataset.screen === 'phone');
-  for (const d of '9876500012') await page.click(`[data-act=key][data-k="${d}"]`);
-  await page.click('[data-act=ok]');
-  await page.waitForSelector('[data-testid=demo-otp]');
-  const code = await page.getAttribute('[data-testid=demo-otp]', 'data-code');
-  for (const d of code) await page.click(`[data-act=key][data-k="${d}"]`);
-  await page.click('[data-testid=otp-ok]');
-  await page.waitForFunction(() => document.body.dataset.screen === 'home' || document.body.dataset.screen === 'ward');
-  const where = await page.evaluate(() => document.body.dataset.screen);
-  if (where === 'ward') {
-    await page.click('[data-act=ward][data-w="3"]');
-    await page.waitForFunction(() => document.body.dataset.screen === 'home');
-  }
+  // v2.23 voice-first flow: location -> language -> voter/address card -> voice details -> hub.
+  await page.goto('http://127.0.0.1:' + PORT + '/app', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-testid=loc-allow]', { timeout: 20000 });
+  if (screen === 'start' || screen === 'location') return;
+  await page.click('[data-testid=loc-allow]');
+  await page.waitForSelector('[data-testid=loc-status][data-state=ok], [data-testid=loc-status][data-state=pick]', { timeout: 10000 });
+  if (await page.$('[data-testid=loc-ward]')) await page.click('[data-testid=loc-ward]');
+  if (await page.evaluate(() => document.body.dataset.screen) === 'location') await page.click('[data-testid=loc-continue]');
+  await page.waitForFunction(() => document.body.dataset.screen === 'lang');
+  if (screen === 'lang') return;
+  await page.click('[data-testid=lang-en]');
+  await page.waitForFunction(() => document.body.dataset.screen === 'voter');
+  if (screen === 'voter') return;
+  await page.click('[data-testid=voter-demo]');
+  await page.waitForFunction(() => document.body.dataset.screen === 'details');
+  if (screen === 'details') return;
+  await page.click('[data-testid=details-confirm]');
+  await page.waitForFunction(() => document.body.dataset.screen === 'home');
   if (screen === 'home') return;
   await page.evaluate((s) => window.__vgs.go(s), screen);
   await page.waitForFunction((s) => document.body.dataset.screen === s, screen);
@@ -254,7 +244,7 @@ async function main() {
         const v = await vctx.newPage();
         v.setDefaultTimeout(20000);
         await villager(v, 'home');
-        for (const screen of ['home', 'needs', 'settings']) {
+        for (const screen of ['home', 'needs', 'my', 'details', 'voter', 'lang', 'location', 'settings']) {
           if (screen !== 'home') {
             await v.evaluate((s) => window.__vgs.go(s), screen);
             await v.waitForFunction((s) => document.body.dataset.screen === s, screen);

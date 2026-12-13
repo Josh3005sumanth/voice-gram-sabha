@@ -53,7 +53,7 @@ register(router, { store, svc, startedAt, reseed: () => { const r = seed(store);
 const PAGES = { '/': 'landing.html', '/app': 'app.html', '/admin': 'admin.html', '/demo': 'demo.html', '/ivr': 'ivr.html' };
 const SECURITY = {
   'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Permissions-Policy': 'microphone=(self), camera=(), geolocation=()',
+  'Permissions-Policy': 'microphone=(self), camera=(self), geolocation=()',
 };
 
 const server = http.createServer(async (req, res) => {

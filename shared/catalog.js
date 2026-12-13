@@ -255,6 +255,40 @@
     return null;
   }
 
+  /* v2.23 conversational intents: every screen listens for these words after it speaks. */
+  const INTENTS = {
+    yes: ANSWERS.yes.concat(['correct', 'right', 'confirm', 'submit', 'support', 'vote', 'సరైనది', 'కరెక్ట్', 'పంపండి', 'మద్దతు', 'सही है', 'भेजो', 'भेजिए', 'समर्थन', 'वोट']),
+    no: ANSWERS.no,
+    again: ['again', 'repeat', 'retry', 'malli', 'మళ్ళీ', 'మళ్లీ', 'फिर से', 'दोबारा', 'dobara'],
+    skip: ['skip', 'next', 'later', 'తర్వాత', 'తరువాత', 'ముందుకు', 'आगे', 'अगला', 'बाद में'],
+    listen: ['listen', 'previous', 'old', 'problems', 'hear', 'వినాలి', 'విను', 'వినండి', 'సమస్యలు', 'పాత', 'सुनना', 'सुनाओ', 'सुनें', 'सुनाइए', 'पुरानी', 'समस्याएँ', 'समस्याएं'],
+    create: ['create', 'ticket', 'new', 'report', 'problem', 'complaint', 'raise', 'టికెట్', 'కొత్త', 'ఫిర్యాదు', 'टिकट', 'नई', 'नया', 'शिकायत', 'बनाओ', 'बनाना'],
+    scan: ['scan', 'ready', 'capture', 'స్కాన్', 'రెడీ', 'సిద్ధం', 'स्कैन', 'तैयार', 'रेडी'],
+    sample: ['sample', 'demo', 'example', 'నమూనా', 'డెమో', 'नमूना', 'डेमो'],
+    lakshmi: ['lakshmi', 'laxmi', 'lakshmi devi', 'లక్ష్మి', 'లక్ష్మీ', 'लक्ष्मी'],
+    phone: ['phone', 'mobile', 'otp', 'ఫోన్', 'मोबाइल', 'फ़ोन', 'फोन'],
+    share: ['share', 'invite', 'షేర్', 'ఆహ్వానం', 'ఆహ్వానించు', 'शेयर', 'बुलाओ', 'बुलाइए'],
+    updates: ['update', 'updates', 'status', 'అప్‌డేట్', 'అప్డేట్', 'స్థితి', 'अपडेट', 'स्थिति'],
+    cont: ['continue', 'start', 'go', 'కొనసాగించు', 'మొదలు', 'आगे बढ़ो', 'शुरू'],
+    te: ['telugu', 'telgu', 'తెలుగు', 'तेलुगु', 'तेलगु'],
+    hi: ['hindi', 'हिंदी', 'हिन्दी', 'హిందీ'],
+    en: ['english', 'इंग्लिश', 'अंग्रेजी', 'अंग्रेज़ी', 'ఇంగ్లీష్', 'ఇంగ్లిష్'],
+  };
+  /** matchIntent(text, keys): the intent among keys whose word appears first in the spoken text, or null. */
+  function matchIntent(text, keys) {
+    const t = ' ' + String(text || '').toLowerCase().replace(/[.,!?।'"“”|]/g, ' ').replace(/\s+/g, ' ') + ' ';
+    let best = null, at = Infinity;
+    const found = {};
+    for (const k of keys || Object.keys(INTENTS)) {
+      for (const w of INTENTS[k] || []) {
+        const i = /[^\x00-\x7F]/.test(w) ? t.indexOf(w) : t.indexOf(' ' + w + ' ');
+        if (i >= 0) { found[k] = true; if (i < at) { at = i; best = k; } }
+      }
+    }
+    if (found.yes && found.no && (best === 'yes' || best === 'no')) return null;
+    return best;
+  }
+
   /* ---------------- Villager UI strings ---------------- */
   // Each entry: { te, hi, en, h } where h is the small English helper line.
   const UI = {
@@ -364,7 +398,204 @@
     joined: { te: 'మీ ఓటు కలిసింది', hi: 'आपका वोट जुड़ा', en: 'Your vote is added' },
     my_list: { te: 'నా విన్నపాలు', hi: 'मेरी अर्ज़ियाँ', en: 'My requests' },
     reconnect: { te: 'మళ్ళీ కలపండి', hi: 'फिर जोड़ें', en: 'Try connecting again', h: 'The panchayat line did not answer' },
+    // v2.21: Voter ID (EPIC) card sign-in
+    voter_title: { te: 'ఓటర్ కార్డు / చిరునామా రుజువు', hi: 'वोटर कार्ड / पते का प्रमाण', en: 'Voter ID or address proof', h: 'Voter ID or address proof · hold your phone above it' },
+    voter_place: { te: 'కార్డును ఫ్రేమ్‌లో ఉంచండి', hi: 'कार्ड को फ्रेम में रखें', en: 'Place your card inside the frame' },
+    voter_hold: { te: 'కదలకుండా పట్టుకోండి… కార్డు చదువుతున్నాం', hi: 'स्थिर रखें… कार्ड पढ़ रहे हैं', en: 'Hold steady… reading card' },
+    voter_ok: { te: '✓ ధృవీకరించాం: {name} · వార్డు {n}', hi: '✓ सत्यापित: {name} · वार्ड {n}', en: '✓ Verified: {name} · Ward {n}' },
+    voter_scan: { te: 'కార్డు స్కాన్ చేయండి', hi: 'कार्ड स्कैन करें', en: 'Scan Card' },
+    voter_demo: { te: 'డెమో: నమూనా కార్డు', hi: 'डेमो: नमूना कार्ड', en: 'Demo: Sample Card' },
+    voter_photo: { te: 'ఫోటో అప్‌లోడ్', hi: 'फ़ोटो अपलोड करें', en: 'Upload photo' },
+    voter_type: { te: 'ఐడీ టైప్ చేయండి', hi: 'आईडी लिखें', en: 'Type ID' },
+    voter_phone: { te: 'ఫోన్‌తో లాగిన్', hi: 'फ़ोन से लॉगिन', en: 'Use phone instead' },
+    voter_nocam: { te: 'కెమెరా అందుబాటులో లేదు', hi: 'कैमरा उपलब्ध नहीं है', en: 'Camera not available' },
+    voter_tip: { te: 'ఓటర్ ఐడీ · ఆధార్ · రేషన్ · చిరునామా కార్డు', hi: 'वोटर आईडी · आधार · राशन · पता कार्ड', en: 'Voter ID · Aadhaar · Ration · Address card' },
+    voter_notfound: { te: 'కార్డు జాబితాలో లేదు. మళ్ళీ ప్రయత్నించండి.', hi: 'कार्ड सूची में नहीं मिला। फिर कोशिश करें।', en: 'Card not on the roll. Try again.' },
+    // v2.21: localized OTP fallback
+    otp_title: { te: 'కోడ్ నొక్కండి', hi: 'कोड दबाइए', en: 'Enter the code', h: '6 digits' },
+    otp_note: { te: 'డెమో కోడ్ {code} — ఇప్పటికే నింపాము', hi: 'डेमो कोड {code} — पहले से भरा है', en: 'Demo code {code} — already filled in' },
+    otp_sms: { te: 'SMS ద్వారా కోడ్ పంపాము', hi: 'SMS से कोड भेजा है', en: 'We sent a code by SMS' },
+    privacy_note: { te: 'మీ నంబర్ పంచాయతీకి మాత్రమే కనిపిస్తుంది', hi: 'आपका नंबर सिर्फ़ पंचायत देखती है', en: 'Only the panchayat sees your number' },
+    // v2.21: plain screens
+    details: { te: 'సాంకేతిక వివరాలు', hi: 'तकनीकी जानकारी', en: 'Technical details' },
+    rec: { te: 'రికార్డ్', hi: 'रिकॉर्ड', en: 'REC' },
+    pct_votes: { te: '{p}% అవును · {n} ఓట్లు', hi: '{p}% हाँ · {n} वोट', en: '{p}% yes · {n} votes' },
+    guide_on: { te: 'గైడ్ ఆన్', hi: 'गाइड चालू', en: 'Guide ON' },
+    guide_off: { te: 'గైడ్ ఆఫ్', hi: 'गाइड बंद', en: 'Guide OFF' },
+    settings: { te: 'సెట్టింగ్‌లు', hi: 'सेटिंग्स', en: 'Settings', h: 'Your phone' },
+    s_lang_voice: { te: 'భాష, గొంతు', hi: 'भाषा और आवाज़', en: 'Language and voice' },
+    s_lang: { te: 'భాష', hi: 'भाषा', en: 'Language' },
+    s_look: { te: 'రూపం', hi: 'दिखावट', en: 'Appearance' },
+    s_system: { te: 'ఫోన్ లాగా', hi: 'फ़ोन जैसा', en: 'System' },
+    s_light: { te: 'వెలుగు', hi: 'हल्का', en: 'Light' },
+    s_dark: { te: 'చీకటి', hi: 'गहरा', en: 'Dark' },
+    s_text: { te: 'అక్షరాల పరిమాణం', hi: 'अक्षर का आकार', en: 'Text size' },
+    s_sm: { te: 'చిన్న', hi: 'छोटा', en: 'Small' },
+    s_md: { te: 'మధ్యస్థ', hi: 'मध्यम', en: 'Medium' },
+    s_lg: { te: 'పెద్ద', hi: 'बड़ा', en: 'Large' },
+    s_speed: { te: 'గొంతు వేగం', hi: 'आवाज़ की गति', en: 'Voice speed' },
+    s_replay: { te: 'ప్రతి స్క్రీన్‌లో గైడ్ వినిపించు', hi: 'हर स्क्रीन पर गाइड सुनाएँ', en: 'Speak the guide on each screen' },
+    s_spoken: { te: 'మాటల్లో సమాచారం వినండి', hi: 'बोलकर खबर सुनें', en: 'Hear spoken updates' },
+    s_ward: { te: 'నా వార్డు', hi: 'मेरा वार्ड', en: 'My ward' },
+    s_verif: { te: 'ధృవీకరణ', hi: 'सत्यापन', en: 'Verification' },
+    save: { te: 'సేవ్ చేయండి', hi: 'सेव करें', en: 'Save' },
+    signout: { te: 'లాగ్ అవుట్', hi: 'लॉग आउट', en: 'Sign out' },
+    /* v2.23 voice-first flow: location, language, proof card, voice details, choice hub, ask-to-vote */
+    fill_lakshmi: { te: 'లక్ష్మిగా నింపండి (వార్డు 3)', hi: 'लक्ष्मी के रूप में भरें (वार्ड 3)', en: 'Fill Lakshmi (Ward 3)' },
+    fill_lakshmi_s: { te: 'లక్ష్మి నింపండి', hi: 'लक्ष्मी भरें', en: 'Fill Lakshmi' },
+    a_settings: { te: 'సెట్టింగ్‌లు', hi: 'सेटिंग्स', en: 'Settings' },
+    a_back: { te: 'వెనక్కి', hi: 'वापस', en: 'Back' },
+    a_replay: { te: 'మళ్ళీ వినండి', hi: 'फिर से सुनें', en: 'Hear again' },
+    a_guide: { te: 'వాయిస్ గైడ్ {s}', hi: 'वॉइस गाइड {s}', en: 'Voice guide {s}' },
+    a_on: { te: 'ఆన్', hi: 'चालू', en: 'on' },
+    a_off: { te: 'ఆఫ్', hi: 'बंद', en: 'off' },
+    a_lang: { te: 'భాష: {l}. {n} కోసం నొక్కండి', hi: 'भाषा: {l}. {n} के लिए दबाइए', en: 'Language: {l}. Tap for {n}' },
+    a_main: { te: 'ప్రధాన మెనూ', hi: 'मुख्य मेनू', en: 'Main' },
+    a_step: { te: '4 లో {n}వ దశ', hi: '4 में से चरण {n}', en: 'Step {n} of 4' },
+    a_stepof: { te: '{m} లో {n}వ దశ', hi: '{m} में से चरण {n}', en: 'Step {n} of {m}' },
+    a_start: { te: 'మొదలు పెట్టడానికి నొక్కండి', hi: 'शुरू करने के लिए दबाइए', en: 'Tap to start' },
+    a_consent: { te: 'సమ్మతి సందేశం', hi: 'सहमति संदेश', en: 'Consent message' },
+    a_delete: { te: 'తొలగించు', hi: 'मिटाएँ', en: 'Delete' },
+    a_ok: { te: 'సరే', hi: 'ठीक है', en: 'OK' },
+    a_camera: { te: 'కెమెరా', hi: 'कैमरा', en: 'Camera' },
+    a_epic: { te: 'ఓటర్ ఐడీ నంబర్', hi: 'वोटर आईडी नंबर', en: 'Voter ID number' },
+    a_stop: { te: 'రికార్డింగ్ ఆపండి', hi: 'रिकॉर्डिंग रोकें', en: 'Stop recording' },
+    a_mine: { te: 'నా రికార్డింగ్ వినండి', hi: 'मेरी रिकॉर्डिंग सुनें', en: 'Play my recording' },
+    a_num: { te: 'నంబర్ మళ్ళీ వినండి', hi: 'नंबर फिर से सुनें', en: 'Hear number again' },
+    a_hear_need: { te: 'ఈ అవసరం వినండి', hi: 'यह ज़रूरत सुनें', en: 'Hear this need' },
+    a_hear_q: { te: 'ప్రశ్న వినండి', hi: 'सवाल सुनें', en: 'Hear the question' },
+    a_dock: { te: 'మాట్లాడి ఓటు వేయండి', hi: 'बोलकर वोट दें', en: 'Vote by speaking' },
+    a_hear_upd: { te: 'అప్‌డేట్ వినండి', hi: 'अपडेट सुनें', en: 'Hear update' },
+    a_proof: { te: 'పూర్తయిన పని ఫోటో', hi: 'पूरे हुए काम की फ़ोटो', en: 'Photo of the finished work' },
+    a_play_upd: { te: 'అప్‌డేట్ వినండి', hi: 'अपडेट सुनें', en: 'Play the update' },
+    a_hear: { te: 'వినండి: {x}', hi: 'सुनें: {x}', en: 'Hear: {x}' },
+    a_speak: { te: 'మాట్లాడండి', hi: 'बोलिए', en: 'Speak' },
+    a_language: { te: 'భాష', hi: 'भाषा', en: 'Language' },
+    a_theme: { te: 'రంగు రూపం', hi: 'थीम', en: 'Theme' },
+    a_textsize: { te: 'అక్షరాల పరిమాణం', hi: 'अक्षरों का आकार', en: 'Text size' },
+    ph_name: { te: 'పేరు', hi: 'नाम', en: 'Name' },
+    ph_house: { te: 'ఇంటి నంబర్', hi: 'घर का नंबर', en: 'House number' },
+    ph_voter: { te: 'ఓటర్ ఐడీ', hi: 'वोटर आईडी', en: 'Voter ID' },
+    ph_aadhaar: { te: 'ఆధార్ చివరి 4 అంకెలు (ఐచ్ఛికం)', hi: 'आधार के आख़िरी 4 अंक (वैकल्पिक)', en: 'Aadhaar last 4 (optional)' },
+    verify_last4: { te: 'చివరి 4 అంకెలు మాత్రమే. పూర్తి ఆధార్ నంబర్ ఎప్పుడూ నిల్వ చేయం.', hi: 'सिर्फ़ आख़िरी 4 अंक। पूरा आधार नंबर कभी नहीं रखा जाता।', en: 'Only the last 4 digits. A full Aadhaar number is never stored.' },
+    gp_suffix: { te: '{gp} గ్రామ పంచాయతీ', hi: '{gp} ग्राम पंचायत', en: '{gp} Gram Panchayat' },
+    district_name: { te: 'సిద్దిపేట', hi: 'सिद्दिपेट', en: 'Siddipet' },
+    state_name: { te: 'తెలంగాణ', hi: 'तेलंगाना', en: 'Telangana' },
+    data_keep: { te: 'పని పూర్తయిన తర్వాత మీ గొంతు రికార్డింగ్‌లు 1 ఏడాది ఉంచబడతాయి. పంచాయతీ సిబ్బంది మాత్రమే వాటిని వినగలరు.', hi: 'काम पूरा होने के बाद आपकी आवाज़ रिकॉर्डिंग 1 साल रखी जाती हैं। सिर्फ़ पंचायत कर्मचारी ही उन्हें सुन सकते हैं।', en: 'Your voice notes are kept for 1 year after the work is done. Only panchayat staff can hear them.' },
+    data_keep_sum: { te: 'పని పూర్తయిన తర్వాత మీ గొంతు రికార్డింగ్‌లు 1 ఏడాది ఉంచబడతాయి. సర్పంచ్ సారాంశం మాత్రమే చూస్తారు, మీ గొంతు కాదు.', hi: 'काम पूरा होने के बाद आपकी आवाज़ रिकॉर्डिंग 1 साल रखी जाती हैं। सरपंच सिर्फ़ सारांश देखते हैं, आपकी आवाज़ नहीं।', en: 'Your voice notes are kept for 1 year after the work is done; the sarpanch sees a summary, not your voice.' },
+    data_del: { te: 'తొలగిస్తే మీ నంబర్, రికార్డింగ్‌లు, మీ మాటలు 7 రోజుల్లో తొలగిపోతాయి.', hi: 'मिटाने पर आपका नंबर, रिकॉर्डिंग और आपके शब्द 7 दिनों में हट जाते हैं।', en: 'Deleting removes your number, your recordings and your words within 7 days.' },
+    net_offline: { te: 'ఆఫ్‌లైన్', hi: 'ऑफ़लाइन', en: 'Offline' },
+    net_weak: { te: 'నెట్‌వర్క్ బలహీనం', hi: 'कमज़ोर नेटवर्क', en: 'Weak network' },
+    queue_wait: { te: 'పంపడానికి వేచి ఉంది · {n}', hi: 'भेजने का इंतज़ार · {n}', en: 'Waiting to send · {n}' },
+    queue_auto: { te: 'నెట్‌వర్క్ వచ్చాక తనంతట తానే పంపుతుంది', hi: 'नेटवर्क आते ही अपने आप भेज देगा', en: 'Sends by itself when the network returns' },
+    q_ward_rec: { te: 'వార్డు {n}', hi: 'वार्ड {n}', en: 'Ward {n}' },
+    q_recording: { te: '{d} రికార్డింగ్', hi: '{d} रिकॉर्डिंग', en: '{d} recording' },
+    td_heard: { te: 'విన్నది', hi: 'सुना गया', en: 'Heard' },
+    td_lang: { te: 'భాష', hi: 'भाषा', en: 'Language' },
+    td_cat: { te: 'విభాగం', hi: 'श्रेणी', en: 'Category' },
+    td_place: { te: 'ప్రాంతం', hi: 'जगह', en: 'Place' },
+    td_urgency: { te: 'అత్యవసరత', hi: 'ज़रूरी स्तर', en: 'Urgency lens' },
+    td_engine: { te: 'ఇంజిన్', hi: 'इंजन', en: 'Engine' },
+    people_on: { te: 'ఈ అవసరంపై {n} మంది', hi: 'इस ज़रूरत पर {n} लोग', en: '{n} people on this need' },
+    from_date: { te: '{d} నుండి', hi: '{d} से', en: 'from {d}' },
+    role_sarpanch: { te: 'సర్పంచ్', hi: 'सरपंच', en: 'Sarpanch' },
+    role_secretary: { te: 'కార్యదర్శి', hi: 'सचिव', en: 'Secretary' },
+    role_system: { te: 'పంచాయతీ', hi: 'पंचायत', en: 'Panchayat' },
+    v_verified: { te: 'ధృవీకరించబడింది', hi: 'सत्यापित', en: 'verified' },
+    v_pending: { te: 'పరిశీలనలో', hi: 'जाँच में', en: 'pending' },
+    v_rejected: { te: 'తిరస్కరించబడింది', hi: 'अस्वीकृत', en: 'rejected' },
+    v_none: { te: 'ఇంకా ధృవీకరించలేదు', hi: 'अभी सत्यापित नहीं', en: 'not verified yet' },
+    sahayak_name: { te: 'సహాయక్', hi: 'सहायक', en: 'Sahayak' },
+    soon_l: { te: 'త్వరలో', hi: 'जल्द', en: 'Soon' },
+    loc_title: { te: 'మీ ఊరు, వార్డు', hi: 'आपका गाँव और वार्ड', en: 'Your village & ward', h: 'Your village & ward' },
+    loc_body: { te: 'మీ ఊరు, వార్డు తెలుసుకోడానికి లొకేషన్ అనుమతి ఇవ్వండి.', hi: 'आपका गाँव और वार्ड जानने के लिए लोकेशन की अनुमति दीजिए।', en: 'Allow location so we can find your village and ward.' },
+    loc_allow: { te: 'లొకేషన్ అనుమతించి మొదలుపెట్టండి', hi: 'लोकेशन दें और शुरू करें', en: 'Allow Location & Start' },
+    loc_finding: { te: 'మీ ప్రాంతం కనుగొంటున్నాం…', hi: 'आपका इलाका ढूँढ रहे हैं…', en: 'Finding your area…' },
+    loc_ok: { te: 'ప్రాంతం గుర్తించాం', hi: 'इलाका मिल गया', en: 'Location captured' },
+    loc_pick: { te: 'GPS అందలేదు. మీ వార్డు ఎంచుకోండి', hi: 'GPS नहीं मिला। अपना वार्ड चुनिए', en: 'GPS unavailable. Pick your ward' },
+    loc_continue: { te: 'కొనసాగించండి', hi: 'आगे बढ़ें', en: 'Continue' },
+    loc_privacy: { te: 'మీ గొంతు, ప్రాంతం పంచాయతీకి మాత్రమే. ఎప్పుడైనా తొలగించవచ్చు.', hi: 'आपकी आवाज़ और इलाका सिर्फ़ पंचायत को। कभी भी मिटा सकते हैं।', en: 'Your voice and area go only to your panchayat. Delete anytime.' },
+    lang_q: { te: 'మీకు ఏ భాష సౌకర్యంగా ఉంది?', hi: 'आपको कौन-सी भाषा सहज लगती है?', en: 'Which language are you comfortable in?', h: 'Which language are you comfortable in? · say it or tap' },
+    suggested: { te: 'మీ ప్రాంతానికి సూచన', hi: 'आपके इलाके के लिए', en: 'Suggested for your area' },
+    details_title: { te: 'మీ వివరాలు', hi: 'आपका विवरण', en: 'Your details', h: 'Your details · say yes or speak to change' },
+    member_ok: { te: 'వార్డు సభ్యులుగా ధృవీకరించాం', hi: 'वार्ड सदस्य सत्यापित', en: 'Ward Member Verified' },
+    d_name: { te: 'పేరు', hi: 'नाम', en: 'Name' },
+    d_ward: { te: 'వార్డు & ఊరు', hi: 'वार्ड और गाँव', en: 'Ward & village' },
+    d_phone: { te: 'ఫోన్ (ఐచ్ఛికం)', hi: 'फ़ोन (वैकल्पिक)', en: 'Phone (optional)' },
+    d_confirm: { te: 'సరి, కొనసాగించండి', hi: 'पुष्टि करें, आगे बढ़ें', en: 'Confirm & Continue' },
+    d_edit: { te: 'టచ్‌తో మార్చండి', hi: 'छूकर बदलें', en: 'Edit by touch' },
+    d_save: { te: 'సేవ్ చేయండి', hi: 'सहेजें', en: 'Save' },
+    talk_listen: { te: 'వింటున్నాను… ఇప్పుడు మాట్లాడండి', hi: 'सुन रहे हैं… अब बोलिए', en: 'Listening… speak now' },
+    talk_tap: { te: 'మాట్లాడటానికి నొక్కండి', hi: 'बोलने के लिए दबाइए', en: 'Tap to speak' },
+    talk_speaking: { te: 'మాట్లాడుతున్నాను…', hi: 'बोल रहे हैं…', en: 'Speaking…' },
+    talk_heard: { te: 'విన్నాను: “{x}”', hi: 'सुना: “{x}”', en: 'Heard: “{x}”' },
+    hub_q: { te: 'పాత సమస్యలు వింటారా, కొత్త టికెట్ చేస్తారా?', hi: 'पुरानी समस्याएँ सुनें या नया टिकट बनाएँ?', en: 'Listen to problems, or create a ticket?', h: 'Listen to problems, or create a ticket?' },
+    hub_listen: { te: 'పాత సమస్యలు వినండి', hi: 'पुरानी समस्याएँ सुनें', en: 'Listen to Previous Problems' },
+    hub_listen_s: { te: '{n} ఊరి సమస్యలు విని ఓటు వేయండి', hi: '{n} समस्याएँ सुनें और वोट दें', en: 'Listen & vote on {n} village issues' },
+    hub_create: { te: 'టికెట్ సృష్టించండి', hi: 'टिकट बनाएँ', en: 'Create a Ticket' },
+    hub_create_s: { te: 'మీ సమస్య చెప్పి టికెట్ పొందండి', hi: 'अपनी समस्या बोलकर टिकट बनाएँ', en: 'Speak your problem to create a ticket' },
+    ask_vote_t: { te: 'పొరుగువారిని ఓటు వేయమనండి', hi: 'पड़ोसियों से वोट करवाइए', en: 'Ask Neighbors to Vote' },
+    ask_vote_b: { te: 'మీ వార్డులో ఎక్కువ మంది ఓటు వేస్తే సమస్య త్వరగా పరిష్కారం అవుతుంది.', hi: 'वार्ड में जितने ज़्यादा लोग वोट देंगे, समस्या उतनी जल्दी हल होगी।', en: 'The more people in your ward vote, the faster it gets solved.' },
+    share_btn: { te: 'పొరుగువారిని ఆహ్వానించండి', hi: 'पड़ोसियों को बुलाएँ', en: 'Invite Neighbors to Vote' },
+    shared_ok: { te: 'లింక్ కాపీ చేశాం', hi: 'लिंक कॉपी हो गया', en: 'Link copied' },
+    hear_update: { te: 'అప్‌డేట్ వినండి', hi: 'अपडेट सुनें', en: 'Hear Update' },
+    hear_ticket: { te: 'టికెట్ అప్‌డేట్ వినండి', hi: 'टिकट अपडेट सुनें', en: 'Hear Ticket Update' },
+    view_updates: { te: 'నా అప్‌డేట్స్', hi: 'मेरे अपडेट', en: 'My Updates' },
+    n_voted: { te: '{n} మంది ఓటు వేశారు', hi: '{n} लोगों ने वोट दिया', en: '{n} people voted' },
+    skip: { te: 'తర్వాత', hi: 'आगे', en: 'Skip' },
   };
+
+  /* ---------------- Spoken guide lines (v2.21) ----------------
+     Every screen is voice-guided. Where a recorded MP3 matches (VP-xx) the app plays it;
+     these lines have no MP3 and are spoken by live TTS or the phone's own voice. */
+  const GUIDE = {
+    lang_tap: { te: 'తెలుగు, హిందీ లేదా ఇంగ్లీష్ నొక్కి, తర్వాత సరే నొక్కండి.', hi: 'तेलुगु, हिंदी या इंग्लिश दबाइए, फिर ठीक है दबाइए।', en: 'Tap Telugu, Hindi or English, then tap OK.' },
+    voter_intro: { te: 'మీ ఓటర్ కార్డును టేబుల్ లేదా నేలపై సమానంగా ఉంచండి. మీ ఫోన్‌ను కార్డు పైభాగంలో స్థిరంగా పట్టుకోండి. మేము కార్డు చదివి మిమ్మల్ని వెంటనే లాగిన్ చేస్తాము.', hi: 'अपना वोटर आईडी कार्ड मेज़ या ज़मीन पर सीधा रखें। अपना फ़ोन कार्ड के ठीक ऊपर सीधा पकड़ें। हम कार्ड पढ़कर आपको तुरंत लॉगिन कर देंगे।', en: 'Place your Voter ID card flat on a table or floor, and hold your phone steady right above it. We will read your card and sign you in automatically.' },
+    voter_hold: { te: 'కదలకుండా పట్టుకోండి, మీ కార్డు చదువుతున్నాం.', hi: 'फ़ोन स्थिर रखिए, आपका कार्ड पढ़ रहे हैं।', en: 'Hold steady, reading your card.' },
+    voter_welcome: { te: 'స్వాగతం, {name}! వార్డు {n} ధృవీకరించాం. మీ అవసరం చెప్పడానికి ఎప్పుడైనా మైక్ నొక్కండి.', hi: 'स्वागत है, {name}! वार्ड {n} सत्यापित हो गया। अपनी ज़रूरत बताने के लिए कभी भी माइक दबाइए।', en: 'Welcome, {name}! Ward {n} verified. Tap the mic anytime to share your need.' },
+    voter_nocam: { te: 'కెమెరా అందుబాటులో లేదు. నమూనా కార్డు బటన్ నొక్కండి, లేదా మీ కార్డు ఫోటో తీయండి.', hi: 'कैमरा उपलब्ध नहीं है। नमूना कार्ड वाला बटन दबाइए, या अपने कार्ड की फ़ोटो लीजिए।', en: 'The camera is not available. Tap the sample card button, or take a photo of your card.' },
+    voter_notfound: { te: 'ఈ ఓటర్ కార్డు పంచాయతీ జాబితాలో కనిపించలేదు. మళ్ళీ ప్రయత్నించండి, లేదా మీ ఫోన్ నంబర్‌తో లాగిన్ అవ్వండి.', hi: 'यह वोटर कार्ड पंचायत की सूची में नहीं मिला। फिर से कोशिश करें, या अपने फ़ोन नंबर से लॉगिन करें।', en: 'We could not find this Voter ID on the panchayat roll. Try again, or sign in with your phone number.' },
+    otp: { te: 'మేము పంపిన 6 అంకెల కోడ్ నొక్కి, ఆకుపచ్చ టిక్ నొక్కండి.', hi: 'हमने जो 6 अंकों का कोड भेजा है, उसे दबाइए, फिर हरे निशान को दबाइए।', en: 'Type the 6-digit code we sent you, then tap the green tick.' },
+    otp_demo: { te: 'కోడ్ ఇప్పటికే నింపాము. ఆకుపచ్చ టిక్ నొక్కండి చాలు.', hi: 'कोड पहले से भरा है। बस हरे निशान को दबाइए।', en: 'The code is already filled in. Just tap the green tick.' },
+    home_more: { te: 'లేదా కింద ఉన్న బొమ్మ బటన్లలో ఒకటి నొక్కండి. కింద ఊరి అవసరాలు, నా విన్నపాలు కూడా చూడవచ్చు.', hi: 'या नीचे दिए किसी तस्वीर वाले बटन को दबाइए। नीचे गाँव की ज़रूरतें और मेरी अर्ज़ियाँ भी देख सकते हैं।', en: 'Or tap one of the picture buttons below. You can also check Village Needs or My Requests at the bottom.' },
+    retry: { te: 'నాకు సరిగ్గా వినిపించలేదు, ఇంకోసారి ప్రయత్నిద్దాం. బీప్ తర్వాత మాట్లాడండి.', hi: 'मुझे साफ़ सुनाई नहीं दिया, एक बार फिर कोशिश करते हैं। बीप के बाद बोलिए।', en: "I didn't hear that clearly, let's try once more. Speak after the beep." },
+    confirm_next: { te: "పంపడానికి 'అవును' అనండి లేదా ఆకుపచ్చ బటన్ నొక్కండి. మళ్ళీ రికార్డ్ చేయడానికి 'మళ్ళీ' నొక్కండి.", hi: "भेजने के लिए 'हाँ' बोलिए या हरा बटन दबाइए। दोबारा रिकॉर्ड करने के लिए 'फिर से' दबाइए।", en: 'Say Yes or tap the green button to submit, or tap Again to re-record.' },
+    confirm_support: { te: "ఇదే అవసరం ఇప్పటికే ఉంది. మద్దతు ఇవ్వడానికి 'అవును' అనండి లేదా ఆకుపచ్చ బటన్ నొక్కండి. మళ్ళీ రికార్డ్ చేయడానికి 'మళ్ళీ' నొక్కండి.", hi: "यह ज़रूरत पहले से है। समर्थन के लिए 'हाँ' बोलिए या हरा बटन दबाइए। दोबारा रिकॉर्ड करने के लिए 'फिर से' दबाइए।", en: 'This need is already open. Say Yes or tap the green button to add your support, or tap Again to re-record.' },
+    sent_next: { te: 'మీ విన్నపం సేవ్ అయింది, మీ పొరుగువారి అవసరాలతో కలిపి ర్యాంక్ చేస్తాం.', hi: 'आपकी अर्ज़ी सेव हो गई है और पड़ोसियों की ज़रूरतों के साथ क्रम में रखी गई है।', en: "Your request is saved and ranked with your neighbours' needs." },
+    joined_next: { te: 'మీ మద్దతు కలిపాం. సమాచారం వచ్చినప్పుడు ఇక్కడే చెబుతాం.', hi: 'आपका समर्थन जुड़ गया। खबर आने पर हम यहीं बताएँगे।', en: 'Your support is added. We will tell you here when there is news.' },
+    needs_vote: { te: "మీకూ ఇది కావాలంటే 'అవును' అనండి లేదా ఆకుపచ్చ టిక్ నొక్కండి. లేదంటే 'కాదు' నొక్కి తర్వాతి దానికి వెళ్ళండి.", hi: "अगर आपको भी यह चाहिए तो 'हाँ' बोलिए या हरा निशान दबाइए। नहीं तो 'नहीं' दबाकर अगली पर जाइए।", en: 'Say Yes or tap the green tick if you also need this, or tap No to skip to the next one.' },
+    needs_done: { te: 'అన్ని అవసరాలకు ఓటు వేశారు. ధన్యవాదాలు.', hi: 'आपने सभी ज़रूरतों पर वोट दे दिया। धन्यवाद।', en: 'You have voted on every need. Thank you.' },
+    my_summary: { te: 'మీకు {n} విన్నపాలు ఉన్నాయి. మీ తాజా విన్నపం: {status} పూర్తి సమాచారం వినడానికి ఏదైనా కార్డు నొక్కండి.', hi: 'आपकी {n} अर्ज़ियाँ हैं। आपकी ताज़ा अर्ज़ी: {status} पूरी खबर सुनने के लिए किसी भी कार्ड को दबाइए।', en: 'You have {n} requests. Your latest request: {status} Tap any card to hear full updates.' },
+    my_empty: { te: 'మీరు ఇంకా ఏ విన్నపం పంపలేదు. మీ అవసరం చెప్పడానికి మైక్ బటన్ నొక్కండి.', hi: 'आपने अभी तक कोई अर्ज़ी नहीं भेजी है। अपनी ज़रूरत बताने के लिए माइक बटन दबाइए।', en: 'You have not sent any request yet. Tap the mic button to tell us your need.' },
+    lang_switched: { te: 'భాష తెలుగుకు మార్చాం.', hi: 'भाषा हिंदी में बदल दी गई है।', en: 'Language switched to English.' },
+    settings: { te: 'ఇక్కడ భాష, అక్షరాల పరిమాణం, గొంతు వేగం మార్చవచ్చు. పూర్తయ్యాక సేవ్ నొక్కండి.', hi: 'यहाँ आप भाषा, अक्षर का आकार और आवाज़ की गति बदल सकते हैं। हो जाने पर सेव दबाइए।', en: 'Here you can change your language, text size and voice speed. Tap Save when done.' },
+    verify: { te: 'మీరు వార్డు జాబితాలో ఉన్నారో లేదో ఇక్కడ కనిపిస్తుంది. లేకపోతే మీ వివరాలు పంపండి, కార్యదర్శి చూస్తారు.', hi: 'आप वार्ड सूची में हैं या नहीं, यह यहाँ दिखता है। अगर नहीं, तो अपनी जानकारी भेजिए, सचिव जाँच करेंगे।', en: 'This shows whether you are on the ward roll. If not, send your details and the secretary will check.' },
+    data: { te: 'ఇది మీ సమాచారం. ఇక్కడ భాష మార్చవచ్చు, లాగ్ అవుట్ అవ్వచ్చు, లేదా మీ సమాచారం తొలగించవచ్చు.', hi: 'यह आपका डेटा है। यहाँ आप भाषा बदल सकते हैं, लॉग आउट कर सकते हैं, या अपना डेटा मिटा सकते हैं।', en: 'This is your data. You can change your language, log out, or delete your data here.' },
+    guide_on: { te: 'వాయిస్ గైడ్ ఆన్ చేశాం.', hi: 'वॉइस गाइड चालू है।', en: 'Voice guide is on.' },
+    loc_ok: { te: 'నమస్కారం! మీ ప్రాంతం గుర్తించాం: {area}.', hi: 'नमस्ते! आपका इलाका मिल गया: {area}।', en: 'Welcome! Location captured: {area}.' },
+    loc_pick: { te: 'మీ లొకేషన్ దొరకలేదు. మీ వార్డు నొక్కండి లేదా చెప్పండి.', hi: 'आपकी लोकेशन नहीं मिली। अपना वार्ड दबाइए या बोलिए।', en: 'We could not get your location. Tap or say your ward.' },
+    lang_ask: { te: 'మీకు ఏ భాష సౌకర్యంగా ఉంది? తెలుగు, హిందీ, లేదా ఇంగ్లీష్? ఇది మాకు ముందుకు సహాయపడుతుంది.', hi: 'आपको कौन-सी भाषा सहज लगती है? तेलुगु, हिंदी या इंग्लिश? इससे हमें आगे मदद मिलेगी।', en: 'Which language are you comfortable in? Telugu, Hindi, or English? This will help us moving forward.' },
+    proof_ask: { te: 'దయచేసి మీ ఓటర్ కార్డు లేదా మీరు ఇక్కడ ఉంటున్నట్లు చూపే ఏదైనా చిరునామా కార్డు చూపించండి, అప్పుడు మీరు ఈ వార్డు సభ్యులు అవుతారు. కార్డును సమానంగా ఉంచి, ఫోన్‌ను దాని పైన పట్టుకోండి. సిద్ధమైతే స్కాన్ అనండి.', hi: 'कृपया अपना वोटर कार्ड या कोई भी पते का प्रमाण कार्ड दिखाइए जिससे पता चले कि आप यहाँ रहते हैं, ताकि आप इस वार्ड के सदस्य बन सकें। कार्ड को सीधा रखिए और फ़ोन उसके ऊपर पकड़िए। तैयार हों तो स्कैन बोलिए।', en: 'Please show your Voter ID card or any address proof card showing you stay here, so you can become a member of this ward. Place the card flat and hold your phone above it. Say scan when ready.' },
+    details_ask: { te: 'మీ కార్డు నుండి మీ వివరాలు దొరికాయి: {name}, {place}. ఇది సరైనదైతే అవును అనండి, లేదా మార్చడానికి మీ పేరు చెప్పండి.', hi: 'आपके कार्ड से आपका विवरण मिला: {name}, {place}। सही है तो हाँ बोलिए, या बदलने के लिए अपना नाम बोलिए।', en: 'I found your details from your card: {name}, {place}. Say Yes if this is correct, or speak your name and details to update them.' },
+    details_updated: { te: 'సరే, మీ వివరాలు మార్చాం: {name}, {place}.', hi: 'ठीक है, आपका विवरण बदल दिया: {name}, {place}।', en: 'Got it. I updated your details: {name}, {place}.' },
+    details_ok: { te: 'ధన్యవాదాలు, {name}. మీరు వార్డు {n} సభ్యులు.', hi: 'धन्यवाद, {name}। आप वार्ड {n} के सदस्य हैं।', en: 'Thank you, {name}. You are a member of Ward {n}.' },
+    hub_ask: { te: 'మీరు పాత ఊరి సమస్యలు వినాలనుకుంటున్నారా, లేదా సమస్య పరిష్కారానికి కొత్త టికెట్ సృష్టించాలనుకుంటున్నారా? వినాలి లేదా టికెట్ అనండి.', hi: 'क्या आप गाँव की पुरानी समस्याएँ सुनना चाहते हैं, या कोई समस्या हल करवाने के लिए नया टिकट बनाना चाहते हैं? सुनना या टिकट बोलिए।', en: 'Do you want to listen to previous village problems, or do you want to create a new ticket to solve an issue? Say listen, or ticket.' },
+    not_heard: { te: 'క్షమించండి, సరిగ్గా వినిపించలేదు. మళ్ళీ చెప్పండి లేదా బటన్ నొక్కండి.', hi: 'माफ़ कीजिए, ठीक से सुनाई नहीं दिया। फिर से बोलिए या बटन दबाइए।', en: 'Sorry, I did not catch that. Please say it again, or tap a button.' },
+    ticket_no: { te: 'మీ టికెట్ నంబర్ {n}.', hi: 'आपका टिकट नंबर {n} है।', en: 'Your ticket number is {n}.' },
+    sent_vote: { te: 'మీ టికెట్ సృష్టించాం! ఈ సమస్యకు ఓటు వేయమని మీ వార్డులోని ఇతరులను అడగండి, అప్పుడు ఇది త్వరగా పరిష్కారం అవుతుంది. మీ సమస్యపై మేము వాయిస్ అప్‌డేట్స్ ఇస్తూనే ఉంటాం.', hi: 'आपका टिकट बन गया! अपने वार्ड के दूसरे लोगों से इस समस्या पर वोट करने को कहिए, ताकि यह जल्दी हल हो। हम आपको आपकी समस्या पर आवाज़ में अपडेट देते रहेंगे।', en: 'Your ticket is created! Ask other people in your ward to vote on this issue so it gets solved faster. We will keep giving you voice updates on your issue.' },
+    sent_more: { te: 'పొరుగువారిని ఆహ్వానించడానికి షేర్ అనండి, పాత సమస్యలు వినడానికి వినాలి అనండి.', hi: 'पड़ोसियों को बुलाने के लिए शेयर बोलिए, पुरानी समस्याएँ सुनने के लिए सुनना बोलिए।', en: 'Say share to invite neighbors, or say listen to hear previous problems.' },
+    ticket_update: { te: 'మీ టికెట్ అప్‌డేట్: {title}. స్థితి: {status}. {n} మంది పొరుగువారు ఈ సమస్యకు ఓటు వేశారు. త్వరగా పరిష్కారానికి ఇంకా ఎక్కువ మందిని ఓటు వేయమనండి.', hi: 'आपके टिकट का अपडेट: {title}। स्थिति: {status}। {n} पड़ोसियों ने इस समस्या पर वोट दिया है। जल्दी हल के लिए और पड़ोसियों से वोट करवाइए।', en: 'Update on your ticket: {title}. Status is {status}. {n} neighbors have voted for this issue. Ask more neighbors to vote to solve it faster.' },
+    live_update: { te: 'మీ టికెట్‌పై కొత్త సమాచారం.', hi: 'आपके टिकट पर नई खबर।', en: 'New update on your ticket.' },
+    shared_ok: { te: 'లింక్ సిద్ధం. మీ పొరుగువారికి పంపండి.', hi: 'लिंक तैयार है। अपने पड़ोसियों को भेजिए।', en: 'Link ready. Send it to your neighbors.' },
+    needs_vote2: { te: 'మద్దతు ఇవ్వడానికి అవును అనండి, వద్దంటే కాదు, తర్వాతి దానికి తర్వాత అనండి.', hi: 'समर्थन के लिए हाँ बोलिए, नहीं तो नहीं, अगले के लिए आगे बोलिए।', en: 'Say yes to support it, no if not, or skip for the next one.' },
+  };
+  function guide(key, lang, vars) {
+    const e = GUIDE[key];
+    if (!e) return '';
+    let s = e[lang] || e.en;
+    if (vars) s = s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] != null ? vars[k] : ''));
+    return s;
+  }
   function t(key, lang, vars) {
     const e = UI[key];
     if (!e) return key;
@@ -383,6 +614,6 @@
   return {
     LANGS, LANG_INFO, SOON_LANGS, NUM_WORD, MAX_WARD_AUDIO, MAX_CROWD_AUDIO,
     TOPICS, OBJECTS, PICTURES, STATUS, STATUS_BY_KEY, DECISION_STATUS, WEEKDAYS,
-    VP, promptScripts, clips, ANSWERS, matchAnswer, UI, t, helper, URGENCY_WEIGHT,
+    VP, promptScripts, clips, ANSWERS, matchAnswer, INTENTS, matchIntent, UI, t, helper, URGENCY_WEIGHT, GUIDE, guide,
   };
 });
